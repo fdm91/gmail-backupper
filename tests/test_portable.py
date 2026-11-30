@@ -227,18 +227,32 @@ def setup_form(token):
         'client_secret':'synthetic-client-secret','storage_kind':'local','storage_path':'mail', 'timezone':'UTC','run_at':'03:45'}
 
 
-def test_first_run_setup_and_settings_web(tmp_path,monkeypatch):
+@pytest.mark.parametrize("auto_lan", [False, True])
+def test_first_run_setup_and_settings_web(tmp_path,monkeypatch,auto_lan):
     from gmail_archive.runtime import create_app
     root=tmp_path/'local';root.mkdir();state=tmp_path/'state'
     path=state/'config.json'
-    monkeypatch.setenv('GMAIL_ARCHIVE_CONFIG',str(path));monkeypatch.setenv('GB_LOCAL_ROOT',str(root));monkeypatch.setenv('GB_PUBLIC_URL','http://localhost:8766')
+    monkeypatch.setenv('GMAIL_ARCHIVE_CONFIG',str(path));monkeypatch.setenv('GB_LOCAL_ROOT',str(root))
+    monkeypatch.setenv('GB_PORT','8766')
+    monkeypatch.setenv('GB_PUBLIC_URL','' if auto_lan else 'http://localhost:8766')
     monkeypatch.delitem(sys.modules,'gmail_archive.web',raising=False)
     calls=[]
     def exchange(draft,code):
         calls.append(code)
         return {'token':'test-access-'+code,'refresh_token':'test-refresh','client_id':draft['client_id'],'client_secret':draft['client_secret']},FakeGmail().labels()
     monkeypatch.setattr(setup,'exchange_code',exchange)
-    with TestClient(create_app(),base_url='http://localhost:8766') as client:
+    app=create_app()
+    if auto_lan:
+        with TestClient(app,base_url='http://10.23.1.4:8766',client=('10.23.1.5',50000)) as lan:
+            assert lan.get('/healthz').text=='setup required'
+            first_lan=lan.get('/')
+            assert first_lan.status_code==200 and 'Interfaccia raggiungibile dalla rete' in first_lan.text
+            assert (state/'bootstrap-token').read_text().strip() not in first_lan.text
+            assert 'action="/setup/unlock"' not in first_lan.text
+            assert lan.post('/setup/unlock',data={'bootstrap':'invalid'}).status_code==403
+            assert lan.get('/setup/oauth/callback?state=bad&code=x').status_code==403
+            assert not path.exists()
+    with TestClient(app,base_url='http://localhost:8766',client=('127.0.0.1',50000)) as client:
         assert client.get('/healthz').text=='setup required'
         assert client.get('/setup',headers={'Host':'evil.example'}).status_code==400
         first=client.get('/setup');assert 'Sblocca il setup' in first.text
@@ -292,9 +306,54 @@ def test_first_run_setup_and_settings_web(tmp_path,monkeypatch):
             candidate=state/'bad.json';candidate.write_text(json.dumps(bad));core.load_config(candidate)
     # New process-like app initialization with the existing persistent configuration.
     monkeypatch.delitem(sys.modules,'gmail_archive.web',raising=False)
-    with TestClient(create_app(),base_url='http://localhost:8766') as client:
+    restarted=create_app()
+    with TestClient(restarted,base_url='http://localhost:8766',client=('127.0.0.1',50000)) as client:
         assert client.get('/healthz').text=='configured'
         assert client.get('/setup',follow_redirects=False).headers['location']=='/login'
+    if auto_lan:
+        with TestClient(restarted,base_url='http://10.23.1.4:8766',client=('10.23.1.5',50000)) as lan:
+            assert lan.get('/healthz').text=='configured'
+            login=lan.get('/login')
+            assert login.status_code==200 and 'Accesso HTTP solo su una rete fidata' in login.text
+            result=lan.post('/login',data={'token':csrf(login),'username':'admin','password':'strong-test-password'})
+            assert result.status_code==200 and 'Impostazioni' in result.text
+            settings=lan.get('/settings')
+            assert settings.status_code==200 and 'http://localhost:8766' in settings.text
+            assert 'action="/settings/oauth/start"' not in settings.text
+            assert lan.post('/settings/oauth/start',data={'token':csrf(settings)}).status_code==403
+            assert not (state/'oauth.pending.json').exists()
+            assert lan.get('/messages/'+fake.id+'/download').content==fake.raw
+
+
+def test_automatic_lan_host_validation(tmp_path,monkeypatch):
+    from gmail_archive.runtime import create_app
+    monkeypatch.setenv('GMAIL_ARCHIVE_CONFIG',str(tmp_path/'state'/'config.json'))
+    monkeypatch.setenv('GB_PUBLIC_URL','')
+    monkeypatch.setenv('GB_PORT','9888')
+    assert setup.public_origin()=='http://localhost:9888'
+    app=create_app()
+    with TestClient(app,base_url='http://localhost:9888',client=('10.23.1.5',50000)) as client:
+        for host in ['localhost:9888','10.23.1.4:9888','172.16.0.2:9888','100.64.1.2:9888','[fd00::1]:9888','127.0.0.1:9888']:
+            assert client.get('/healthz',headers={'Host':host}).text=='setup required',host
+        for host in ['evil.example:9888','8.8.8.8:9888','localhost:8766','0.0.0.0:9888','localhost:0','localhost@10.23.1.4:9888','10.23.1.4:9888/path','10.23.1.4:9888,localhost:9888','localhost:65536','localhost','localhost.:9888']:
+            assert client.get('/healthz',headers={'Host':host}).status_code==400,host
+        assert client.get('/healthz',headers=[('Host','localhost:9888'),('Host','evil.example')]).status_code==400
+        assert 'http://localhost:9888' in client.get('/setup',headers={'Host':'10.23.1.4:9888'}).text
+    with TestClient(app,base_url='http://10.23.1.4:9888',client=('8.8.8.8',50000)) as remote:
+        assert remote.get('/healthz',headers={'X-Forwarded-For':'10.23.1.5'}).status_code==403
+
+
+def test_explicit_https_origin_still_strict(tmp_path,monkeypatch):
+    from gmail_archive.runtime import create_app
+    monkeypatch.setenv('GMAIL_ARCHIVE_CONFIG',str(tmp_path/'state'/'config.json'))
+    monkeypatch.setenv('GB_PUBLIC_URL','https://backup.example.net')
+    monkeypatch.setenv('GB_PORT','8766')
+    with TestClient(create_app(),base_url='https://backup.example.net') as client:
+        first=client.get('/setup')
+        assert first.status_code==200 and 'Sblocca il setup' in first.text
+        assert 'secure' in first.headers['set-cookie'].lower()
+        assert client.get('/setup',headers={'Host':'10.23.1.4:8766'}).status_code==400
+        assert client.get('/setup',headers={'Host':'localhost:8766'}).status_code==400
 
 
 def test_google_token_exchange_identity_check(monkeypatch,tmp_path):

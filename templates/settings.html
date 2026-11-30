@@ -18,11 +18,15 @@
 </section>
 <section class="panel setup-panel">
   <h2>Autorizzazione Google</h2><p>Rinnova il consenso per lo stesso account Gmail. Lascia vuoti i campi per utilizzare il client OAuth attuale.</p>
+  {% if oauth_available %}
   <form class="setup-form" method="post" action="/settings/oauth/start">
     <input type="hidden" name="token" value="{{csrf}}">
     <label>Nuovo Client ID (facoltativo)<input name="client_id" autocomplete="off"></label>
     <label>Nuovo Client secret (facoltativo)<input name="client_secret" type="password" autocomplete="new-password"></label>
     <button class="btn primary">Autorizza di nuovo su Google</button>
   </form>
+  {% else %}
+  <p>Per rinnovare il consenso apri <code>{{oauth_origin}}</code> tramite localhost/tunnel SSH oppure configura il dominio HTTPS dell'istanza. Google non accetta il callback su IP LAN.</p>
+  {% endif %}
 </section>
 {% endblock %}

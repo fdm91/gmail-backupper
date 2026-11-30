@@ -23,3 +23,9 @@ The first-run wizard, storage adapters, production safety review and clean Docke
 - Fix Docker image build failure (exit code 9) caused by Debian's existing `backup` system account/group. Create `gmailbackupper` instead, preserving UID/GID 10001:10001 and existing volume permissions.
 - Separate dependency installation from account creation and validate non-root identity and write access at image build time. CI now builds images explicitly before the clean-stack smoke test.
 - Reproduced the collision and verified the corrected account creation and directory permissions against isolated Debian 13 account files. Full Docker/Portainer rebuild remains pending; no release or channel tag has been published.
+
+## Unreleased - 0.1.0.dev3
+
+- Publish the GUI on all IPv4 interfaces by default in both Compose variants. Automatic LAN mode accepts localhost and literal private-network addresses on the configured port, checks the direct peer and rejects arbitrary Host values. Explicit GB_PUBLIC_URL retains strict origin validation.
+- Keep Google OAuth on its canonical localhost or HTTPS origin; display first-run guidance on the LAN page and block incorrect-origin setup/renewal requests. Ordinary authenticated LAN use is supported after setup.
+- Update security warnings, deployment instructions, health checks and CI smoke assertions. 58 local tests passed; a real Uvicorn non-loopback HTTP smoke test succeeded. Docker/Portainer redeploy and Google live authorization remain pending. No new release or channel tag.

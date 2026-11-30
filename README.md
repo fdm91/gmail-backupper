@@ -4,7 +4,7 @@ Self-hosted Gmail backup for personal use. Keep complete RFC 822 messages and at
 
 [![Sponsor on GitHub](https://img.shields.io/badge/Sponsor%20on%20GitHub-%E2%9D%A4-ea4aaa?style=flat-square&logo=github)](https://github.com/sponsors/fdm91github)
 
-**Status: development snapshot `0.1.0.dev2`.** The portable setup and storage adapters are implemented and covered by local regression tests. Docker/Portainer and live Google, NFS, SFTP and S3 validation are still release gates. There is no supported stable release or published registry image yet. Use a disposable Gmail test account and a new archive, not your only copy of important mail.
+**Status: development snapshot `0.1.0.dev3`.** The portable setup and storage adapters are implemented and covered by local regression tests. Docker/Portainer and live Google, NFS, SFTP and S3 validation are still release gates. There is no supported stable release or published registry image yet. Use a disposable Gmail test account and a new archive, not your only copy of important mail.
 
 ## Quick start (Docker Compose)
 
@@ -16,10 +16,12 @@ cd gmail-backupper
 docker compose up -d --build
 ```
 
-Open **http://localhost:8766** on the Docker host. By default the web port is bound only to loopback. On a remote host use an SSH tunnel, then open the same URL on your computer:
+Open **http://DOCKER-HOST-PRIVATE-IP:8766** from your local network, or **http://localhost:8766** on the Docker host. Starting with development snapshot `0.1.0.dev3`, the default port publication is `0.0.0.0:8766`; automatic LAN mode accepts literal private-network IPs and localhost on the published port, and checks the direct peer address. It does not accept arbitrary DNS Host headers. These application checks are defense in depth, not a substitute for a firewall. Restrict access to your trusted LAN/VPN using a Docker-aware host firewall, or set `GB_BIND` to the host's LAN IP. Never forward the unencrypted port to the Internet. HTTP exposes passwords and session cookies to network observers; prefer HTTPS.
+
+**Initial Google authorization:** Google Web OAuth does not accept raw non-loopback IP addresses in redirect URIs, even over HTTPS. The LAN landing page explains how to open the setup wizard at the canonical OAuth origin. With the default configuration, authorize from `http://localhost:8766` on the Docker host or through an SSH tunnel from your computer. Once setup is complete, the normal dashboard and backup settings work directly on the LAN IP. The same canonical origin is needed for Google reauthorization. Alternatively use a valid HTTPS domain with a trusted reverse proxy.
 
 ```bash
-ssh -L 8766:127.0.0.1:8766 user@docker-host
+ssh -N -L 8766:127.0.0.1:8766 user@docker-host
 ```
 
 Retrieve the randomly generated, one-time setup code (only needed before the initial setup):
@@ -28,7 +30,7 @@ Retrieve the randomly generated, one-time setup code (only needed before the ini
 docker compose exec app cat /data/bootstrap-token
 ```
 
-Enter it in the browser. Do not share the code. There is no default password or required `.env`/JSON edit for the default deployment. The worker waits until setup succeeds. The `state` and `archive` Docker volumes persist independently of container restarts.
+Enter it in the browser at the canonical OAuth URL. Do not share the code. There is no default password or required `.env`/JSON edit for the default deployment. The worker waits until setup succeeds. The `state` and `archive` Docker volumes persist independently of container restarts.
 
 ### Portainer
 
@@ -44,9 +46,9 @@ Deploy the stack where build-from-Git is supported. If your Portainer endpoint c
 
 If an earlier development snapshot failed to build with exit code 9 during `groupadd` or `useradd`, retry deployment from the updated `main` branch (or pull the latest Git revision for an existing stack and rebuild). Debian already has a system account named `backup`; the corrected image uses `gmailbackupper` and keeps UID/GID `10001:10001`. Do not delete persistent volumes or change host permissions to resolve this build error. The corrected image still needs live Docker/Portainer validation.
 
-**Connection refused on port 8766 from another computer:** the default Compose configuration intentionally publishes the port on `127.0.0.1` of the Docker host. In the Portainer `app` console, run `python -c "import urllib.request; print(urllib.request.urlopen('http://localhost:8766/healthz', timeout=5).read().decode())"` for the default origin; `setup required` means the app is ready. Reach it via the SSH tunnel above, or configure a trusted HTTPS reverse proxy and set `GB_PUBLIC_URL` to its exact HTTPS origin before setup. Merely changing `GB_BIND` does not permit a LAN IP over plain HTTP: the application validates the request Host and Google Web OAuth requires an HTTPS origin except for loopback. Do not expose the unencrypted setup page or remove the Host validation.
+**LAN access from Portainer:** leave `GB_PUBLIC_URL` unset or empty for automatic LAN mode. Leave `GB_BIND` unset for all IPv4 interfaces, or specify the target host's LAN IP. If upgrading from dev2, remove any explicit `GB_BIND=127.0.0.1` or `GB_PUBLIC_URL=http://localhost:8766` overrides when you want LAN mode. Pull and redeploy the Git stack so that the corrected image and port mapping are applied. If access is still refused, inspect the app container status, logs and published port, and verify your firewall. No volume deletion is required. The initial LAN page is reachable before OAuth; complete authorization via the canonical localhost/tunnel URL or an explicitly configured HTTPS domain.
 
-In Portainer, open the **app** container console and run `cat /data/bootstrap-token`. Complete all application configuration in the web interface. For NFS add `compose.nfs.yaml` as an additional Compose file and set its two infrastructure variables (below), or mount the export into both services at `/storage/nfs`.
+In Portainer, open the **app** container console and run `cat /data/bootstrap-token`. Complete application configuration in the web interface at the canonical OAuth URL described above. For NFS add `compose.nfs.yaml` as an additional Compose file and set its two infrastructure variables (below), or mount the export into both services at `/storage/nfs`.
 
 ### First-time Google configuration
 
@@ -55,7 +57,7 @@ Google requires your own OAuth client; the app does not ship a shared client sec
 1. In [Google Cloud Console](https://console.cloud.google.com/), create/select a project and enable the **Gmail API**.
 2. Configure the OAuth consent screen (External for a personal Gmail account); add your account as a test user if the app is in Testing.
 3. Create an OAuth client of type **Web application**, and register the exact redirect URI shown by the wizard. For the default setup: `http://localhost:8766/setup/oauth/callback`.
-4. In Gmail Backupper, create your administrator password, enter the Gmail address and OAuth client ID/secret, choose storage and scheduling, and authorize on Google. The granted scope is `https://www.googleapis.com/auth/gmail.modify` for backup and restore. The app verifies the authorized account before accepting the token.
+4. Open the setup wizard at the exact OAuth origin (not a different LAN IP). In Gmail Backupper, create your administrator password, enter the Gmail address and OAuth client ID/secret, choose storage and scheduling, and authorize on Google. The granted scope is `https://www.googleapis.com/auth/gmail.modify` for backup and restore. The app verifies the authorized account before accepting the token.
 5. Choose the labels to synchronize. Spam, Trash and Draft are initially unchecked. Confirm **Verify storage and complete setup** (Italian GUI: *Verifica storage e completa configurazione*). The app checks storage identity and writes, rereads, replaces and removes a random test object. If a test fails, correct the settings in the wizard and retry; no backup job starts until setup is complete.
 6. Log in and select **Full Gmail** to start a complete inventory. Automatic daily sync is optional and initially off.
 
@@ -93,7 +95,7 @@ Open **Impostazioni** (Settings) in the sidebar. Storage credentials, path, back
 
 ### HTTPS / reverse proxy
 
-The default loopback URL is suitable for local testing and SSH tunneling. To use a controlled HTTPS reverse proxy, set `GB_PUBLIC_URL` to the exact HTTPS origin before setup (e.g. `https://backup.example.net`), preserve that Host header, and keep the backend reachable only from the proxy. Register the corresponding `/setup/oauth/callback` URI in Google Cloud. If you need a different published port, set `GB_PORT` and `GB_PUBLIC_URL` together. Set `GB_BIND` only if you understand the network exposure; never expose the raw HTTP port publicly. Secure session cookies are enabled for an HTTPS instance. Do not change the instance origin on an already configured test installation without reviewing its OAuth and cookie settings.
+The default LAN mode uses a loopback OAuth URL and accepts private IPs for ordinary use. To keep the service loopback-only, set `GB_BIND=127.0.0.1`. To use a controlled HTTPS reverse proxy, set `GB_PUBLIC_URL` to the exact HTTPS origin before setup (e.g. `https://backup.example.net`), preserve that Host header, and keep the backend reachable only from the proxy. Explicit `GB_PUBLIC_URL` retains strict Host validation (automatic LAN mode is disabled). Set `GB_BIND=127.0.0.1` for a proxy running directly on the Docker host, or use a restricted backend network for a containerized proxy. Register the corresponding `/setup/oauth/callback` URI in Google Cloud. If you need a different published port in automatic LAN mode, set `GB_PORT`; the default localhost OAuth URL uses that port. With an explicit origin, set the exact public URL separately. Set `GB_BIND` only if you understand the network exposure; never expose the raw HTTP port publicly. Secure session cookies are enabled for an HTTPS instance. Do not change the instance origin on an already configured test installation without reviewing its OAuth and cookie settings.
 
 ## Daily use
 
@@ -130,7 +132,7 @@ python -m pip install -r requirements-dev.txt
 python -m pytest -q
 ```
 
-55 tests passed locally: legacy regressions, local filesystem backup/restore, NFS detection with simulated mount, SFTP fake transport, S3 fake service and Botocore request validation, setup/login/reauthorization/settings using simulated Google responses, corruption and identity failures. A real Docker build and clean setup smoke test are defined in CI; live provider integration and a real-browser/Google consent check are outstanding. These results are not a certification of a production backup.
+58 tests passed locally: legacy regressions, local filesystem backup/restore, NFS detection with simulated mount, SFTP fake transport, S3 fake service and Botocore request validation, setup/login/reauthorization/settings using simulated Google responses, corruption and identity failures, LAN login and downloads after setup, rejected foreign Host/peer values, custom ports, and strict HTTPS origin handling. A separate local Uvicorn smoke test also reached the service through its non-loopback address. A real Docker build and clean setup smoke test are defined in CI; live provider integration and a real-browser/Google consent check are outstanding. These results are not a certification of a production backup.
 
 ## Releases and license
 

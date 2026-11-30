@@ -41,8 +41,16 @@ def config_path():
 
 
 def public_origin():
-    origin = os.environ.get('GB_PUBLIC_URL','http://localhost:8766').rstrip('/')
+    # Automatic LAN mode still has a fixed loopback origin for Google OAuth.
+    port = os.environ.get('GB_PORT', '8766')
+    if not port.isascii() or not port.isdecimal() or not 1 <= int(port) <= 65535:
+        raise ArchiveError('GB_PORT must be a port number from 1 to 65535')
+    origin = (os.environ.get('GB_PUBLIC_URL') or f'http://localhost:{int(port)}').rstrip('/')
     parsed=urlsplit(origin)
+    try:
+        parsed.port
+    except ValueError:
+        raise ArchiveError('Invalid GB_PUBLIC_URL port') from None
     if (parsed.scheme not in ('http','https') or not parsed.hostname or parsed.username or parsed.password or
         parsed.path or parsed.query or parsed.fragment or
         (parsed.scheme=='http' and parsed.hostname not in ('localhost','127.0.0.1','::1'))):
@@ -264,6 +272,8 @@ def create_setup_app(path=None, origin=None):
     def root(): return RedirectResponse('/setup',status_code=303)
     @app.get('/setup')
     def setup_page(request:Request):
+        if request.headers.get('host','').lower()!=urlsplit(origin).netloc.lower():
+            return render(request,'network')
         if not allowed(request): return render(request,'unlock')
         if request.session.get('draft'):
             try:

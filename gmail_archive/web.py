@@ -17,7 +17,7 @@ import time
 from datetime import datetime
 from html.parser import HTMLParser
 from pathlib import Path
-from urllib.parse import quote
+from urllib.parse import quote, urlsplit
 from zoneinfo import ZoneInfo
 
 from fastapi import FastAPI, Form, Request
@@ -739,8 +739,9 @@ def restore_message_local(request: Request, msg_id: str, token: str = Form(...))
 def settings_page(request:Request):
     if not authorized(request):return login_redirect()
     if INITIAL_CFG.storage is None:return HTMLResponse('Configurazione non gestita dalla GUI',404)
-    from .setup import storage_public
-    return page(request,'settings.html',storage=storage_public(CFG.storage),auth='key' if CFG.storage.get('private_key') else 'password',
+    from .setup import storage_public, public_origin
+    oauth_origin=public_origin()
+    return page(request,'settings.html',oauth_origin=oauth_origin,oauth_available=request.headers.get('host','').lower()==urlsplit(oauth_origin).netloc.lower(),storage=storage_public(CFG.storage),auth='key' if CFG.storage.get('private_key') else 'password',
                 run_at=CFG.run_at,timezone=CFG.timezone,schedule_enabled=CFG.schedule_enabled,saved=request.query_params.get('saved')=='1',error='')
 
 
@@ -750,11 +751,12 @@ async def settings_save(request:Request):
     form=await request.form()
     if not validate_csrf(request,str(form.get('token',''))):return bad_request()
     from starlette.concurrency import run_in_threadpool
-    from .setup import storage_public,update_settings
+    from .setup import storage_public,update_settings,public_origin
     try:
         await run_in_threadpool(update_settings,form)
     except (ArchiveError,OSError,ValueError,KeyError,ImportError) as e:
-        return page(request,'settings.html',storage=storage_public(CFG.storage),auth='key' if CFG.storage.get('private_key') else 'password',
+        oauth_origin=public_origin()
+        return page(request,'settings.html',oauth_origin=oauth_origin,oauth_available=request.headers.get('host','').lower()==urlsplit(oauth_origin).netloc.lower(),storage=storage_public(CFG.storage),auth='key' if CFG.storage.get('private_key') else 'password',
                     run_at=CFG.run_at,timezone=CFG.timezone,schedule_enabled=CFG.schedule_enabled,saved=False,
                     error=str(e) if isinstance(e,ArchiveError) else 'Modifica non applicata. Controlla destinazione, permessi e credenziali.')
     return RedirectResponse('/settings?saved=1',303)

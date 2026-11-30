@@ -40,6 +40,10 @@ jobs:
           done
           test "$(curl -fsS http://localhost:8766/healthz)" = 'setup required'
           curl -fsS http://localhost:8766/setup | grep -q 'Sblocca il setup'
+          test "$(docker compose port app 8766)" = '0.0.0.0:8766'
+          curl -fsS -H 'Host: 10.23.1.4:8766' http://localhost:8766/setup | grep -q 'Interfaccia raggiungibile dalla rete'
+          test "$(curl -s -o /dev/null -w '%{http_code}' -H 'Host: evil.example' http://localhost:8766/healthz)" = '400'
+          test "$(curl -s -o /dev/null -w '%{http_code}' -H 'Host: 10.23.1.4:8766' -X POST -d 'bootstrap=invalid' http://localhost:8766/setup/unlock)" = '403'
           docker compose exec -T app sh -c 'test "$(id -un)" = gmailbackupper && test "$(id -u)" = 10001 && test "$(id -g)" = 10001 && test -w /data && test -w /storage/local && test ! -f /data/config.json && test -s /data/bootstrap-token'
           docker compose exec -T worker sh -c 'test "$(id -u)" = 10001 && test ! -f /data/archive.sqlite3'
           before=$(docker compose exec -T app sha256sum /data/bootstrap-token)

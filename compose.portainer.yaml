@@ -9,7 +9,8 @@ x-service: &service
   tmpfs:
     - /tmp:mode=1777,size=256m
   environment:
-    GB_PUBLIC_URL: ${GB_PUBLIC_URL:-http://localhost:8766}
+    GB_PUBLIC_URL: ${GB_PUBLIC_URL:-}
+    GB_PORT: ${GB_PORT:-8766}
   volumes:
     - state:/data
     - archive:/storage/local
@@ -17,9 +18,9 @@ services:
   app:
     <<: *service
     ports:
-      - "${GB_BIND:-127.0.0.1}:${GB_PORT:-8766}:8766"
+      - "${GB_BIND:-0.0.0.0}:${GB_PORT:-8766}:8766"
     healthcheck:
-      test: [CMD, python, -c, "import os,urllib.request,urllib.parse; host=urllib.parse.urlsplit(os.environ['GB_PUBLIC_URL']).netloc; urllib.request.urlopen(urllib.request.Request('http://127.0.0.1:8766/healthz',headers={'Host':host}),timeout=5).read()"]
+      test: [CMD, python, -c, "import urllib.request,urllib.parse; from gmail_archive.setup import public_origin; host=urllib.parse.urlsplit(public_origin()).netloc; urllib.request.urlopen(urllib.request.Request('http://127.0.0.1:8766/healthz',headers={'Host':host}),timeout=5).read()"]
       interval: 30s
       timeout: 10s
       retries: 3

@@ -6,7 +6,13 @@
 {% if error %}<div class="alert danger" role="alert">{{error}}</div>{% endif %}
 {% if request.query_params.get('oauth') == 'failed' %}<div class="alert danger">Autorizzazione Google non completata. Verifica le credenziali OAuth, il consenso e l'account Gmail, poi riprova.</div>{% endif %}
 <section class="panel setup-panel">
-{% if stage == 'unlock' %}
+{% if stage == 'network' %}
+  <h2>Interfaccia raggiungibile dalla rete</h2>
+  <p>Gmail Backupper &egrave; attivo. Google non accetta un indirizzo IP di rete locale come callback OAuth.</p>
+  <p>Per la prima configurazione usa <code>{{callback.rsplit('/setup/oauth/callback', 1)[0]}}</code> nel browser sul server o tramite un tunnel SSH dal tuo computer. In alternativa configura un dominio HTTPS valido con <code>GB_PUBLIC_URL</code>.</p>
+  <p>Una volta completato il setup, puoi accedere normalmente da questo indirizzo di rete. Usa HTTP soltanto su una rete fidata; password e sessioni non sono cifrate.</p>
+  <p>Per le istruzioni di configurazione consulta il <a href="https://github.com/fdm91github/gmail-backupper#quick-start-docker-compose" rel="noopener noreferrer">README del progetto</a>.</p>
+{% elif stage == 'unlock' %}
   <h2>1 &middot; Sblocca il setup</h2><p>Recupera il codice di primo avvio con <code>docker compose exec app cat /data/bootstrap-token</code> oppure dalla console del container app in Portainer. Non condividerlo.</p>
   <form class="setup-form" method="post" action="/setup/unlock"><input type="hidden" name="token" value="{{csrf}}"><label>Codice di configurazione<input type="password" name="bootstrap" required autocomplete="off"></label><button class="btn primary">Continua</button></form>
 {% elif stage == 'configure' %}

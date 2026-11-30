@@ -1,6 +1,8 @@
 """Container entry point: setup before dashboard/worker, no privileged mounts."""
 import importlib
+import ipaddress
 import os
+import re
 import signal
 import sys
 import time
@@ -10,8 +12,42 @@ from .core import ArchiveError,load_config
 from .setup import config_path,public_origin,create_setup_app,exclusive
 
 
+# Explicit address ranges, rather than is_private (which includes unrelated
+# special-use addresses). CGNAT is included for private VPNs such as Tailscale.
+LAN_NETWORKS = tuple(ipaddress.ip_network(value) for value in (
+    '127.0.0.0/8', '10.0.0.0/8', '172.16.0.0/12', '192.168.0.0/16',
+    '100.64.0.0/10', '::1/128', 'fc00::/7',
+))
+
+
+def lan_address(value):
+    try:
+        address = ipaddress.ip_address(value)
+        if isinstance(address, ipaddress.IPv6Address) and address.ipv4_mapped:
+            address = address.ipv4_mapped
+        return any(address.version == network.version and address in network for network in LAN_NETWORKS)
+    except (ValueError, TypeError):
+        return False
+
+
+def lan_host(authority, port):
+    # Never resolve an arbitrary Host header: accepting arbitrary DNS names
+    # would permit DNS rebinding. Permit localhost and literal LAN addresses.
+    if not re.fullmatch(r'(?:[A-Za-z0-9.]+|\[[0-9A-Fa-f:.]+\])(?::[0-9]{1,5})?', authority):
+        return False
+    try:
+        parsed = urlsplit('//' + authority)
+        actual_port = 80 if parsed.port is None else parsed.port
+        return actual_port == port and (parsed.hostname == 'localhost' or lan_address(parsed.hostname))
+    except ValueError:
+        return False
+
+
 def create_app():
     path=config_path();origin=public_origin()
+    canonical_host=urlsplit(origin).netloc.lower()
+    auto_lan=not bool(os.environ.get('GB_PUBLIC_URL'))
+    published_port=urlsplit(origin).port or 80
     # Explicit config path also used by the legacy dashboard import.
     os.environ['GMAIL_ARCHIVE_CONFIG']=str(path)
     setup=create_setup_app(path,origin)
@@ -27,8 +63,24 @@ def create_app():
         if scope['type']!='http':return
         from starlette.responses import PlainTextResponse,RedirectResponse
         headers=dict(scope.get('headers',[]))
-        if headers.get(b'host',b'').decode('latin1').lower()!=urlsplit(origin).netloc.lower():
+        hosts=[value.decode('latin1').lower() for key,value in scope.get('headers',[]) if key==b'host']
+        if len(hosts)!=1:
+            return await PlainTextResponse('Invalid Host header',400)(scope,receive,send)
+        host=hosts[0]
+        canonical=host==canonical_host
+        if auto_lan:
+            peer=scope.get('client')
+            if not peer or not lan_address(peer[0]):
+                return await PlainTextResponse('Access restricted to a trusted local network',403)(scope,receive,send)
+            if not lan_host(host,published_port):
+                return await PlainTextResponse('Use localhost or a private LAN IP address',400)(scope,receive,send)
+        elif not canonical:
             return await PlainTextResponse('Use the configured instance URL',400)(scope,receive,send)
+        # Do not let a LAN-IP request initiate OAuth with a localhost callback.
+        # Both the bootstrap and OAuth cookies are host-bound.
+        if not canonical and (scope['path'] in ('/setup/oauth/callback','/settings/oauth/start') or
+                              (not path.exists() and scope['method'] not in ('GET','HEAD'))):
+            return await PlainTextResponse('Complete Google authorization using the configured OAuth URL: '+origin,403)(scope,receive,send)
         if scope['method']=='POST':
             try: length=int(headers.get(b'content-length',b'-1'))
             except ValueError:length=-1
