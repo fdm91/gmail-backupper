@@ -27,8 +27,10 @@ jobs:
           docker compose config --quiet
           docker compose -f compose.portainer.yaml config --quiet
           GB_NFS_SERVER=127.0.0.1 GB_NFS_EXPORT=/test docker compose -f compose.yaml -f compose.nfs.yaml config --quiet
+      - name: Build container images
+        run: docker compose --progress plain build
       - name: Start clean stack
-        run: docker compose up -d --build
+        run: docker compose up -d --no-build
       - name: Verify setup, volumes and non-root process
         run: |
           set -euo pipefail
@@ -38,7 +40,7 @@ jobs:
           done
           test "$(curl -fsS http://localhost:8766/healthz)" = 'setup required'
           curl -fsS http://localhost:8766/setup | grep -q 'Sblocca il setup'
-          docker compose exec -T app sh -c 'test "$(id -u)" = 10001 && test -w /data && test -w /storage/local && test ! -f /data/config.json && test -s /data/bootstrap-token'
+          docker compose exec -T app sh -c 'test "$(id -un)" = gmailbackupper && test "$(id -u)" = 10001 && test "$(id -g)" = 10001 && test -w /data && test -w /storage/local && test ! -f /data/config.json && test -s /data/bootstrap-token'
           docker compose exec -T worker sh -c 'test "$(id -u)" = 10001 && test ! -f /data/archive.sqlite3'
           before=$(docker compose exec -T app sha256sum /data/bootstrap-token)
           docker compose restart app

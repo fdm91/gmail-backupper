@@ -17,3 +17,9 @@ The first-run wizard, storage adapters, production safety review and clean Docke
 - Refused destination changes after the first run; same-target credential rotation is verified before saving. Reload settings in worker jobs and GUI requests.
 - Kept existing copies when a label is disabled and prevented Gmail retention in managed development instances pending safety validation. Explicit local deletion remains available. Made restore fail closed on ambiguous INSERT and stopped automatic INSERT retries. Fixed void HTML tags swallowing subsequent preview content.
 - Expanded local regression coverage to 55 tests (real local filesystem, simulated NFS/SFTP/S3/Google, SDK stubs). Live integration, Docker/Portainer validation and the first tagged release remain outstanding.
+
+## Unreleased - 0.1.0.dev2
+
+- Fix Docker image build failure (exit code 9) caused by Debian's existing `backup` system account/group. Create `gmailbackupper` instead, preserving UID/GID 10001:10001 and existing volume permissions.
+- Separate dependency installation from account creation and validate non-root identity and write access at image build time. CI now builds images explicitly before the clean-stack smoke test.
+- Reproduced the collision and verified the corrected account creation and directory permissions against isolated Debian 13 account files. Full Docker/Portainer rebuild remains pending; no release or channel tag has been published.

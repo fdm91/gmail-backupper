@@ -4,7 +4,7 @@ Self-hosted Gmail backup for personal use. Keep complete RFC 822 messages and at
 
 [![Sponsor on GitHub](https://img.shields.io/badge/Sponsor%20on%20GitHub-%E2%9D%A4-ea4aaa?style=flat-square&logo=github)](https://github.com/sponsors/fdm91github)
 
-**Status: development snapshot `0.1.0.dev1`.** The portable setup and storage adapters are implemented and covered by local regression tests. Docker/Portainer and live Google, NFS, SFTP and S3 validation are still release gates. There is no supported stable release or published registry image yet. Use a disposable Gmail test account and a new archive, not your only copy of important mail.
+**Status: development snapshot `0.1.0.dev2`.** The portable setup and storage adapters are implemented and covered by local regression tests. Docker/Portainer and live Google, NFS, SFTP and S3 validation are still release gates. There is no supported stable release or published registry image yet. Use a disposable Gmail test account and a new archive, not your only copy of important mail.
 
 ## Quick start (Docker Compose)
 
@@ -41,6 +41,8 @@ Use a Docker Standalone environment. Under **Stacks -> Add stack -> Git reposito
 | Compose path | `compose.yaml` |
 
 Deploy the stack where build-from-Git is supported. If your Portainer endpoint cannot execute `build:`, build the image on the target Docker host using `docker compose build app worker`, then use `compose.portainer.yaml` instead, with `GB_IMAGE=gmail-backupper:dev`. You can also use a prebuilt image that you control. No GHCR release image is available yet. Do not use a remote build path that Portainer cannot access. Use [Portainer's stack documentation](https://docs.portainer.io/user/docker/stacks/add) and [remote build limitation](https://docs.portainer.io/faqs/known-issues/docker-compose-files-including-build-steps-fail) as needed.
+
+If an earlier development snapshot failed to build with exit code 9 during `groupadd` or `useradd`, retry deployment from the updated `main` branch (or pull the latest Git revision for an existing stack and rebuild). Debian already has a system account named `backup`; the corrected image uses `gmailbackupper` and keeps UID/GID `10001:10001`. Do not delete persistent volumes or change host permissions to resolve this build error. The corrected image still needs live Docker/Portainer validation.
 
 In Portainer, open the **app** container console and run `cat /data/bootstrap-token`. Complete all application configuration in the web interface. For NFS add `compose.nfs.yaml` as an additional Compose file and set its two infrastructure variables (below), or mount the export into both services at `/storage/nfs`.
 
