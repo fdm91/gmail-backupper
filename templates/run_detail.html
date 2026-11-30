@@ -1,0 +1,12 @@
+{% extends "base.html" %}
+{% block title %}Sync #{{ run.id }} · Gmail Backupper{% endblock %}
+{% block content %}
+<div class="headline"><div><div class="overline"><a href="/runs">← STORICO</a> / JOB #{{run.id}}</div><h1>Dettaglio <em>sync #{{run.id}}</em></h1><p>{{run.origin}} · {{run.mode}} · {{run.started_at|fmtdate}}</p></div><span class="state large {{run.state|lower}}">● {{run.state}}</span></div>
+<div class="stats"><div class="stat"><span>ANALIZZATE</span><strong>{{run.examined}}</strong></div><div class="stat"><span>NUOVE EML</span><strong>{{run.downloaded}}</strong></div><div class="stat"><span>VERIFICATE</span><strong>{{run.verified}}</strong></div><div class="stat"><span>ERRORI</span><strong>{{run.errors}}</strong></div></div>
+<section class="panel"><div class="panel-head"><h2>Riepilogo</h2><span>{{run.detail}}</span></div>
+<div class="policy-line"><span>Avvio</span><b>{{run.started_at|fmtdate}}</b></div><div class="policy-line"><span>Fine</span><b>{{run.ended_at|fmtdate}}</b></div><div class="policy-line"><span>Viste etichette aggiornate</span><b>{{run.updated}}</b></div><div class="policy-line"><span>Messaggi spostati nel Cestino</span><b>{{run.trashed}}</b></div><div class="policy-line"><span>Byte EML scaricati</span><b>{{run.bytes_written}}</b></div></section>
+<section class="panel"><div class="panel-head"><h2>Eventi dettagliati</h2><span>Pagina {{p}} / {{pages}}</span></div>
+<div class="table-scroll"><table><thead><tr><th>Orario</th><th>Livello</th><th>Operazione</th><th>ID Gmail</th><th>Dettaglio</th></tr></thead>
+<tbody>{% for e in events %}<tr><td>{{e.timestamp|fmtdate}}</td><td><span class="state {{e.level|lower}}">{{e.level}}</span></td><td class="mono">{{e.action}}</td><td class="mono">{{e.gmail_id}}</td><td>{{e.detail}}</td></tr>{% else %}<tr><td colspan="5" class="empty">Nessun evento.</td></tr>{% endfor %}</tbody></table></div>
+<div class="pagination">{% if p>1 %}<a href="/runs/{{run.id}}?p={{p-1}}">← Precedente</a>{% endif %}{% if p<pages %}<a href="/runs/{{run.id}}?p={{p+1}}">Successiva →</a>{% endif %}</div></section>
+{% endblock %}

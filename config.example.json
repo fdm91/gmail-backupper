@@ -1,0 +1,22 @@
+{
+  "account": "account@example.com",
+  "archive_root": "/mnt/gmail-backupper-archive",
+  "db_path": "/var/lib/gmail-archive/archive.sqlite3",
+  "health_path": "/var/lib/gmail-archive/health.json",
+  "oauth_client": "/etc/gmail-archive/client_secret.json",
+  "oauth_token": "/var/lib/gmail-archive/token.json",
+  "session_secret": "/etc/gmail-archive/session.key",
+  "web_username": "admin",
+  "web_password_hash": "SET_WITH_PASSWORD_HASH_CLI",
+  "enable_retention": false,
+  "retention_gate": "/etc/gmail-archive/allow-retention.gate",
+  "retention_years": 2,
+  "max_trash_per_run": 10,
+  "protected_labels": [
+    "KEEP_FOREVER"
+  ],
+  "full_rescan_days": 7,
+  "run_at": "03:45",
+  "web_host": "127.0.0.1",
+  "web_port": 8766
+}

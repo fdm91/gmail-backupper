@@ -1,0 +1,29 @@
+{% extends "base.html" %}
+{% block title %}Panoramica · Gmail Backupper{% endblock %}
+{% block content %}
+<div class="headline"><div><div class="overline">PANORAMICA / PROTEZIONE EMAIL</div>
+<h1>La tua posta, <em>al sicuro.</em></h1><p>Stato dell'archivio Gmail sul volume di archivio, con sincronizzazione verificata.</p></div>
+<form method="post" action="/sync"><input type="hidden" name="token" value="{{ csrf }}">
+<button class="btn primary" {% if queued %}disabled{% endif %}>↻ &nbsp;{% if queued %}Sincronizzazione in coda{% else %}Avvia sincronizzazione{% endif %}</button><button class="btn secondary" type="submit" name="full" value="1" {% if queued %}disabled{% endif %}>Full Gmail</button><button class="btn secondary" type="submit" name="full" value="audit" {% if queued %}disabled{% endif %}>Verifica SHA-256</button></form></div>
+{% if request.query_params.get('queued') == 'yes' %}<div class="alert success">Richiesta di sincronizzazione accodata correttamente. Il worker la eseguirà indipendentemente dal browser.</div>{% elif request.query_params.get('queued') == 'existing' %}<div class="alert info">Esiste già una sincronizzazione in attesa o in esecuzione.</div>{% endif %}
+<div class="stats">
+  <div class="stat"><span>EMAIL ARCHIVIATE</span><strong>{{ '{:,}'.format(metrics.n).replace(',', '.') }}</strong><small>EML unici nell'archivio</small></div>
+  <div class="stat"><span>DIMENSIONE LOGICA</span><strong>{{ '%.2f'|format(metrics.bytes / 1073741824) }} <i>GiB</i></strong><small>Allegati inclusi · nessuna duplicazione etichette</small></div>
+  <div class="stat"><span>MESSAGGI SU GMAIL</span><strong>{{ '{:,}'.format(metrics.remote or 0).replace(',', '.') }}</strong><small>Ultimo inventario conosciuto</small></div>
+  <div class="stat"><span>OLTRE I DUE ANNI</span><strong>{{ '{:,}'.format(metrics.pending or 0).replace(',', '.') }}</strong><small>Da valutare con policy di retention</small></div>
+</div>
+<div class="grid-two">
+  <section class="panel"><div class="panel-head"><h2>Politica di sicurezza</h2><span class="pill {% if retention %}caution{% else %}green{% endif %}">{% if retention %}RETENTION CONFIGURATA{% else %}RETENTION DISATTIVATA{% endif %}</span></div>
+    <div class="policy-mark">🔒 <div><strong>Nessuna eliminazione permanente</strong><p>Prima dello spostamento nel Cestino ricontrolliamo l'EML locale, i metadati, gli hard link, il digest SHA-256 e la copia Gmail.</p></div></div>
+    <div class="policy-line"><span>Account</span><b>{{ account }}</b></div><div class="policy-line"><span>Destinazione NAS</span><b class="mono">{{ storage }}</b></div><div class="policy-line"><span>Esclusioni</span><b>Bozze, Spam, Cestino, KEEP_FOREVER</b></div>
+  </section>
+  <section class="panel"><div class="panel-head"><h2>Ultime anomalie</h2><a href="/runs">Vedi storico ↗</a></div>
+    {% if errors %}{% for e in errors %}
+      <div class="error-line"><span class="error-dot"></span><div><strong>{{ e.action }}</strong><small>{{ e.detail }}</small></div><time>{{ e.timestamp | fmtdate }}</time></div>
+    {% endfor %}{% else %}<div class="empty">Nessuna anomalia registrata nello storico disponibile.</div>{% endif %}
+  </section>
+</div>
+<section class="panel recent"><div class="panel-head"><h2>Sincronizzazioni recenti</h2><a href="/runs">Tutto lo storico →</a></div>
+<div class="table-scroll"><table><thead><tr><th>ID</th><th>Avvio</th><th>Modalità</th><th>Esito</th><th>Analizzate</th><th>Scaricate</th><th>Errori</th><th></th></tr></thead>
+<tbody>{% for r in recent %}<tr><td class="mono">#{{ r.id }}</td><td>{{ r.started_at|fmtdate }}</td><td><span class="tag">{{ r.mode }}</span></td><td><span class="state {{ r.state|lower }}">● {{ r.state }}</span></td><td>{{ r.examined }}</td><td>{{ r.downloaded }}</td><td>{{ r.errors }}</td><td><a href="/runs/{{r.id}}">Dettagli ↗</a></td></tr>{% else %}<tr><td colspan="8" class="empty">Nessun job ancora eseguito.</td></tr>{% endfor %}</tbody></table></div></section>
+{% endblock %}

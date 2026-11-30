@@ -1,0 +1,7 @@
+{% extends "base.html" %}
+{% block title %}Storico · Gmail Backupper{% endblock %}
+{% block content %}
+<div class="headline"><div><div class="overline">CONTROLLO / ESECUZIONI</div><h1>Storico <em>sincronizzazioni.</em></h1><p>Log dettagliati conservati automaticamente per 15 giorni.</p></div></div>
+<section class="panel"><div class="table-scroll"><table><thead><tr><th>Job</th><th>Avvio</th><th>Fine</th><th>Origine</th><th>Modalità</th><th>Stato</th><th>Scaricate</th><th>Verificate</th><th>Errori</th><th></th></tr></thead>
+<tbody>{% for r in runs %}<tr><td class="mono">#{{r.id}}</td><td>{{r.started_at|fmtdate}}</td><td>{{r.ended_at|fmtdate}}</td><td>{{r.origin}}</td><td>{{r.mode}}</td><td><span class="state {{r.state|lower}}">● {{r.state}}</span></td><td>{{r.downloaded}}</td><td>{{r.verified}}</td><td>{{r.errors}}</td><td><a href="/runs/{{r.id}}">Apri ↗</a></td></tr>{% else %}<tr><td colspan="10" class="empty">Nessun job nello storico.</td></tr>{% endfor %}</tbody></table></div></section>
+{% endblock %}

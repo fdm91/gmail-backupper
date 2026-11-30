@@ -1,0 +1,22 @@
+{% extends "base.html" %}
+{% block title %}Etichette · Gmail Backupper{% endblock %}
+{% block content %}
+<div class="headline"><div><div class="overline">POLICY / ETICHETTE GMAIL</div><h1>Scegli cosa <em>sincronizzare.</em></h1><p>Un'etichetta disabilitata esclude dalla sync tutti i messaggi che la possiedono e rimuove dal volume di archivio le copie locali già archiviate. Gmail resta invariato.</p></div></div>
+{% if error == 'busy' %}<div class="alert danger">Sync o audit in corso: modifica non applicata. Riprova al termine del job.</div>{% elif error == 'unknown' %}<div class="alert danger">Etichetta non presente nel catalogo Gmail.</div>{% endif %}
+{% if notice == 'cleanup-queued' %}<div class="alert info">SYNC OFF applicato: cleanup locale accodato al worker. Le mail con questa etichetta verranno rimosse dall'archivio locale senza tombstone.</div>{% elif notice == 'cleanup-already' %}<div class="alert info">SYNC OFF applicato: il cleanup di questa etichetta era già in coda o in esecuzione.</div>{% elif notice == 'enabled' %}<div class="alert info">SYNC ON applicato. Il prossimo FULL potrà riscaricare i messaggi tornati ammessi dalla policy.</div>{% endif %}
+{% if dirty %}<div class="alert info">Policy modificata: il prossimo job di sincronizzazione verrà automaticamente promosso a FULL per riconciliare tutte le etichette.</div>{% endif %}
+<section class="panel">
+<div class="panel-head"><div><h2>Etichette rilevate</h2><span>{{ labels|length }} etichette nel catalogo</span></div><span class="pill caution">DENY VINCE</span></div>
+<div class="label-grid">
+{% for l in labels %}
+  <div class="label-card {% if not l.enabled %}disabled-label{% endif %}">
+    <div class="label-copy"><div class="label-name">{{ l.name }}</div><div class="muted">{{ l.type|upper }} · {{ l.count }} messaggi archiviati · <span class="mono">{{ l.id }}</span></div></div>
+    <form method="post" action="/labels/{{ l.id|urlencode }}/toggle"><input type="hidden" name="token" value="{{ csrf }}"><button class="toggle {% if l.enabled %}on{% endif %}" type="submit" aria-label="Cambia sincronizzazione etichetta"><span></span><b>{% if l.enabled %}SYNC ON{% else %}SYNC OFF{% endif %}</b></button></form>
+  </div>
+{% else %}
+  <div class="empty">Il catalogo etichette non è ancora disponibile.</div>
+{% endfor %}
+</div>
+</section>
+<section class="panel"><div class="policy-mark">ℹ <div><strong>Semantica 1.4.1</strong><p>Se un messaggio ha più etichette e anche una sola è OFF, l'intero messaggio viene escluso e la copia locale viene rimossa. La rimozione per policy non crea tombstone: riattivando la label, un FULL può riscaricare il messaggio. Le cancellazioni manuali invece restano tombstone finché non chiedi un ripristino.</p></div></div></section>
+{% endblock %}

@@ -4,13 +4,30 @@ Self-hosted Gmail backup for personal use.
 
 [![Sponsor on GitHub](https://img.shields.io/badge/Sponsor%20on%20GitHub-%E2%9D%A4-ea4aaa?style=flat-square&logo=github)](https://github.com/sponsors/fdm91github)
 
-**Status:** development of the first public release, `0.1.0`. No deployable release has been published yet.
+**Status:** source code imported; development snapshot `0.1.0.dev0`. No deployable release has been published yet.
 
 The project is being adapted from an existing Gmail archive application. The intended first release provides a browser-based setup wizard, Gmail OAuth, verified EML backups, label filtering, message browsing, attachment downloads, batch removal of local copies and recovery of messages missing from Gmail. Archive destinations: local storage, NFS, SFTP and S3-compatible storage.
 
 ## Installation
 
-The supported deployment instructions will be published here once a clean installation has passed the release checks. Do not deploy the development branch against a real mailbox.
+The supported deployment instructions will be published here once a clean installation has passed the release checks. Do not deploy the development branch against a real mailbox. The recovered filesystem-based implementation is not yet a portable Docker deployment; the first-run wizard and Local/NFS/SFTP/S3 abstraction are still under development.
+
+## Developer tests
+
+Python 3.13 is the tested baseline. Run from the repository root using a clean virtual environment:
+
+```bash
+python -m venv .venv
+source .venv/bin/activate
+python -m pip install -r requirements-dev.txt
+python -m pytest -q
+```
+
+The 44 local regression tests use temporary storage and synthetic Gmail responses, not a live Gmail account. The incremental-sync 404 race is handled when the expected archived EML and metadata are verified; uncertain errors or missing/corrupt expected copies remain fatal. See [CHANGELOG.md](CHANGELOG.md) for the development history. Production deployment, live backend tests, CI and release validation remain outstanding.
+
+## License
+
+The repository is source-visible while the initial license is being finalized. No license grant has been published yet.
 
 ## Releases
 

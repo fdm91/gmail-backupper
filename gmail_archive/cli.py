@@ -1,0 +1,76 @@
+"""CLI amministrativa: OAuth da tunnel SSH e comandi diagnostici non distruttivi."""
+import argparse
+import getpass
+import hashlib
+import os
+import secrets
+import sys
+from pathlib import Path
+
+from .core import GMAIL_SCOPE, ArchiveError, do_sync, verify_archive, load_config, write_atomic
+from .worker import worker_forever
+
+
+def main():
+    parser = argparse.ArgumentParser(description='Gmail Backupper - script di amministrazione')
+    parser.add_argument('--config', help='Percorso JSON configurazione')
+    command = parser.add_subparsers(dest='command', required=True)
+    command.add_parser('password-hash', help='Genera un hash login PBKDF2 da password interattiva')
+    command.add_parser('session-key', help='Genera una session key crittograficamente casuale')
+    command.add_parser('oauth', help='Avvia autorizzazione OAuth Desktop su 127.0.0.1:8765')
+    sync_parser = command.add_parser('sync', help='Avvia sync manuale tramite CLI (retention richiede doppio gate)')
+    sync_parser.add_argument('--full', action='store_true', help='Forza inventario completo e ricostruzione viste')
+    command.add_parser('worker', help='Worker di sincronizzazione e scheduler')
+    command.add_parser('audit', help='Verifica tutti gli EML via SHA-256 senza usare Gmail')
+    args = parser.parse_args()
+
+    if args.command == 'password-hash':
+        first = getpass.getpass('Password GUI: ')
+        again = getpass.getpass('Conferma password GUI: ')
+        if not first or first != again:
+            raise ArchiveError('Password vuota o conferma diversa')
+        salt = secrets.token_bytes(24)
+        rounds = 600000
+        key = hashlib.pbkdf2_hmac('sha256', first.encode(), salt, rounds)
+        print(f'pbkdf2_sha256${rounds}${salt.hex()}${key.hex()}')
+        return 0
+    if args.command == 'session-key':
+        print(secrets.token_urlsafe(72))
+        return 0
+
+    cfg = load_config(args.config)
+    if args.command == 'oauth':
+        from google_auth_oauthlib.flow import InstalledAppFlow
+        if not cfg.oauth_client.is_file():
+            raise ArchiveError('OAuth client JSON non presente')
+        flow = InstalledAppFlow.from_client_secrets_file(str(cfg.oauth_client), scopes=[GMAIL_SCOPE])
+        creds = flow.run_local_server(host='127.0.0.1', port=8765, open_browser=False,
+                                      authorization_prompt_message='Apri questo URL nel browser tramite tunnel SSH: {url}',
+                                      prompt='consent', access_type='offline')
+        if not creds.refresh_token:
+            raise ArchiveError('Google non ha emesso refresh token; ripetere con nuovo consenso')
+        # Verifico identità OAuth prima di depositare il token nel filesystem locale.
+        from google.auth.transport.requests import AuthorizedSession
+        profile = AuthorizedSession(creds).get('https://gmail.googleapis.com/gmail/v1/users/me/profile', timeout=30)
+        profile.raise_for_status()
+        if profile.json().get('emailAddress', '').lower() != cfg.account:
+            raise ArchiveError('Account OAuth diverso da quello configurato; token NON salvato')
+        write_atomic(cfg.oauth_token, creds.to_json().encode(), mode=0o600)
+        print('OAuth OK: token salvato localmente; non condividerlo.')
+        return 0
+    if args.command == 'sync':
+        return do_sync(cfg, origin='manual-cli', force_full=args.full)
+    if args.command == 'audit':
+        return verify_archive(cfg, origin='manual-cli-audit')
+    if args.command == 'worker':
+        worker_forever(cfg)
+        return 0
+    return 2
+
+
+if __name__ == '__main__':
+    try:
+        sys.exit(main())
+    except (ArchiveError, OSError, ValueError) as error:
+        print(f'ERRORE: {type(error).__name__}: {error}', file=sys.stderr)
+        sys.exit(1)

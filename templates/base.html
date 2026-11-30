@@ -1,0 +1,29 @@
+<!doctype html>
+<html lang="it">
+<head>
+  <meta charset="utf-8"><meta name="viewport" content="width=device-width,initial-scale=1">
+  <meta name="color-scheme" content="dark"><title>{% block title %}Gmail Backupper{% endblock %}</title>
+  <link rel="stylesheet" href="/static/app.css">
+</head>
+<body>
+  <div class="shell">
+    <aside class="sidebar">
+      <div class="branding"><div class="brand-icon">✉</div><div><strong>Gmail Backupper</strong><small>Backup Intelligence</small></div></div>
+      {% if request.session.get('authenticated') %}
+      <div class="eyebrow">WORKSPACE</div>
+      <nav><a href="/" class="{% if request.url.path == '/' %}active{% endif %}">◫ <span>Panoramica</span></a>
+      <a href="/messages" class="{% if request.url.path.startswith('/messages') %}active{% endif %}">≡ <span>Messaggi</span></a>
+      <a href="/labels" class="{% if request.url.path == '/labels' %}active{% endif %}">⌁ <span>Etichette</span></a>
+      <a href="/runs" class="{% if request.url.path.startswith('/runs') %}active{% endif %}">◷ <span>Storico sync</span></a></nav>
+      <div class="side-bottom"><div class="side-label">ACCOUNT COLLEGATO</div><div class="email-name">{{ account }}</div>
+        <form method="post" action="/logout"><input type="hidden" name="token" value="{{ csrf }}"><button class="signout" type="submit">Esci ↗</button></form>
+      </div>
+      {% endif %}
+    </aside>
+    <main>
+      {% block content %}{% endblock %}
+      <footer>Gmail Backupper · SHA-256 · EML RFC822 · Sicurezza fail-closed</footer>
+    </main>
+  </div>
+</body>
+</html>

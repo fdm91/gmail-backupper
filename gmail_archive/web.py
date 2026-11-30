@@ -1,0 +1,706 @@
+"""GUI privata FastAPI. Login PBKDF2, sessioni firmate, CSRF e bind loopback."""
+from __future__ import annotations
+
+import base64
+import contextlib
+import email.parser
+import email.policy
+import hashlib
+import html
+import hmac
+import json
+import re
+import secrets
+import sqlite3
+import time
+from datetime import datetime
+from html.parser import HTMLParser
+from pathlib import Path
+from urllib.parse import quote
+from zoneinfo import ZoneInfo
+
+from fastapi import FastAPI, Form, Request
+from fastapi.responses import FileResponse, HTMLResponse, RedirectResponse, Response
+from fastapi.staticfiles import StaticFiles
+from fastapi.templating import Jinja2Templates
+from starlette.middleware.sessions import SessionMiddleware
+
+from .core import (
+    ArchiveError,
+    Config,
+    GmailAPI,
+    GmailMissing,
+    Storage,
+    connection,
+    cutoff_ms,
+    init_db,
+    load_config,
+    refresh_label_preferences,
+    request_local_restore,
+    set_label_enabled,
+)
+from .worker import request_gmail_restore, request_label_cleanup, request_local_delete_batch, request_sync
+
+CFG: Config = load_config()
+init_db(CFG)
+BASE = Path(__file__).resolve().parent.parent
+TEMPLATES = Jinja2Templates(directory=str(BASE / 'templates'))
+TEMPLATES.env.filters['fmtdate'] = lambda n: datetime.fromtimestamp(int(n), ZoneInfo('Europe/Rome')).strftime('%d/%m/%Y %H:%M:%S') if n else '—'
+app = FastAPI(title='Gmail Backupper', docs_url=None, redoc_url=None, openapi_url=None)
+secret = CFG.session_secret.read_text(encoding='utf-8').strip()
+if len(secret) < 48:
+    raise RuntimeError('La chiave di sessione richiede almeno 48 caratteri casuali')
+app.add_middleware(SessionMiddleware, secret_key=secret, session_cookie='gmail_archive_session',
+                   same_site='strict', https_only=False, max_age=8 * 3600)
+app.mount('/static', StaticFiles(directory=str(BASE / 'static')), name='static')
+FAILED_LOGINS: dict[str, list[int]] = {}
+
+
+class _EmailHTMLSanitizer(HTMLParser):
+    """Renderer HTML email: markup utile, nessun contenuto attivo o URL remoto."""
+    ALLOWED = {
+        'a','b','blockquote','br','center','code','del','div','em','font','h1','h2','h3','h4','h5','h6',
+        'hr','i','img','ins','li','ol','p','pre','small','span','strong','sub','sup','table','tbody',
+        'td','tfoot','th','thead','tr','u','ul'
+    }
+    VOID = {'br','hr','img'}
+    BLOCKED = {'script','style','iframe','object','embed','form','input','button','textarea','select','option','meta','base','link','video','audio','source','svg','math'}
+    GLOBAL_ATTRS = {'style','title','dir','lang','align','class'}
+    TAG_ATTRS = {
+        'img': {'src','alt','width','height','title'},
+        'table': {'width','height','cellpadding','cellspacing','border','align'},
+        'td': {'width','height','colspan','rowspan','align','valign'},
+        'th': {'width','height','colspan','rowspan','align','valign'},
+        'tr': {'align','valign'},
+        'font': {'size','face'},
+        'a': {'title'},
+    }
+    SAFE_IMAGE_TYPES = {'image/png','image/jpeg','image/gif','image/webp','image/bmp'}
+
+    def __init__(self, cid_map: dict[str, str]):
+        super().__init__(convert_charrefs=True)
+        self.parts: list[str] = []
+        self.blocked_stack: list[str] = []
+        self.open_tags: list[str] = []
+        self.cid_map = cid_map
+
+    @staticmethod
+    def _css(value: str) -> str:
+        value = re.sub(r'(?is)@import\s+[^;]+;?', '', value)
+        value = re.sub(r'(?is)url\s*\([^)]*\)', 'none', value)
+        value = re.sub(r'(?is)expression\s*\([^)]*\)', '', value)
+        blocked = {'color','background','background-color','background-image','opacity','visibility','filter'}
+        clean: list[str] = []
+        for declaration in value.split(';'):
+            if ':' not in declaration:
+                continue
+            prop, raw = declaration.split(':', 1)
+            prop = prop.strip().lower()
+            raw = raw.strip()
+            if not prop or prop in blocked:
+                continue
+            if prop == 'display' and re.search(r'(?i)\bnone\b', raw):
+                continue
+            if prop == 'font-size' and re.fullmatch(r'(?i)0(?:px|pt|em|rem|%)?\s*(?:!important)?', raw):
+                continue
+            clean.append(f'{prop}:{raw}')
+        return ';'.join(clean)[:20000]
+
+    def _img_src(self, value: str) -> str | None:
+        source = value.strip()
+        if source.lower().startswith('cid:'):
+            return self.cid_map.get(source[4:].strip('<>'))
+        lower = source.lower()
+        if any(lower.startswith(f'data:{kind};base64,') for kind in self.SAFE_IMAGE_TYPES):
+            return source
+        return None
+
+    def handle_starttag(self, tag: str, attrs) -> None:
+        tag = tag.lower()
+        if self.blocked_stack:
+            if tag in self.BLOCKED:
+                self.blocked_stack.append(tag)
+            return
+        if tag in self.BLOCKED:
+            self.blocked_stack.append(tag)
+            return
+        if tag not in self.ALLOWED:
+            return
+        permitted = self.GLOBAL_ATTRS | self.TAG_ATTRS.get(tag, set())
+        clean: list[tuple[str,str]] = []
+        for key, value in attrs:
+            key = key.lower()
+            if value is None or key.startswith('on') or key not in permitted:
+                continue
+            if key == 'src' and tag == 'img':
+                value = self._img_src(str(value))
+                if not value:
+                    continue
+            elif key == 'style':
+                value = self._css(str(value))
+            clean.append((key, str(value)))
+        rendered = ''.join(f' {key}="{html.escape(value, quote=True)}"' for key, value in clean)
+        self.parts.append(f'<{tag}{rendered}>')
+        if tag not in self.VOID:
+            self.open_tags.append(tag)
+
+    def handle_startendtag(self, tag: str, attrs) -> None:
+        self.handle_starttag(tag, attrs)
+        tag = tag.lower()
+        if tag not in self.VOID and self.open_tags and self.open_tags[-1] == tag:
+            self.open_tags.pop()
+            self.parts.append(f'</{tag}>')
+
+    def handle_endtag(self, tag: str) -> None:
+        tag = tag.lower()
+        if self.blocked_stack:
+            if tag == self.blocked_stack[-1]:
+                self.blocked_stack.pop()
+            return
+        if tag not in self.ALLOWED or tag in self.VOID:
+            return
+        if tag in self.open_tags:
+            while self.open_tags:
+                current = self.open_tags.pop()
+                self.parts.append(f'</{current}>')
+                if current == tag:
+                    break
+
+    def handle_data(self, data: str) -> None:
+        if self.blocked_stack:
+            return
+        if self.open_tags and self.open_tags[-1] == 'style':
+            self.parts.append(self._css(data))
+        else:
+            self.parts.append(html.escape(data))
+
+    def document(self) -> str:
+        while self.open_tags:
+            self.parts.append(f'</{self.open_tags.pop()}>')
+        return ''.join(self.parts)
+
+
+@app.middleware('http')
+async def security_headers(request: Request, call_next):
+    response = await call_next(request)
+    response.headers['Cache-Control'] = 'no-store'
+    response.headers['X-Content-Type-Options'] = 'nosniff'
+    response.headers['Referrer-Policy'] = 'no-referrer'
+    response.headers['X-Robots-Tag'] = 'noindex, nofollow'
+    if request.url.path.endswith('/preview'):
+        response.headers['X-Frame-Options'] = 'SAMEORIGIN'
+        response.headers['Content-Security-Policy'] = "default-src 'none'; style-src 'unsafe-inline'; img-src data:; font-src data:; media-src 'none'; object-src 'none'; frame-src 'none'; connect-src 'none'; form-action 'none'; base-uri 'none'; frame-ancestors 'self'"
+    else:
+        response.headers['X-Frame-Options'] = 'DENY'
+        response.headers['Content-Security-Policy'] = "default-src 'none'; style-src 'self'; img-src 'self'; frame-src 'self'; form-action 'self'; base-uri 'none'; frame-ancestors 'none'"
+    return response
+
+
+def check_password(password: str, spec: str) -> bool:
+    try:
+        name, rounds, salt_hex, key_hex = spec.split('$')
+        if name != 'pbkdf2_sha256' or int(rounds) < 310000:
+            return False
+        expected = bytes.fromhex(key_hex)
+        calculated = hashlib.pbkdf2_hmac('sha256', password.encode(), bytes.fromhex(salt_hex), int(rounds))
+        return hmac.compare_digest(calculated, expected)
+    except (ValueError, TypeError):
+        return False
+
+
+def csrf(request: Request) -> str:
+    if 'csrf' not in request.session:
+        request.session['csrf'] = secrets.token_urlsafe(32)
+    return request.session['csrf']
+
+
+def authorized(request: Request) -> bool:
+    return request.session.get('authenticated') is True
+
+
+def validate_csrf(request: Request, token: str) -> bool:
+    return hmac.compare_digest(str(request.session.get('csrf', '')), str(token)) and bool(token)
+
+
+def page(request: Request, template: str, **items):
+    return TEMPLATES.TemplateResponse(request, template, {'csrf': csrf(request), 'account': CFG.account, **items})
+
+
+def login_redirect():
+    return RedirectResponse('/login', status_code=303)
+
+
+def bad_request():
+    return HTMLResponse('Richiesta non autorizzata', status_code=403)
+
+
+def _catalog(db: sqlite3.Connection) -> dict:
+    row = db.execute("SELECT value FROM state WHERE key='labels_catalog'").fetchone()
+    return json.loads(row[0]) if row else {}
+
+
+def _live_catalog(db: sqlite3.Connection) -> dict:
+    row = db.execute("SELECT value FROM state WHERE key='labels_live_catalog'").fetchone()
+    return json.loads(row[0]) if row else _catalog(db)
+
+
+def _gmail_remote_presence(source_msg_id: str, restored_ids: list[str] | tuple[str, ...] = ()) -> dict:
+    """Verifica live fail-closed: il restore è ammesso solo se nessun ID noto esiste su Gmail."""
+    candidates = list(dict.fromkeys([source_msg_id, *[str(v) for v in restored_ids if v]]))
+    try:
+        api = GmailAPI(CFG)
+        profile = api.profile()
+        if profile.get('emailAddress', '').lower() != CFG.account.lower():
+            return {'state': 'unknown', 'detail': 'Account OAuth diverso da quello configurato'}
+        for candidate in candidates:
+            try:
+                doc = api.get(candidate, 'metadata')
+            except GmailMissing:
+                continue
+            except ArchiveError as e:
+                return {'state': 'unknown', 'detail': str(e)[:180]}
+            labels = set(doc.get('labelIds', []))
+            return {'state': 'present', 'gmail_id': candidate, 'trashed': 'TRASH' in labels, 'detail': 'Messaggio presente su Gmail'}
+        return {'state': 'missing', 'detail': 'Messaggio assente da Gmail'}
+    except ArchiveError as e:
+        return {'state': 'unknown', 'detail': str(e)[:180]}
+
+
+def _read_message(row: sqlite3.Row):
+    if int(row['local_deleted']) != 0 or int(row['sync_excluded']) != 0:
+        raise FileNotFoundError('Copia locale non disponibile')
+    store = Storage(CFG)
+    path = store.object_path(str(row['gmail_id']))
+    if not store.verified(row, read_only=True):
+        raise ValueError('Integrità locale non verificata')
+    raw = path.read_bytes()
+    return email.parser.BytesParser(policy=email.policy.default).parsebytes(raw)
+
+
+def _downloadable_parts(message) -> list[tuple[object, bytes, str, str]]:
+    rows: list[tuple[object, bytes, str, str]] = []
+    for part in message.walk() if message.is_multipart() else [message]:
+        if part.is_multipart():
+            continue
+        filename = part.get_filename()
+        disposition = part.get_content_disposition()
+        if not filename and disposition != 'attachment':
+            continue
+        payload = part.get_payload(decode=True) or b''
+        name = str(filename or f'allegato-{len(rows)+1}.bin').replace('\r', ' ').replace('\n', ' ').strip()
+        if not name:
+            name = f'allegato-{len(rows)+1}.bin'
+        rows.append((part, payload, name[:240], str(part.get_content_type() or 'application/octet-stream')))
+    return rows
+
+
+def _message_content(row: sqlite3.Row) -> dict:
+    if int(row['local_deleted']) != 0 or int(row['sync_excluded']) != 0:
+        return {'headers': {}, 'attachments': [], 'has_html': False}
+    message = _read_message(row)
+    headers = {
+        'from': str(message.get('From', '')),
+        'to': str(message.get('To', '')),
+        'cc': str(message.get('Cc', '')),
+        'date': str(message.get('Date', '')),
+        'subject': str(message.get('Subject', '')),
+    }
+    attachments = []
+    for index, (_part, payload, name, content_type) in enumerate(_downloadable_parts(message)):
+        attachments.append({'index': index, 'name': name, 'type': content_type, 'size': len(payload)})
+    has_html = any(
+        not part.is_multipart() and part.get_content_type() == 'text/html'
+        and not part.get_filename() and part.get_content_disposition() != 'attachment'
+        for part in (message.walk() if message.is_multipart() else [message])
+    )
+    return {'headers': headers, 'attachments': attachments, 'has_html': has_html}
+
+
+def _email_preview_document(row: sqlite3.Row) -> str:
+    message = _read_message(row)
+    cid_map: dict[str, str] = {}
+    for part in message.walk() if message.is_multipart() else [message]:
+        cid = str(part.get('Content-ID', '')).strip().strip('<>')
+        content_type = str(part.get_content_type() or '').lower()
+        if not cid or content_type not in _EmailHTMLSanitizer.SAFE_IMAGE_TYPES:
+            continue
+        payload = part.get_payload(decode=True) or b''
+        if len(payload) > 5 * 1024 * 1024:
+            continue
+        cid_map[cid] = f'data:{content_type};base64,' + base64.b64encode(payload).decode('ascii')
+
+    html_parts: list[str] = []
+    plain_parts: list[str] = []
+    for part in message.walk() if message.is_multipart() else [message]:
+        if part.is_multipart() or part.get_filename() or part.get_content_disposition() == 'attachment':
+            continue
+        content_type = part.get_content_type()
+        if content_type not in ('text/html', 'text/plain'):
+            continue
+        payload = part.get_payload(decode=True) or b''
+        try:
+            text = str(part.get_content())
+        except (LookupError, UnicodeError):
+            text = payload.decode('utf-8', 'replace')
+        if content_type == 'text/html':
+            html_parts.append(text)
+        else:
+            plain_parts.append(text)
+
+    plain = '\n\n'.join(plain_parts).strip()
+    if html_parts:
+        source = '\n'.join(html_parts)
+        if len(source) > 1000000:
+            source = source[:1000000] + '<p>[Anteprima HTML troncata]</p>'
+        parser = _EmailHTMLSanitizer(cid_map)
+        parser.feed(source)
+        content = parser.document()
+        visible = html.unescape(re.sub(r'(?is)<[^>]+>', ' ', content)).strip()
+        if not visible and '<img' not in content.lower():
+            fallback = plain or '(Il corpo HTML non contiene elementi visualizzabili dopo la sanitizzazione)'
+            content = '<pre class="plain-fallback">' + html.escape(fallback) + '</pre>'
+    else:
+        fallback = plain or '(Nessun corpo visualizzabile)'
+        if len(fallback) > 500000:
+            fallback = fallback[:500000] + '\n\n[Anteprima troncata]'
+        content = '<pre class="plain-fallback">' + html.escape(fallback) + '</pre>'
+
+    return """<!doctype html><html><head><meta charset=\"utf-8\"><meta name=\"color-scheme\" content=\"light\"><style>
+html,body{color-scheme:light!important;background:#fff!important;color:#111!important}body{margin:0;padding:20px;font:14px/1.5 Arial,sans-serif;overflow-wrap:anywhere;min-height:100vh}body *{color:#111!important;text-shadow:none!important}table,tbody,thead,tfoot,tr,td,th,div,p,span{background-color:transparent!important;background-image:none!important}img{max-width:100%;height:auto}.plain-fallback{white-space:pre-wrap;font:14px/1.55 ui-monospace,monospace}a{pointer-events:none;color:#0645ad!important;text-decoration:underline}
+</style></head><body>""" + content + '</body></html>'
+
+
+@app.get('/login', response_class=HTMLResponse)
+def login_page(request: Request):
+    if authorized(request):
+        return RedirectResponse('/', status_code=303)
+    return page(request, 'login.html', error='')
+
+
+@app.post('/login')
+def login(request: Request, username: str = Form(...), password: str = Form(...), token: str = Form(...)):
+    if not validate_csrf(request, token):
+        return bad_request()
+    client_ip = request.client.host if request.client else 'unknown'
+    attempts = [t for t in FAILED_LOGINS.get(client_ip, []) if time.time() - t < 900]
+    if len(attempts) >= 8:
+        return page(request, 'login.html', error='Troppi tentativi. Riprovare tra 15 minuti.')
+    user_ok = hmac.compare_digest(username, CFG.web_username)
+    password_ok = check_password(password, CFG.web_password_hash)
+    if not (user_ok and password_ok):
+        FAILED_LOGINS[client_ip] = (attempts + [int(time.time())])[-8:]
+        return page(request, 'login.html', error='Credenziali non valide.')
+    FAILED_LOGINS.pop(client_ip, None)
+    request.session.clear()
+    request.session['authenticated'] = True
+    request.session['csrf'] = secrets.token_urlsafe(32)
+    return RedirectResponse('/', status_code=303)
+
+
+@app.post('/logout')
+def logout(request: Request, token: str = Form(...)):
+    if not authorized(request) or not validate_csrf(request, token):
+        return bad_request()
+    request.session.clear()
+    return RedirectResponse('/login', status_code=303)
+
+
+@app.get('/', response_class=HTMLResponse)
+def dashboard(request: Request):
+    if not authorized(request):
+        return login_redirect()
+    with contextlib.closing(connection(CFG)) as db:
+        recent = db.execute('SELECT * FROM runs ORDER BY id DESC LIMIT 12').fetchall()
+        m = db.execute('''SELECT
+          coalesce(sum(CASE WHEN local_deleted=0 AND sync_excluded=0 THEN 1 ELSE 0 END),0) n,
+          coalesce(sum(CASE WHEN local_deleted=0 AND sync_excluded=0 THEN byte_size ELSE 0 END),0) bytes,
+          coalesce(sum(CASE WHEN remote_present=1 THEN 1 ELSE 0 END),0) remote,
+          coalesce(sum(CASE WHEN local_deleted=1 THEN 1 ELSE 0 END),0) deleted_local,
+          coalesce(sum(CASE WHEN internal_ms < ? AND trashed_at IS NULL AND remote_present=1
+            AND local_deleted=0 AND sync_excluded=0
+            AND NOT EXISTS (SELECT 1 FROM json_each(messages.labels_json) WHERE value IN ('TRASH','SPAM','DRAFT')) THEN 1 ELSE 0 END),0) pending
+          FROM messages''', (cutoff_ms(),)).fetchone()
+        queued = db.execute("SELECT count(*) FROM requests WHERE state IN ('QUEUED','RUNNING')").fetchone()[0]
+        errors = db.execute("SELECT * FROM events WHERE level IN ('ERROR','WARNING') ORDER BY id DESC LIMIT 6").fetchall()
+    return page(request, 'dashboard.html', recent=recent, metrics=m, errors=errors,
+                queued=queued, retention=CFG.enable_retention, storage=CFG.archive_root)
+
+
+@app.post('/sync')
+def manual_sync(request: Request, token: str = Form(...), full: str = Form("")):
+    if not authorized(request) or not validate_csrf(request, token):
+        return bad_request()
+    accepted, request_id = request_sync(CFG, reason='manual-audit' if full == 'audit' else ('manual-web-full' if full == '1' else 'manual-web'))
+    return RedirectResponse('/?queued=' + ('yes' if accepted else 'existing') + '&id=' + str(request_id), status_code=303)
+
+
+@app.get('/labels', response_class=HTMLResponse)
+def labels(request: Request):
+    if not authorized(request):
+        return login_redirect()
+    with contextlib.closing(connection(CFG)) as db:
+        catalog = _live_catalog(db)
+        if catalog:
+            refresh_label_preferences(db, catalog)
+        counts = {str(row['label_id']): int(row['n']) for row in db.execute('''
+            SELECT je.value label_id,count(*) n
+            FROM messages m,json_each(m.labels_json) je
+            WHERE m.local_deleted=0 AND m.sync_excluded=0
+            GROUP BY je.value
+        ''')}
+        rows = db.execute('SELECT * FROM label_prefs ORDER BY type DESC, lower(name), label_id').fetchall()
+        dirty = db.execute("SELECT value FROM state WHERE key='labels_policy_dirty'").fetchone()
+    items = [{'id': str(r['label_id']), 'name': str(r['name']), 'type': str(r['type']),
+              'enabled': bool(r['enabled']), 'count': counts.get(str(r['label_id']), 0)} for r in rows]
+    return page(request, 'labels.html', labels=items, dirty=bool(dirty and str(dirty[0]) == '1'), error=request.query_params.get('error', ''), notice=request.query_params.get('notice', ''))
+
+
+@app.post('/labels/{label_id}/toggle')
+def toggle_label(request: Request, label_id: str, token: str = Form(...)):
+    if not authorized(request) or not validate_csrf(request, token):
+        return bad_request()
+    try:
+        with contextlib.closing(connection(CFG)) as db:
+            row = db.execute('SELECT enabled FROM label_prefs WHERE label_id=?', (label_id,)).fetchone()
+        if row is None:
+            return RedirectResponse('/labels?error=unknown', status_code=303)
+        enabling = not bool(row['enabled'])
+        set_label_enabled(CFG, label_id, enabling)
+        if not enabling:
+            accepted, request_id = request_label_cleanup(CFG, label_id)
+            notice = 'cleanup-queued' if accepted else 'cleanup-already'
+            return RedirectResponse(f'/labels?notice={notice}&id={request_id}', status_code=303)
+    except ArchiveError:
+        return RedirectResponse('/labels?error=busy', status_code=303)
+    return RedirectResponse('/labels?notice=enabled', status_code=303)
+
+
+@app.get('/runs', response_class=HTMLResponse)
+def runs(request: Request):
+    if not authorized(request):
+        return login_redirect()
+    with contextlib.closing(connection(CFG)) as db:
+        results = db.execute('SELECT * FROM runs ORDER BY id DESC LIMIT 300').fetchall()
+    return page(request, 'runs.html', runs=results)
+
+
+@app.get('/runs/{run_id}', response_class=HTMLResponse)
+def run_detail(request: Request, run_id: int, p: int = 1):
+    if not authorized(request):
+        return login_redirect()
+    page_num = max(1, min(p, 10000))
+    with contextlib.closing(connection(CFG)) as db:
+        run = db.execute('SELECT * FROM runs WHERE id=?', (run_id,)).fetchone()
+        if run is None:
+            return HTMLResponse('Esecuzione non presente o oltre la retention di 15 giorni', status_code=404)
+        events = db.execute('SELECT * FROM events WHERE run_id=? ORDER BY id DESC LIMIT 200 OFFSET ?',
+                            (run_id, (page_num - 1) * 200)).fetchall()
+        count = db.execute('SELECT count(*) FROM events WHERE run_id=?', (run_id,)).fetchone()[0]
+    return page(request, 'run_detail.html', run=run, events=events, p=page_num, pages=max(1, (count + 199) // 200))
+
+
+@app.get('/messages', response_class=HTMLResponse)
+def messages(request: Request, q: str = '', p: int = 1, view: str = 'archived'):
+    if not authorized(request):
+        return login_redirect()
+    q = q[:100]
+    view = view if view in ('archived', 'deleted', 'excluded', 'all') else 'archived'
+    page_num = max(1, min(p, 10000))
+    with contextlib.closing(connection(CFG)) as db:
+        catalog = _catalog(db)
+        conditions: list[str] = []
+        args: list[object] = []
+        if view == 'archived':
+            conditions.append('local_deleted=0 AND sync_excluded=0')
+        elif view == 'deleted':
+            conditions.append('local_deleted<>0')
+        elif view == 'excluded':
+            conditions.append('local_deleted=0 AND sync_excluded=1')
+        if q:
+            conditions.append("(subject LIKE ? ESCAPE '\\' OR sender LIKE ? ESCAPE '\\' OR gmail_id LIKE ? ESCAPE '\\')")
+            needle = '%' + q.replace('\\', '\\\\').replace('%', '\\%').replace('_', '\\_') + '%'
+            args.extend([needle] * 3)
+        where = 'WHERE ' + ' AND '.join(conditions) if conditions else ''
+        results = db.execute(f'SELECT * FROM messages {where} ORDER BY internal_ms DESC LIMIT 100 OFFSET ?',
+                             (*args, (page_num - 1) * 100)).fetchall()
+        count = db.execute(f'SELECT count(*) FROM messages {where}', args).fetchone()[0]
+    friendly = []
+    for msg in results:
+        friendly.append({'id': msg['gmail_id'], 'sender': msg['sender'], 'subject': msg['subject'],
+                         'date': msg['internal_ms']//1000, 'size': msg['byte_size'],
+                         'labels': ', '.join(catalog.get(x, {}).get('name', x) for x in json.loads(msg['labels_json'])),
+                         'present': msg['remote_present'], 'trashed': bool(msg['trashed_at']),
+                         'deleted': int(msg['local_deleted']), 'excluded': bool(msg['sync_excluded']),
+                         'sha': msg['sha256']})
+    return page(request, 'messages.html', messages=friendly, q=q, view=view, p=page_num,
+                pages=max(1, (count + 99)//100), count=count, notice=request.query_params.get('notice', ''),
+                error=request.query_params.get('error', ''), batch_count=request.query_params.get('count', ''))
+
+
+@app.post('/messages/delete-local-batch')
+def delete_messages_local_batch(request: Request, token: str = Form(...), message_ids: list[str] | None = Form(None), confirm: str = Form('')):
+    if not authorized(request) or not validate_csrf(request, token):
+        return bad_request()
+    if confirm != 'delete-local-batch':
+        return RedirectResponse('/messages?view=archived&error=batch-confirm', status_code=303)
+    try:
+        accepted, request_id, count = request_local_delete_batch(CFG, message_ids or [])
+    except ArchiveError:
+        return RedirectResponse('/messages?view=archived&error=batch-invalid', status_code=303)
+    if not accepted:
+        return RedirectResponse(f'/messages?view=archived&error=queued&id={request_id}', status_code=303)
+    return RedirectResponse(f'/messages?view=archived&notice=batch-queued&count={count}&id={request_id}', status_code=303)
+
+
+@app.get('/messages/{msg_id}/preview', response_class=HTMLResponse)
+def message_preview(request: Request, msg_id: str):
+    if not authorized(request):
+        return login_redirect()
+    try:
+        Storage(CFG).object_path(msg_id)
+    except ArchiveError:
+        return HTMLResponse('ID messaggio non valido', status_code=404)
+    with contextlib.closing(connection(CFG)) as db:
+        row = db.execute('SELECT * FROM messages WHERE gmail_id=?', (msg_id,)).fetchone()
+    if row is None or int(row['local_deleted']) != 0 or int(row['sync_excluded']) != 0:
+        return HTMLResponse('Anteprima locale non disponibile', status_code=404)
+    try:
+        document = _email_preview_document(row)
+    except (OSError, ValueError, email.errors.MessageError):
+        return HTMLResponse('Anteprima EML non disponibile', status_code=422)
+    return HTMLResponse(document)
+
+
+@app.get('/messages/{msg_id}/attachments/{attachment_index}')
+def download_attachment(request: Request, msg_id: str, attachment_index: int):
+    if not authorized(request):
+        return login_redirect()
+    if attachment_index < 0 or attachment_index > 999:
+        return HTMLResponse('Allegato non valido', status_code=404)
+    try:
+        Storage(CFG).object_path(msg_id)
+    except ArchiveError:
+        return HTMLResponse('ID messaggio non valido', status_code=404)
+    with contextlib.closing(connection(CFG)) as db:
+        row = db.execute('SELECT * FROM messages WHERE gmail_id=?', (msg_id,)).fetchone()
+    if row is None or int(row['local_deleted']) != 0 or int(row['sync_excluded']) != 0:
+        return HTMLResponse('EML locale non disponibile', status_code=404)
+    try:
+        message = _read_message(row)
+        attachments = _downloadable_parts(message)
+    except (OSError, ValueError, email.errors.MessageError):
+        return HTMLResponse('EML locale non disponibile', status_code=404)
+    if attachment_index >= len(attachments):
+        return HTMLResponse('Allegato non presente', status_code=404)
+    _part, payload, name, _content_type = attachments[attachment_index]
+    fallback = re.sub(r'[^A-Za-z0-9._-]+', '_', name).strip('._')[:120] or f'allegato-{attachment_index+1}.bin'
+    disposition = f"attachment; filename=\"{fallback}\"; filename*=UTF-8''{quote(name, safe='')}"
+    return Response(payload, media_type='application/octet-stream', headers={'Content-Disposition': disposition})
+
+
+@app.get('/messages/{msg_id}', response_class=HTMLResponse)
+def message_detail(request: Request, msg_id: str):
+    if not authorized(request):
+        return login_redirect()
+    try:
+        Storage(CFG).object_path(msg_id)
+    except ArchiveError:
+        return HTMLResponse('ID messaggio non valido', status_code=404)
+    with contextlib.closing(connection(CFG)) as db:
+        row = db.execute('SELECT * FROM messages WHERE gmail_id=?', (msg_id,)).fetchone()
+        catalog = _catalog(db)
+        restore_rows = db.execute('''SELECT restored_gmail_id,restored_at,method,detail
+            FROM gmail_restores WHERE source_gmail_id=? ORDER BY id DESC''', (msg_id,)).fetchall()
+    if row is None:
+        return HTMLResponse('Messaggio non presente', status_code=404)
+    try:
+        content = _message_content(row)
+    except (OSError, ValueError, email.errors.MessageError):
+        content = {'headers': {}, 'attachments': [], 'has_html': False}
+    local_ok = int(row['local_deleted']) == 0 and int(row['sync_excluded']) == 0
+    remote = _gmail_remote_presence(msg_id, [r['restored_gmail_id'] for r in restore_rows]) if local_ok else {'state': 'not-applicable', 'detail': ''}
+    latest_restore = restore_rows[0] if restore_rows else None
+    item = {'id': row['gmail_id'], 'sender': row['sender'], 'subject': row['subject'],
+            'date': row['internal_ms']//1000, 'size': row['byte_size'], 'sha': row['sha256'],
+            'labels': [catalog.get(x, {}).get('name', x) for x in json.loads(row['labels_json'])],
+            'present': bool(row['remote_present']), 'trashed': bool(row['trashed_at']),
+            'deleted': int(row['local_deleted']), 'deleted_at': row['local_deleted_at'],
+            'excluded': bool(row['sync_excluded']), 'remote': remote,
+            'restored': dict(latest_restore) if latest_restore else None, **content}
+    return page(request, 'message_detail.html', message=item,
+                notice=request.query_params.get('notice', ''), error=request.query_params.get('error', ''))
+
+
+@app.get('/messages/{msg_id}/download')
+def download_message(request: Request, msg_id: str):
+    if not authorized(request):
+        return login_redirect()
+    try:
+        store = Storage(CFG)
+        path = store.object_path(msg_id)
+    except ArchiveError:
+        return HTMLResponse('ID messaggio non valido', status_code=404)
+    with contextlib.closing(connection(CFG)) as db:
+        row = db.execute('SELECT * FROM messages WHERE gmail_id=?', (msg_id,)).fetchone()
+    if row is None or int(row['local_deleted']) != 0 or int(row['sync_excluded']) != 0 or not path.is_file():
+        return HTMLResponse('EML locale non disponibile', status_code=404)
+    if not store.verified(row, read_only=True):
+        return HTMLResponse('Integrità EML locale non verificata', status_code=409)
+    return FileResponse(path, media_type='message/rfc822', filename=f'{msg_id}.eml')
+
+
+@app.post('/messages/{msg_id}/delete-local')
+def delete_message_local(request: Request, msg_id: str, token: str = Form(...), confirm: str = Form('')):
+    if not authorized(request) or not validate_csrf(request, token):
+        return bad_request()
+    if confirm != 'delete-local':
+        return RedirectResponse(f'/messages/{msg_id}?error=confirm', status_code=303)
+    try:
+        Storage(CFG).object_path(msg_id)
+    except ArchiveError:
+        return RedirectResponse('/messages?view=archived', status_code=303)
+    with contextlib.closing(connection(CFG)) as db:
+        row = db.execute('SELECT local_deleted,sync_excluded FROM messages WHERE gmail_id=?', (msg_id,)).fetchone()
+    if row is None or int(row['local_deleted']) != 0 or int(row['sync_excluded']) != 0:
+        return RedirectResponse(f'/messages/{msg_id}?error=blocked', status_code=303)
+    accepted, request_id = request_sync(CFG, reason=f'local-delete:{msg_id}')
+    if not accepted:
+        return RedirectResponse(f'/messages/{msg_id}?error=queued', status_code=303)
+    return RedirectResponse(f'/messages/{msg_id}?notice=delete-queued&id={request_id}', status_code=303)
+
+
+@app.post('/messages/{msg_id}/restore-gmail')
+def restore_message_gmail(request: Request, msg_id: str, token: str = Form(...), confirm: str = Form('')):
+    if not authorized(request) or not validate_csrf(request, token):
+        return bad_request()
+    if confirm != 'restore-gmail':
+        return RedirectResponse(f'/messages/{msg_id}?error=restore-confirm', status_code=303)
+    with contextlib.closing(connection(CFG)) as db:
+        row = db.execute('SELECT local_deleted,sync_excluded FROM messages WHERE gmail_id=?', (msg_id,)).fetchone()
+        restored_ids = [str(r['restored_gmail_id']) for r in db.execute(
+            'SELECT restored_gmail_id FROM gmail_restores WHERE source_gmail_id=? ORDER BY id DESC', (msg_id,)).fetchall()]
+    if row is None or int(row['local_deleted']) != 0 or int(row['sync_excluded']) != 0:
+        return RedirectResponse(f'/messages/{msg_id}?error=restore-blocked', status_code=303)
+    remote = _gmail_remote_presence(msg_id, restored_ids)
+    if remote['state'] == 'present':
+        return RedirectResponse(f'/messages/{msg_id}?error=restore-present', status_code=303)
+    if remote['state'] != 'missing':
+        return RedirectResponse(f'/messages/{msg_id}?error=restore-status', status_code=303)
+    try:
+        accepted, request_id = request_gmail_restore(CFG, msg_id)
+    except ArchiveError:
+        return RedirectResponse(f'/messages/{msg_id}?error=restore-blocked', status_code=303)
+    if not accepted:
+        return RedirectResponse(f'/messages/{msg_id}?notice=restore-gmail-queued&id={request_id}', status_code=303)
+    return RedirectResponse(f'/messages/{msg_id}?notice=restore-gmail-queued&id={request_id}', status_code=303)
+
+
+@app.post('/messages/{msg_id}/restore-local')
+def restore_message_local(request: Request, msg_id: str, token: str = Form(...)):
+    if not authorized(request) or not validate_csrf(request, token):
+        return bad_request()
+    try:
+        request_local_restore(CFG, msg_id)
+    except ArchiveError:
+        return RedirectResponse(f'/messages/{msg_id}?error=blocked', status_code=303)
+    return RedirectResponse(f'/messages/{msg_id}?notice=restore', status_code=303)

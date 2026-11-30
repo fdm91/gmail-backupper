@@ -1,0 +1,15 @@
+{% extends "base.html" %}
+{% block title %}Accesso · Gmail Backupper{% endblock %}
+{% block content %}
+<section class="login-wrapper"><div class="panel login-panel"><div class="overline">ACCESSO RISERVATO</div>
+<h1>Il tuo archivio email,<br><em>sotto controllo.</em></h1>
+<p>Accedi alla console privata di sincronizzazione e verifica dell'integrità.</p>
+{% if error %}<div class="alert danger">{{ error }}</div>{% endif %}
+<form action="/login" method="post" class="login-form">
+<input type="hidden" name="token" value="{{ csrf }}">
+<label>Utente <input type="text" name="username" autocomplete="username" required autofocus></label>
+<label>Password <input type="password" name="password" autocomplete="current-password" required></label>
+<button type="submit" class="btn primary">Accedi alla dashboard →</button></form>
+<div class="fineprint">Accesso previsto tramite tunnel SSH o reverse proxy HTTPS privato.</div>
+</div></section>
+{% endblock %}
