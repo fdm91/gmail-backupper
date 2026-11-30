@@ -44,6 +44,8 @@ Deploy the stack where build-from-Git is supported. If your Portainer endpoint c
 
 If an earlier development snapshot failed to build with exit code 9 during `groupadd` or `useradd`, retry deployment from the updated `main` branch (or pull the latest Git revision for an existing stack and rebuild). Debian already has a system account named `backup`; the corrected image uses `gmailbackupper` and keeps UID/GID `10001:10001`. Do not delete persistent volumes or change host permissions to resolve this build error. The corrected image still needs live Docker/Portainer validation.
 
+**Connection refused on port 8766 from another computer:** the default Compose configuration intentionally publishes the port on `127.0.0.1` of the Docker host. In the Portainer `app` console, run `python -c "import urllib.request; print(urllib.request.urlopen('http://localhost:8766/healthz', timeout=5).read().decode())"` for the default origin; `setup required` means the app is ready. Reach it via the SSH tunnel above, or configure a trusted HTTPS reverse proxy and set `GB_PUBLIC_URL` to its exact HTTPS origin before setup. Merely changing `GB_BIND` does not permit a LAN IP over plain HTTP: the application validates the request Host and Google Web OAuth requires an HTTPS origin except for loopback. Do not expose the unencrypted setup page or remove the Host validation.
+
 In Portainer, open the **app** container console and run `cat /data/bootstrap-token`. Complete all application configuration in the web interface. For NFS add `compose.nfs.yaml` as an additional Compose file and set its two infrastructure variables (below), or mount the export into both services at `/storage/nfs`.
 
 ### First-time Google configuration
