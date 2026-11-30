@@ -105,7 +105,9 @@ def request_gmail_restore(cfg, msg_id: str) -> tuple[bool, int]:
 
 
 def maybe_schedule(db, cfg):
-    local = dt.datetime.now(ZoneInfo('Europe/Rome'))
+    if not cfg.schedule_enabled:
+        return
+    local = dt.datetime.now(ZoneInfo(cfg.timezone))
     stamp = local.strftime('%Y-%m-%d')
     if local.strftime('%H:%M') < cfg.run_at or get_state(db, 'schedule_day') == stamp:
         return
@@ -174,12 +176,18 @@ def worker_forever(cfg):
     with contextlib.closing(connection(cfg)) as db:
         recover_interrupted(db)
         publish_health(db, cfg)
-    reconcile_disabled_label_requests(cfg)
+    if cfg.storage is None:
+        reconcile_disabled_label_requests(cfg)
+    managed = cfg.storage is not None
     last_maintenance = 0
     while not STOP:
         job_id = None
         reason = None
         try:
+            if managed:
+                cfg = load_config()
+                if cfg.storage is None:
+                    raise ArchiveError('Managed configuration missing')
             with contextlib.closing(connection(cfg)) as db:
                 maybe_schedule(db, cfg)
                 if time.monotonic() - last_maintenance > 3600:
@@ -194,8 +202,12 @@ def worker_forever(cfg):
             if job_id:
                 run_id = None
                 try:
+                    if managed:
+                        cfg = load_config()
                     rc, run_id = execute_job(cfg, reason or '', job_id)
-                except Exception:
+                except Exception as error:
+                    # No credentials or raw remote response in the service log.
+                    print(f'Job {job_id} failed ({type(error).__name__})',flush=True)
                     rc = 1
                 with contextlib.closing(connection(cfg)) as db:
                     db.execute('UPDATE requests SET state=?,run_id=? WHERE id=?',
@@ -205,7 +217,7 @@ def worker_forever(cfg):
                 if int(time.time()) % 60 < 10:
                     with contextlib.closing(connection(cfg)) as db:
                         publish_health(db, cfg)
-        except (OSError, sqlite3.Error):
+        except (OSError, sqlite3.Error, ArchiveError, ValueError, KeyError):
             # Evito busy-loop se il database locale è temporaneamente bloccato.
             time.sleep(10)
         for _ in range(10):

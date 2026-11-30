@@ -3,6 +3,7 @@ from __future__ import annotations
 
 import base64
 import contextlib
+import contextvars
 import email.parser
 import email.policy
 import hashlib
@@ -41,17 +42,22 @@ from .core import (
 )
 from .worker import request_gmail_restore, request_label_cleanup, request_local_delete_batch, request_sync
 
-CFG: Config = load_config()
-init_db(CFG)
+INITIAL_CFG = load_config()
+_cfg_context = contextvars.ContextVar('request_config', default=INITIAL_CFG)
+class _ConfigProxy:
+    def __getattr__(self, name):
+        return getattr(_cfg_context.get(), name)
+CFG = _ConfigProxy() if INITIAL_CFG.storage is not None else INITIAL_CFG
+init_db(INITIAL_CFG)
 BASE = Path(__file__).resolve().parent.parent
 TEMPLATES = Jinja2Templates(directory=str(BASE / 'templates'))
-TEMPLATES.env.filters['fmtdate'] = lambda n: datetime.fromtimestamp(int(n), ZoneInfo('Europe/Rome')).strftime('%d/%m/%Y %H:%M:%S') if n else '—'
+TEMPLATES.env.filters['fmtdate'] = lambda n: datetime.fromtimestamp(int(n), ZoneInfo(CFG.timezone)).strftime('%d/%m/%Y %H:%M:%S') if n else '—'
 app = FastAPI(title='Gmail Backupper', docs_url=None, redoc_url=None, openapi_url=None)
 secret = CFG.session_secret.read_text(encoding='utf-8').strip()
 if len(secret) < 48:
     raise RuntimeError('La chiave di sessione richiede almeno 48 caratteri casuali')
 app.add_middleware(SessionMiddleware, secret_key=secret, session_cookie='gmail_archive_session',
-                   same_site='strict', https_only=False, max_age=8 * 3600)
+                   same_site='lax' if INITIAL_CFG.storage is not None else 'strict', https_only=CFG.secure_cookie, max_age=8 * 3600)
 app.mount('/static', StaticFiles(directory=str(BASE / 'static')), name='static')
 FAILED_LOGINS: dict[str, list[int]] = {}
 
@@ -64,6 +70,7 @@ class _EmailHTMLSanitizer(HTMLParser):
         'td','tfoot','th','thead','tr','u','ul'
     }
     VOID = {'br','hr','img'}
+    BLOCKED_VOID = {'meta','base','link','input','embed','source'}
     BLOCKED = {'script','style','iframe','object','embed','form','input','button','textarea','select','option','meta','base','link','video','audio','source','svg','math'}
     GLOBAL_ATTRS = {'style','title','dir','lang','align','class'}
     TAG_ATTRS = {
@@ -117,6 +124,8 @@ class _EmailHTMLSanitizer(HTMLParser):
 
     def handle_starttag(self, tag: str, attrs) -> None:
         tag = tag.lower()
+        if tag in self.BLOCKED_VOID:
+            return
         if self.blocked_stack:
             if tag in self.BLOCKED:
                 self.blocked_stack.append(tag)
@@ -147,6 +156,9 @@ class _EmailHTMLSanitizer(HTMLParser):
     def handle_startendtag(self, tag: str, attrs) -> None:
         self.handle_starttag(tag, attrs)
         tag = tag.lower()
+        if self.blocked_stack and self.blocked_stack[-1] == tag:
+            self.blocked_stack.pop()
+            return
         if tag not in self.VOID and self.open_tags and self.open_tags[-1] == tag:
             self.open_tags.pop()
             self.parts.append(f'</{tag}>')
@@ -182,7 +194,14 @@ class _EmailHTMLSanitizer(HTMLParser):
 
 @app.middleware('http')
 async def security_headers(request: Request, call_next):
-    response = await call_next(request)
+    config_token = None
+    if INITIAL_CFG.storage is not None:
+        config_token = _cfg_context.set(load_config())
+    try:
+        response = await call_next(request)
+    finally:
+        if config_token is not None:
+            _cfg_context.reset(config_token)
     response.headers['Cache-Control'] = 'no-store'
     response.headers['X-Content-Type-Options'] = 'nosniff'
     response.headers['Referrer-Policy'] = 'no-referrer'
@@ -223,7 +242,7 @@ def validate_csrf(request: Request, token: str) -> bool:
 
 
 def page(request: Request, template: str, **items):
-    return TEMPLATES.TemplateResponse(request, template, {'csrf': csrf(request), 'account': CFG.account, **items})
+    return TEMPLATES.TemplateResponse(request, template, {'csrf': csrf(request), 'account': CFG.account, 'managed': INITIAL_CFG.storage is not None, **items})
 
 
 def login_redirect():
@@ -270,10 +289,7 @@ def _read_message(row: sqlite3.Row):
     if int(row['local_deleted']) != 0 or int(row['sync_excluded']) != 0:
         raise FileNotFoundError('Copia locale non disponibile')
     store = Storage(CFG)
-    path = store.object_path(str(row['gmail_id']))
-    if not store.verified(row, read_only=True):
-        raise ValueError('Integrità locale non verificata')
-    raw = path.read_bytes()
+    raw = store.read_verified(row, read_only=True)
     return email.parser.BytesParser(policy=email.policy.default).parsebytes(raw)
 
 
@@ -423,7 +439,7 @@ def dashboard(request: Request):
         queued = db.execute("SELECT count(*) FROM requests WHERE state IN ('QUEUED','RUNNING')").fetchone()[0]
         errors = db.execute("SELECT * FROM events WHERE level IN ('ERROR','WARNING') ORDER BY id DESC LIMIT 6").fetchall()
     return page(request, 'dashboard.html', recent=recent, metrics=m, errors=errors,
-                queued=queued, retention=CFG.enable_retention, storage=CFG.archive_root)
+                queued=queued, retention=CFG.enable_retention, storage=(CFG.storage['kind'].upper() if CFG.storage else CFG.archive_root))
 
 
 @app.post('/sync')
@@ -467,6 +483,8 @@ def toggle_label(request: Request, label_id: str, token: str = Form(...)):
         enabling = not bool(row['enabled'])
         set_label_enabled(CFG, label_id, enabling)
         if not enabling:
+            if INITIAL_CFG.storage is not None:
+                return RedirectResponse('/labels?notice=filtered',status_code=303)
             accepted, request_id = request_label_cleanup(CFG, label_id)
             notice = 'cleanup-queued' if accepted else 'cleanup-already'
             return RedirectResponse(f'/labels?notice={notice}&id={request_id}', status_code=303)
@@ -566,7 +584,7 @@ def message_preview(request: Request, msg_id: str):
         return HTMLResponse('Anteprima locale non disponibile', status_code=404)
     try:
         document = _email_preview_document(row)
-    except (OSError, ValueError, email.errors.MessageError):
+    except (ArchiveError, OSError, ValueError, email.errors.MessageError):
         return HTMLResponse('Anteprima EML non disponibile', status_code=422)
     return HTMLResponse(document)
 
@@ -588,7 +606,7 @@ def download_attachment(request: Request, msg_id: str, attachment_index: int):
     try:
         message = _read_message(row)
         attachments = _downloadable_parts(message)
-    except (OSError, ValueError, email.errors.MessageError):
+    except (ArchiveError, OSError, ValueError, email.errors.MessageError):
         return HTMLResponse('EML locale non disponibile', status_code=404)
     if attachment_index >= len(attachments):
         return HTMLResponse('Allegato non presente', status_code=404)
@@ -609,16 +627,19 @@ def message_detail(request: Request, msg_id: str):
     with contextlib.closing(connection(CFG)) as db:
         row = db.execute('SELECT * FROM messages WHERE gmail_id=?', (msg_id,)).fetchone()
         catalog = _catalog(db)
+        pending_restore = db.execute('SELECT value FROM state WHERE key=?',('restore_pending:'+msg_id,)).fetchone()
         restore_rows = db.execute('''SELECT restored_gmail_id,restored_at,method,detail
             FROM gmail_restores WHERE source_gmail_id=? ORDER BY id DESC''', (msg_id,)).fetchall()
     if row is None:
         return HTMLResponse('Messaggio non presente', status_code=404)
     try:
         content = _message_content(row)
-    except (OSError, ValueError, email.errors.MessageError):
+    except (ArchiveError, OSError, ValueError, email.errors.MessageError):
         content = {'headers': {}, 'attachments': [], 'has_html': False}
-    local_ok = int(row['local_deleted']) == 0 and int(row['sync_excluded']) == 0
+    local_ok = int(row['local_deleted']) == 0 and int(row['sync_excluded']) == 0 and bool(content.get('headers'))
     remote = _gmail_remote_presence(msg_id, [r['restored_gmail_id'] for r in restore_rows]) if local_ok else {'state': 'not-applicable', 'detail': ''}
+    if pending_restore:
+        remote={'state':'unknown','detail':'Esito del precedente ripristino non verificato'}
     latest_restore = restore_rows[0] if restore_rows else None
     item = {'id': row['gmail_id'], 'sender': row['sender'], 'subject': row['subject'],
             'date': row['internal_ms']//1000, 'size': row['byte_size'], 'sha': row['sha256'],
@@ -637,16 +658,18 @@ def download_message(request: Request, msg_id: str):
         return login_redirect()
     try:
         store = Storage(CFG)
-        path = store.object_path(msg_id)
+        store.object_path(msg_id)
     except ArchiveError:
         return HTMLResponse('ID messaggio non valido', status_code=404)
     with contextlib.closing(connection(CFG)) as db:
         row = db.execute('SELECT * FROM messages WHERE gmail_id=?', (msg_id,)).fetchone()
-    if row is None or int(row['local_deleted']) != 0 or int(row['sync_excluded']) != 0 or not path.is_file():
+    if row is None or int(row['local_deleted']) != 0 or int(row['sync_excluded']) != 0:
         return HTMLResponse('EML locale non disponibile', status_code=404)
-    if not store.verified(row, read_only=True):
-        return HTMLResponse('Integrità EML locale non verificata', status_code=409)
-    return FileResponse(path, media_type='message/rfc822', filename=f'{msg_id}.eml')
+    try:
+        raw = store.read_verified(row, read_only=True)
+    except (ArchiveError,OSError,ValueError,TypeError):
+        return HTMLResponse('Integrit\u00e0 EML locale non verificata',status_code=409)
+    return Response(raw,media_type='message/rfc822',headers={'Content-Disposition':f'attachment; filename="{msg_id}.eml"'})
 
 
 @app.post('/messages/{msg_id}/delete-local')
@@ -681,6 +704,12 @@ def restore_message_gmail(request: Request, msg_id: str, token: str = Form(...),
             'SELECT restored_gmail_id FROM gmail_restores WHERE source_gmail_id=? ORDER BY id DESC', (msg_id,)).fetchall()]
     if row is None or int(row['local_deleted']) != 0 or int(row['sync_excluded']) != 0:
         return RedirectResponse(f'/messages/{msg_id}?error=restore-blocked', status_code=303)
+    if INITIAL_CFG.storage is not None:
+        with contextlib.closing(connection(CFG)) as db:
+            archived = db.execute('SELECT * FROM messages WHERE gmail_id=?',(msg_id,)).fetchone()
+            pending_restore=db.execute('SELECT value FROM state WHERE key=?',('restore_pending:'+msg_id,)).fetchone()
+        if pending_restore or not archived or not Storage(CFG).verified(archived,read_only=True):
+            return RedirectResponse(f'/messages/{msg_id}?error=restore-blocked',status_code=303)
     remote = _gmail_remote_presence(msg_id, restored_ids)
     if remote['state'] == 'present':
         return RedirectResponse(f'/messages/{msg_id}?error=restore-present', status_code=303)
@@ -704,3 +733,84 @@ def restore_message_local(request: Request, msg_id: str, token: str = Form(...))
     except ArchiveError:
         return RedirectResponse(f'/messages/{msg_id}?error=blocked', status_code=303)
     return RedirectResponse(f'/messages/{msg_id}?notice=restore', status_code=303)
+
+
+@app.get('/settings',response_class=HTMLResponse)
+def settings_page(request:Request):
+    if not authorized(request):return login_redirect()
+    if INITIAL_CFG.storage is None:return HTMLResponse('Configurazione non gestita dalla GUI',404)
+    from .setup import storage_public
+    return page(request,'settings.html',storage=storage_public(CFG.storage),auth='key' if CFG.storage.get('private_key') else 'password',
+                run_at=CFG.run_at,timezone=CFG.timezone,schedule_enabled=CFG.schedule_enabled,saved=request.query_params.get('saved')=='1',error='')
+
+
+@app.post('/settings')
+async def settings_save(request:Request):
+    if not authorized(request) or INITIAL_CFG.storage is None:return bad_request()
+    form=await request.form()
+    if not validate_csrf(request,str(form.get('token',''))):return bad_request()
+    from starlette.concurrency import run_in_threadpool
+    from .setup import storage_public,update_settings
+    try:
+        await run_in_threadpool(update_settings,form)
+    except (ArchiveError,OSError,ValueError,KeyError,ImportError) as e:
+        return page(request,'settings.html',storage=storage_public(CFG.storage),auth='key' if CFG.storage.get('private_key') else 'password',
+                    run_at=CFG.run_at,timezone=CFG.timezone,schedule_enabled=CFG.schedule_enabled,saved=False,
+                    error=str(e) if isinstance(e,ArchiveError) else 'Modifica non applicata. Controlla destinazione, permessi e credenziali.')
+    return RedirectResponse('/settings?saved=1',303)
+
+
+@app.post('/settings/oauth/start')
+def oauth_start(request:Request,token:str=Form(...),client_id:str=Form(''),client_secret:str=Form('')):
+    if not authorized(request) or INITIAL_CFG.storage is None or not validate_csrf(request,token):return bad_request()
+    from .setup import auth_url,public_origin,save_json,exclusive
+    try:
+        import fcntl
+        with exclusive(CFG.db_path.parent/'oauth-setup.lock'):
+            with (CFG.db_path.parent/'oauth-token.lock').open('a+') as handle:
+                fcntl.flock(handle,fcntl.LOCK_EX)
+                current=json.loads(CFG.oauth_token.read_text())
+            client_id=client_id.strip() or current['client_id']
+            client_secret=client_secret.strip() or current['client_secret']
+            if not re.fullmatch(r'[A-Za-z0-9_.-]{10,250}\.apps\.googleusercontent\.com',client_id) or not 8<=len(client_secret)<=512:
+                raise ArchiveError('Invalid OAuth credentials')
+            draft={'id':secrets.token_urlsafe(24),'created':time.time(),'conf':{'account':CFG.account},
+                   'client_id':client_id,'client_secret':client_secret,'redirect_uri':public_origin()+'/setup/oauth/callback',
+                   'state':secrets.token_urlsafe(32),'verifier':secrets.token_urlsafe(64)}
+            save_json(CFG.db_path.parent/'oauth.pending.json',draft)
+            request.session['oauth_draft']=draft['id']
+            return RedirectResponse(auth_url(draft),303)
+    except (OSError,ValueError,ArchiveError,KeyError):
+        return RedirectResponse('/settings?oauth=failed',303)
+
+
+@app.get('/setup/oauth/callback')
+def oauth_renew_callback(request:Request,state:str='',code:str='',error:str=''):
+    if not authorized(request) or INITIAL_CFG.storage is None:return bad_request()
+    from .setup import exchange_code,exclusive,save_json,AUTH_URL,TOKEN_URL
+    pending=CFG.db_path.parent/'oauth.pending.json'
+    try:
+        with exclusive(CFG.db_path.parent/'oauth-setup.lock'):
+            draft=json.loads(pending.read_text())
+            if (draft.get('id')!=request.session.get('oauth_draft') or time.time()-draft['created']>1800 or
+                not state or not draft.get('state') or not hmac.compare_digest(draft['state'],state)):
+                return bad_request()
+            # Consume state before the exchange; replay cannot replace credentials.
+            draft.pop('state',None);save_json(pending,draft)
+            if error or not code:raise ArchiveError('OAuth consent not granted')
+            with exclusive(CFG.db_path.parent/'gmail-sync.lock'):
+                with contextlib.closing(connection(CFG)) as db:
+                    if db.execute("SELECT 1 FROM requests WHERE state IN ('QUEUED','RUNNING') LIMIT 1").fetchone():
+                        raise ArchiveError('Active job; retry after completion')
+                token,catalog=exchange_code(draft,code)
+                import fcntl
+                with (CFG.db_path.parent/'oauth-token.lock').open('a+') as handle:
+                    fcntl.flock(handle,fcntl.LOCK_EX)
+                    save_json(CFG.oauth_client,{'web':{'client_id':draft['client_id'],'client_secret':draft['client_secret'],
+                         'auth_uri':AUTH_URL,'token_uri':TOKEN_URL,'redirect_uris':[draft['redirect_uri']]}})
+                    save_json(CFG.oauth_token,token)
+            pending.unlink(missing_ok=True)
+            request.session.pop('oauth_draft',None)
+        return RedirectResponse('/settings?oauth=ok',303)
+    except (ArchiveError,OSError,ValueError,KeyError):
+        return RedirectResponse('/settings?oauth=failed',303)

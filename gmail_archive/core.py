@@ -17,7 +17,8 @@ import sqlite3
 import stat
 import tempfile
 import time
-from dataclasses import dataclass
+from dataclasses import dataclass, field
+from zoneinfo import ZoneInfo
 from pathlib import Path
 from typing import Iterator
 
@@ -63,6 +64,12 @@ class Config:
     web_host: str
     web_port: int
     archive_history_days: int = 15
+    storage: dict | None = field(default=None, repr=False)
+    archive_id: str = ""
+    timezone: str = "Europe/Rome"
+    secure_cookie: bool = False
+    schedule_enabled: bool = True
+    config_source: Path | None = field(default=None, repr=False)
 
 
 def load_config(config_file: str | Path | None = None) -> Config:
@@ -98,11 +105,25 @@ def load_config(config_file: str | Path | None = None) -> Config:
         run_at=str(c.get('run_at', '03:45')),
         web_host=str(c.get('web_host', '127.0.0.1')),
         web_port=int(c.get('web_port', 8766)),
+        storage=c.get("storage"), archive_id=str(c.get("archive_id", "")),
+        timezone=str(c.get("timezone", "Europe/Rome")),
+        secure_cookie=c.get("secure_cookie", False) is True,
+        schedule_enabled=c.get("schedule_enabled", True) is True,
+        config_source=path,
     )
     if cfg.retention_years != 2 or not 1 <= cfg.max_trash_per_run <= 2000:
         raise ArchiveError('Retenzione ammessa: 2 anni; max_trash_per_run 1..2000')
     if not re.fullmatch(r'(?:[01]\d|2[0-3]):[0-5]\d', cfg.run_at):
         raise ArchiveError('run_at deve essere HH:MM')
+    if cfg.storage is not None:
+        from .storage import normalize_options
+        if normalize_options(cfg.storage.get('kind'), cfg.storage) != cfg.storage:
+            raise ArchiveError('Invalid managed storage configuration')
+        if not re.fullmatch(r'[0-9a-f]{32}', cfg.archive_id):
+            raise ArchiveError('Invalid archive identity')
+        if cfg.enable_retention:
+            raise ArchiveError('Managed development builds do not permit Gmail retention')
+    ZoneInfo(cfg.timezone)
     if cfg.web_host not in ('127.0.0.1', '::1'):
         raise ArchiveError('La GUI deve ascoltare soltanto su loopback (proxy HTTPS o tunnel SSH)')
     if cfg.db_path.is_relative_to(cfg.archive_root):
@@ -418,6 +439,12 @@ def sha_file(path: Path) -> tuple[str, int]:
 
 
 class Storage:
+    def __new__(cls, cfg):
+        if cfg.storage is not None:
+            from .storage import ManagedStorage
+            return ManagedStorage(cfg)
+        return super().__new__(cls)
+
     def __init__(self, cfg: Config):
         self.cfg = cfg
         self.root = cfg.archive_root
@@ -472,6 +499,21 @@ class Storage:
             return True
         except (ValueError, OSError, ArchiveError, json.JSONDecodeError):
             return False
+
+    def presence(self, msg_id):
+        self.check_readonly()
+        obj, meta = self.object_path(msg_id), self.meta_path(msg_id)
+        if obj.is_symlink() or meta.is_symlink():
+            raise ArchiveError('Symlink inatteso nell archivio')
+        return obj.exists(), meta.exists()
+
+    def read_verified(self, row, *, read_only=False):
+        if not self.verified(row, read_only=read_only):
+            raise ArchiveError('Integrit\u00e0 EML locale non verificata')
+        raw = self.object_path(row['gmail_id']).read_bytes()
+        if (hashlib.sha256(raw).hexdigest(), len(raw)) != (row['sha256'],row['byte_size']):
+            raise ArchiveError('EML cambiato durante la lettura')
+        return raw
 
     def save(self, msg: dict, raw: bytes, labels: dict, old: sqlite3.Row | None,
              previous_catalog: dict | None = None) -> tuple[str, int]:
@@ -603,6 +645,8 @@ class Storage:
                         continue
                     if stat.S_ISREG(cst.st_mode) and cst.st_dev == st.st_dev and cst.st_ino == st.st_ino:
                         matches.append(candidate)
+        if st.st_nlink != len(matches) + 1:
+            raise ArchiveError('Hardlink non gestiti: cancellazione bloccata')
         for candidate in matches:
             candidate.unlink()
         current = os.lstat(obj)
@@ -641,13 +685,23 @@ class GmailAPI:
             raise ArchiveError('Librerie Google OAuth non installate')
         if not cfg.oauth_token.is_file():
             raise ArchiveError(f'Token OAuth assente: {cfg.oauth_token}')
-        creds = Credentials.from_authorized_user_file(str(cfg.oauth_token), scopes=[GMAIL_SCOPE])
-        if not creds.valid:
-            try:
-                creds.refresh(Request())
-            except Exception as e:
-                raise ArchiveError(f'Autenticazione OAuth non valida: {e.__class__.__name__}') from e
-            write_atomic(cfg.oauth_token, creds.to_json().encode(), mode=0o600)
+        # Serialize token read/refresh with GUI reauthorization in managed instances.
+        guard = contextlib.nullcontext()
+        if cfg.storage is not None:
+            @contextlib.contextmanager
+            def token_lock():
+                with (cfg.db_path.parent/'oauth-token.lock').open('a+') as handle:
+                    fcntl.flock(handle,fcntl.LOCK_EX)
+                    yield
+            guard = token_lock()
+        with guard:
+            creds = Credentials.from_authorized_user_file(str(cfg.oauth_token), scopes=[GMAIL_SCOPE])
+            if not creds.valid:
+                try:
+                    creds.refresh(Request())
+                except Exception as e:
+                    raise ArchiveError(f'Autenticazione OAuth non valida: {e.__class__.__name__}') from e
+                write_atomic(cfg.oauth_token, creds.to_json().encode(), mode=0o600)
         self.session = AuthorizedSession(creds)
 
     def req(self, method: str, suffix: str, **kwargs) -> dict:
@@ -663,7 +717,7 @@ class GmailAPI:
                 if response.status_code == 403:
                     should_retry = any(k in response.text for k in ('rateLimitExceeded', 'userRateLimitExceeded'))
                 if not should_retry:
-                    raise ArchiveError(f'Gmail HTTP {response.status_code}: {response.text[:160]}')
+                    raise ArchiveError(f'Gmail HTTP {response.status_code}')
                 last_error = f'Gmail HTTP {response.status_code}'
             except GmailMissing:
                 raise
@@ -746,31 +800,20 @@ class GmailAPI:
             raise ArchiveError('EML locale non valido o superiore a 150 MB')
         url = 'https://gmail.googleapis.com/upload/gmail/v1/users/me/messages'
         params = {'uploadType': 'media', 'internalDateSource': 'dateHeader'}
-        last_error = None
-        for attempt in range(6):
-            try:
-                response = self.session.request(
-                    'POST', url, params=params, data=raw,
-                    headers={'Content-Type': 'message/rfc822'}, timeout=(15, 120),
-                )
-                if response.ok:
-                    doc = response.json()
-                    if not ID_RE.fullmatch(str(doc.get('id', ''))):
-                        raise ArchiveError('Gmail non ha restituito un ID valido dopo il ripristino')
-                    return doc
-                should_retry = response.status_code in (429, 500, 502, 503, 504)
-                if response.status_code == 403:
-                    should_retry = any(k in response.text for k in ('rateLimitExceeded', 'userRateLimitExceeded'))
-                if not should_retry:
-                    raise ArchiveError(f'Gmail HTTP {response.status_code}: {response.text[:160]}')
-                last_error = f'Gmail HTTP {response.status_code}'
-            except ArchiveError:
-                raise
-            except Exception as e:
-                last_error = f'Errore trasporto Gmail: {e.__class__.__name__}'
-            if attempt < 5:
-                time.sleep(min(2 ** attempt + random.random(), 32))
-        raise ArchiveError(str(last_error or 'Gmail API non raggiungibile'))
+        try:
+            response = self.session.request('POST', url, params=params, data=raw,
+                headers={'Content-Type':'message/rfc822'}, timeout=(15,120))
+            if not response.ok:
+                raise ArchiveError(f'Gmail INSERT returned HTTP {response.status_code}; no automatic retry')
+            doc = response.json()
+            if not ID_RE.fullmatch(str(doc.get('id',''))):
+                raise ArchiveError('Gmail INSERT returned no valid ID')
+            return doc
+        except ArchiveError:
+            raise
+        except Exception as e:
+            raise ArchiveError('Gmail INSERT outcome unknown; manual reconciliation required') from None
+
 
 
 def extract_raw(doc: dict) -> bytes:
@@ -820,6 +863,15 @@ def process_message(db: sqlite3.Connection, cfg: Config, store: Storage, api: Gm
     # locale già archiviata, senza tombstone: riabilitando la label un FULL può
     # ricreare l'EML. Gmail non viene mai modificato da questa policy.
     if not selected:
+        if old and cfg.storage is not None and int(old['local_deleted']) == 0 and not int(old['sync_excluded']):
+            if not store.verified(old):
+                raise ArchiveError('Existing archive copy cannot be verified')
+            db.execute('UPDATE messages SET last_seen_at=?,last_seen_run=?,remote_present=1,trashed_at=? WHERE gmail_id=?',
+                       (now(),run_id,now() if 'TRASH' in label_ids else None,msg_id))
+            db.commit()
+            event(db,run_id,'INFO','POLICY_KEEP','Existing archived copy retained; label filter applies to future downloads',msg_id)
+            increment(db,run_id,examined=1,verified=1)
+            return
         if old:
             if int(old['local_deleted']) == 0 and int(old['sync_excluded']) == 0:
                 store.delete_local(old)
@@ -891,6 +943,8 @@ def set_label_enabled(cfg: Config, label_id: str, enabled: bool) -> None:
             fcntl.flock(lock_file, fcntl.LOCK_EX | fcntl.LOCK_NB)
         except BlockingIOError as e:
             raise ArchiveError('Sync o audit in corso: modifica etichette bloccata') from e
+        if cfg.storage is not None and cfg.config_source is not None:
+            cfg = load_config(cfg.config_source)
         with contextlib.closing(connection(cfg)) as db:
             row = db.execute('SELECT label_id FROM label_prefs WHERE label_id=?', (label_id,)).fetchone()
             if row is None:
@@ -910,6 +964,8 @@ def delete_local_message(cfg: Config, msg_id: str) -> int:
             fcntl.flock(lock_file, fcntl.LOCK_EX | fcntl.LOCK_NB)
         except BlockingIOError as e:
             raise ArchiveError('Sync o audit in corso: cancellazione locale bloccata') from e
+        if cfg.storage is not None and cfg.config_source is not None:
+            cfg = load_config(cfg.config_source)
         with contextlib.closing(connection(cfg)) as db:
             row = db.execute('SELECT * FROM messages WHERE gmail_id=?', (msg_id,)).fetchone()
             if row is None:
@@ -935,6 +991,8 @@ def delete_local_messages(cfg: Config, msg_ids: list[str] | tuple[str, ...]) -> 
             fcntl.flock(lock_file, fcntl.LOCK_EX | fcntl.LOCK_NB)
         except BlockingIOError as e:
             raise ArchiveError('Sync o audit in corso: cancellazione batch bloccata') from e
+        if cfg.storage is not None and cfg.config_source is not None:
+            cfg = load_config(cfg.config_source)
         with contextlib.closing(connection(cfg)) as db:
             placeholders = ','.join('?' for _ in ids)
             rows = db.execute(f'SELECT * FROM messages WHERE gmail_id IN ({placeholders})', ids).fetchall()
@@ -967,6 +1025,9 @@ def purge_disabled_label(cfg: Config, label_id: str) -> int:
     # Includo sync_excluded=1 per riconciliare i residui creati dalla 1.1.0.
     if not ID_RE.fullmatch(label_id):
         raise ArchiveError('ID etichetta non valido')
+    if cfg.storage is not None:
+        # Portable development build: filtering is non-destructive. Explicit deletion only.
+        return 0
     init_db(cfg)
     lock = cfg.db_path.parent / 'gmail-sync.lock'
     with lock.open('a+') as lock_file:
@@ -1024,6 +1085,8 @@ def request_local_restore(cfg: Config, msg_id: str) -> None:
             fcntl.flock(lock_file, fcntl.LOCK_EX | fcntl.LOCK_NB)
         except BlockingIOError as e:
             raise ArchiveError('Sync o audit in corso: ripristino locale bloccato') from e
+        if cfg.storage is not None and cfg.config_source is not None:
+            cfg = load_config(cfg.config_source)
         with contextlib.closing(connection(cfg)) as db:
             row = db.execute('SELECT local_deleted FROM messages WHERE gmail_id=?', (msg_id,)).fetchone()
             if row is None:
@@ -1066,6 +1129,8 @@ def restore_message_to_gmail(cfg: Config, source_msg_id: str, *, api_override=No
             fcntl.flock(lock_file, fcntl.LOCK_EX | fcntl.LOCK_NB)
         except BlockingIOError as e:
             raise ArchiveError('Sync o audit in corso: ripristino Gmail bloccato') from e
+        if cfg.storage is not None and cfg.config_source is not None:
+            cfg = load_config(cfg.config_source)
         with contextlib.closing(connection(cfg)) as db:
             run_id = start_run(db, 'manual-web-restore', 'RESTORE')
             publish_health(db, cfg)
@@ -1079,10 +1144,7 @@ def restore_message_to_gmail(cfg: Config, source_msg_id: str, *, api_override=No
                 store.check()
                 if not store.verified(row):
                     raise ArchiveError('Integrità EML locale non verificata: ripristino Gmail bloccato')
-                raw_path = store.object_path(source_msg_id)
-                raw = raw_path.read_bytes()
-                if sha_file(raw_path) != (row['sha256'], row['byte_size']):
-                    raise ArchiveError('Integrità EML locale cambiata durante il ripristino')
+                raw = store.read_verified(row)
 
                 api = api_override or GmailAPI(cfg)
                 profile = api.profile()
@@ -1104,8 +1166,19 @@ def restore_message_to_gmail(cfg: Config, source_msg_id: str, *, api_override=No
                         continue
                     raise ArchiveError('Ripristino non consentito: il messaggio è ancora presente su Gmail')
 
+                pending_key = 'restore_pending:' + source_msg_id
+                if cfg.storage is not None:
+                    if get_state(db,pending_key):
+                        raise ArchiveError('Previous INSERT outcome unknown; manual reconciliation required')
+                    set_state(db,pending_key,now())
+                    db.commit()
                 restored = api.insert_raw(raw)
                 restored_id = str(restored['id'])
+                if cfg.storage is not None:
+                    db.execute("INSERT INTO gmail_restores(source_gmail_id,restored_gmail_id,restored_at,method,detail) VALUES(?,?,?,?,?)",
+                               (source_msg_id,restored_id,now(),'INSERT','Inserted; verification pending'))
+                    db.execute('DELETE FROM state WHERE key=?',(pending_key,))
+                    db.commit()
                 if desired_labels:
                     restored = api.modify_labels(restored_id, desired_labels)
                 remote = api.get(restored_id, 'raw')
@@ -1114,9 +1187,13 @@ def restore_message_to_gmail(cfg: Config, source_msg_id: str, *, api_override=No
                 detail = f'EML reinserito su Gmail come {restored_id}'
                 if not same_sha:
                     detail += '; SHA-256 remoto differente dopo INSERT'
-                db.execute("""INSERT INTO gmail_restores(source_gmail_id,restored_gmail_id,restored_at,method,detail)
-                              VALUES(?,?,?,?,?)""",
-                           (source_msg_id, restored_id, now(), 'INSERT', detail))
+                if cfg.storage is not None:
+                    db.execute('UPDATE gmail_restores SET detail=? WHERE source_gmail_id=? AND restored_gmail_id=?',
+                               (detail,source_msg_id,restored_id))
+                else:
+                    db.execute("""INSERT INTO gmail_restores(source_gmail_id,restored_gmail_id,restored_at,method,detail)
+                                  VALUES(?,?,?,?,?)""",
+                               (source_msg_id, restored_id, now(), 'INSERT', detail))
                 set_state(db, 'labels_policy_dirty', 1)
                 db.commit()
                 event(db, run_id, 'INFO' if same_sha else 'WARNING', 'GMAIL_RESTORE', detail, source_msg_id)
@@ -1143,6 +1220,8 @@ def retention_armed(cfg: Config) -> bool:
 
 
 def prune_old(db: sqlite3.Connection, cfg: Config, store: Storage, api: GmailAPI, catalog: dict, run_id: int) -> None:
+    if cfg.storage is not None and cfg.enable_retention:
+        raise ArchiveError('Managed development retention is disabled')
     if not cfg.enable_retention:
         event(db, run_id, 'INFO', 'RETENTION_OFF', 'Pulizia Gmail disattivata: nessuna modifica remota')
         return
@@ -1206,6 +1285,8 @@ def do_sync(cfg: Config, *, origin: str = 'manual', api_override=None, force_ful
             fcntl.flock(lock_file, fcntl.LOCK_EX | fcntl.LOCK_NB)
         except BlockingIOError as e:
             raise ArchiveError('Un altro job Gmail è già in esecuzione') from e
+        if cfg.storage is not None and cfg.config_source is not None:
+            cfg = load_config(cfg.config_source)
         with contextlib.closing(connection(cfg)) as db:
             last_full = int(get_state(db, 'last_full', '0'))
             cursor = get_state(db, 'history_id', '')
@@ -1214,9 +1295,9 @@ def do_sync(cfg: Config, *, origin: str = 'manual', api_override=None, force_ful
             mode = 'FULL' if full else 'INCREMENTAL'
             run_id = start_run(db, origin, mode)
             publish_health(db, cfg)
-            store = Storage(cfg)
             errors = 0
             try:
+                store = Storage(cfg)
                 store.check()
                 api = api_override or GmailAPI(cfg)
                 profile = api.profile()
@@ -1332,6 +1413,8 @@ def verify_archive(cfg: Config, *, origin: str = 'manual-audit') -> int:
             fcntl.flock(lock_file, fcntl.LOCK_EX | fcntl.LOCK_NB)
         except BlockingIOError as e:
             raise ArchiveError('Un altro job Gmail è già in esecuzione') from e
+        if cfg.storage is not None and cfg.config_source is not None:
+            cfg = load_config(cfg.config_source)
         with contextlib.closing(connection(cfg)) as db:
             run_id = start_run(db, origin, 'AUDIT')
             publish_health(db, cfg)

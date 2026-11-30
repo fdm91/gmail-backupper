@@ -1,0 +1,28 @@
+{% extends 'base.html' %}
+{% from 'storage_fields.html' import storage_fields,schedule_fields %}
+{% block title %}Impostazioni &middot; Gmail Backupper{% endblock %}
+{% block content %}
+<div class="headline"><div><div class="overline">CONFIGURAZIONE ISTANZA</div><h1>Impostazioni <em>backup.</em></h1><p>La modifica dei parametri viene verificata prima del salvataggio. I segreti esistenti non vengono mostrati.</p></div></div>
+{% if error %}<div class="alert danger">{{error}}</div>{% endif %}
+{% if request.query_params.get('oauth') == 'ok' %}<div class="alert success">Autorizzazione Google rinnovata.</div>{% elif request.query_params.get('oauth') == 'failed' %}<div class="alert danger">Autorizzazione non rinnovata. Verifica le credenziali e attendi la fine di eventuali processi attivi.</div>{% endif %}
+{% if saved %}<div class="alert success">Configurazione verificata e salvata. Le modifiche valgono dal prossimo processo.</div>{% endif %}
+<section class="panel setup-panel">
+  <p>Account: <strong>{{account}}</strong></p><p class="muted">La destinazione &egrave; modificabile solo prima del primo processo. Dopo di allora &egrave; consentita la rotazione delle credenziali sullo stesso archivio; per spostare i dati occorre una migrazione esplicita, non ancora disponibile. Lascia vuoti i segreti che vuoi mantenere.</p>
+  <form class="setup-form" method="post" action="/settings">
+    <input type="hidden" name="token" value="{{csrf}}">
+    {{storage_fields(storage,auth)}}
+    {{schedule_fields(run_at,timezone,schedule_enabled)}}
+    <fieldset class="setup-fields"><legend>Retention</legend><p>Disattivata. Il rilascio pubblico richieder&agrave; un collaudo aggiuntivo della sicurezza e delle copie indipendenti.</p></fieldset>
+    <button class="btn primary">Verifica e salva</button>
+  </form>
+</section>
+<section class="panel setup-panel">
+  <h2>Autorizzazione Google</h2><p>Rinnova il consenso per lo stesso account Gmail. Lascia vuoti i campi per utilizzare il client OAuth attuale.</p>
+  <form class="setup-form" method="post" action="/settings/oauth/start">
+    <input type="hidden" name="token" value="{{csrf}}">
+    <label>Nuovo Client ID (facoltativo)<input name="client_id" autocomplete="off"></label>
+    <label>Nuovo Client secret (facoltativo)<input name="client_secret" type="password" autocomplete="new-password"></label>
+    <button class="btn primary">Autorizza di nuovo su Google</button>
+  </form>
+</section>
+{% endblock %}

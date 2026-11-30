@@ -14,8 +14,8 @@
 </div>
 <div class="grid-two">
   <section class="panel"><div class="panel-head"><h2>Politica di sicurezza</h2><span class="pill {% if retention %}caution{% else %}green{% endif %}">{% if retention %}RETENTION CONFIGURATA{% else %}RETENTION DISATTIVATA{% endif %}</span></div>
-    <div class="policy-mark">🔒 <div><strong>Nessuna eliminazione permanente</strong><p>Prima dello spostamento nel Cestino ricontrolliamo l'EML locale, i metadati, gli hard link, il digest SHA-256 e la copia Gmail.</p></div></div>
-    <div class="policy-line"><span>Account</span><b>{{ account }}</b></div><div class="policy-line"><span>Destinazione NAS</span><b class="mono">{{ storage }}</b></div><div class="policy-line"><span>Esclusioni</span><b>Bozze, Spam, Cestino, KEEP_FOREVER</b></div>
+    <div class="policy-mark">🔒 <div><strong>Nessuna eliminazione permanente</strong><p>{% if managed %}Retention non disponibile nella build di sviluppo. Le copie vengono verificate tramite SHA-256 e metadati; Gmail non viene modificato dalla sincronizzazione.{% else %}Prima dello spostamento nel Cestino ricontrolliamo l'EML locale, i metadati, gli hard link, il digest SHA-256 e la copia Gmail.{% endif %}</p></div></div>
+    <div class="policy-line"><span>Account</span><b>{{ account }}</b></div><div class="policy-line"><span>Destinazione archivio</span><b class="mono">{{ storage }}</b></div><div class="policy-line"><span>Esclusioni</span><b>Bozze, Spam, Cestino, KEEP_FOREVER</b></div>
   </section>
   <section class="panel"><div class="panel-head"><h2>Ultime anomalie</h2><a href="/runs">Vedi storico ↗</a></div>
     {% if errors %}{% for e in errors %}

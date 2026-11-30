@@ -6,3 +6,5 @@ google-auth>=2.35,<3
 google-auth-oauthlib>=1.2,<2
 requests>=2.32,<3
 itsdangerous>=2.2,<3
+paramiko>=3.5,<5
+boto3>=1.36,<2

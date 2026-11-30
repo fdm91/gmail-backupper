@@ -14,7 +14,7 @@
       <nav><a href="/" class="{% if request.url.path == '/' %}active{% endif %}">◫ <span>Panoramica</span></a>
       <a href="/messages" class="{% if request.url.path.startswith('/messages') %}active{% endif %}">≡ <span>Messaggi</span></a>
       <a href="/labels" class="{% if request.url.path == '/labels' %}active{% endif %}">⌁ <span>Etichette</span></a>
-      <a href="/runs" class="{% if request.url.path.startswith('/runs') %}active{% endif %}">◷ <span>Storico sync</span></a></nav>
+      <a href="/runs" class="{% if request.url.path.startswith('/runs') %}active{% endif %}">◷ <span>Storico sync</span></a>{% if managed %}<a href="/settings" class="{% if request.url.path == '/settings' %}active{% endif %}">&#9881; <span>Impostazioni</span></a>{% endif %}</nav>
       <div class="side-bottom"><div class="side-label">ACCOUNT COLLEGATO</div><div class="email-name">{{ account }}</div>
         <form method="post" action="/logout"><input type="hidden" name="token" value="{{ csrf }}"><button class="signout" type="submit">Esci ↗</button></form>
       </div>

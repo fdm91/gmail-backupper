@@ -8,3 +8,12 @@
 - Added regression coverage for repeated history events and fail-closed cases.
 
 The first-run wizard, storage adapters, production safety review and clean Docker deployment are not complete. No stable release or license has been published yet.
+
+## Unreleased - 0.1.0.dev1
+
+- Added a protected first-run web wizard: random bootstrap code, administrator credentials, Google OAuth authorization code with state and PKCE, account validation, label selection, storage probe and optional daily schedule. Added authenticated settings and Google reauthorization.
+- Added portable Local, mounted NFS, SFTP and S3-compatible storage, with per-instance identity marker, verified EML/metadata readback, trusted SSH host key, TLS and no local fallback. Label views are logical, not hardlinks.
+- Added Dockerfile, Compose, Portainer image-only Compose and optional NFSv4 overlay. The worker waits for successful setup. Added development CI build/smoke workflow.
+- Refused destination changes after the first run; same-target credential rotation is verified before saving. Reload settings in worker jobs and GUI requests.
+- Kept existing copies when a label is disabled and prevented Gmail retention in managed development instances pending safety validation. Explicit local deletion remains available. Made restore fail closed on ambiguous INSERT and stopped automatic INSERT retries. Fixed void HTML tags swallowing subsequent preview content.
+- Expanded local regression coverage to 55 tests (real local filesystem, simulated NFS/SFTP/S3/Google, SDK stubs). Live integration, Docker/Portainer validation and the first tagged release remain outstanding.

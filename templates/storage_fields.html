@@ -1,0 +1,53 @@
+{% macro storage_fields(storage, auth='password') %}
+<fieldset class="setup-fields">
+  <legend>Destinazione del backup</legend>
+  <label>Tipo di storage
+    <select name="storage_kind" required>
+      {% for kind,label in [('local','Locale'),('nfs','NFS (volume montato)'),('sftp','SFTP'),('s3','S3 / compatibile S3')] %}
+      <option value="{{kind}}" {% if storage.get('kind','local') == kind %}selected{% endif %}>{{label}}</option>
+      {% endfor %}
+    </select>
+  </label>
+  <p class="muted">Compila soltanto i campi relativi alla destinazione scelta. Usa una cartella o un prefisso dedicato e inizialmente vuoto.</p>
+  <label>Directory (Locale, NFS, SFTP)
+    <input name="storage_path" value="{{storage.get('path','gmail-backup')}}" placeholder="gmail-backup" maxlength="512">
+  </label>
+  <p class="muted">Locale e NFS: percorso relativo al volume dedicato. SFTP: directory assoluta sul server (ad esempio /backups/gmail). Non vengono montati filesystem dal processo web.</p>
+  <details {% if storage.get('kind') == 'sftp' %}open{% endif %}>
+    <summary>SFTP &middot; connessione e autenticazione</summary>
+    <div class="setup-grid">
+      <label>Server<input name="storage_host" value="{{storage.get('host','')}}" placeholder="nas.example.net" maxlength="253"></label>
+      <label>Porta<input name="storage_port" type="number" min="1" max="65535" value="{{storage.get('port',22)}}"></label>
+      <label>Nome utente<input name="storage_username" value="{{storage.get('username','')}}" autocomplete="off"></label>
+      <label>Fingerprint SHA-256 della chiave host<input name="storage_fingerprint" value="{{storage.get('fingerprint','')}}" placeholder="SHA256:..." autocomplete="off"></label>
+    </div>
+    <p class="muted">Verifica l'impronta della chiave host tramite un canale fidato. Non vengono accettate automaticamente nuove chiavi.</p>
+    <label>Autenticazione<select name="storage_auth"><option value="password" {% if auth=='password' %}selected{% endif %}>Password</option><option value="key" {% if auth=='key' %}selected{% endif %}>Chiave privata</option></select></label>
+    <label>Password SFTP<input name="storage_password" type="password" autocomplete="new-password"></label>
+    <label>Chiave privata OpenSSH / PEM<textarea name="storage_private_key" rows="4" spellcheck="false" autocomplete="off"></textarea></label>
+    <label>Passphrase della chiave (facoltativa)<input name="storage_key_passphrase" type="password" autocomplete="new-password"></label>
+  </details>
+  <details {% if storage.get('kind') == 's3' %}open{% endif %}>
+    <summary>S3 &middot; bucket e credenziali</summary>
+    <label>Endpoint HTTPS (vuoto per AWS)<input name="storage_endpoint" value="{{storage.get('endpoint','')}}" placeholder="https://s3.example.net" autocomplete="off"></label>
+    <div class="setup-grid">
+      <label>Regione<input name="storage_region" value="{{storage.get('region','us-east-1')}}"></label>
+      <label>Bucket<input name="storage_bucket" value="{{storage.get('bucket','')}}"></label>
+      <label>Prefisso dedicato<input name="storage_prefix" value="{{storage.get('prefix','gmail-backup')}}"></label>
+      <label>Access key<input name="storage_access_key" type="password" autocomplete="new-password"></label>
+    </div>
+    <label>Secret key<input name="storage_secret_key" type="password" autocomplete="new-password"></label>
+    <p class="muted">Usa un bucket privato, TLS valido e credenziali con permessi limitati al prefisso. Il checksum viene verificato rileggendo l'oggetto.</p>
+  </details>
+</fieldset>
+{% endmacro %}
+{% macro schedule_fields(run_at='03:45',timezone='UTC',enabled=false) %}
+<fieldset class="setup-fields">
+  <legend>Pianificazione</legend>
+  <div class="setup-grid">
+    <label>Orario giornaliero<input name="run_at" type="time" required value="{{run_at}}"></label>
+    <label>Fuso orario IANA<input name="timezone" value="{{timezone}}" required placeholder="Europe/Rome"></label>
+  </div>
+  <label class="setup-check"><input type="checkbox" name="schedule_enabled" {% if enabled %}checked{% endif %}> Abilita la sincronizzazione automatica giornaliera</label>
+</fieldset>
+{% endmacro %}

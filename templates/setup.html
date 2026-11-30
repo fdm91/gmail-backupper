@@ -1,0 +1,42 @@
+{% extends 'base.html' %}
+{% from 'storage_fields.html' import storage_fields,schedule_fields %}
+{% block title %}Prima configurazione &middot; Gmail Backupper{% endblock %}
+{% block content %}
+<div class="headline"><div><div class="overline">PRIMA CONFIGURAZIONE</div><h1>Configura il tuo <em>backup Gmail.</em></h1><p>I dati di accesso restano nel volume privato dell'istanza. La retention Gmail &egrave; disattivata in questa build di sviluppo.</p></div></div>
+{% if error %}<div class="alert danger" role="alert">{{error}}</div>{% endif %}
+{% if request.query_params.get('oauth') == 'failed' %}<div class="alert danger">Autorizzazione Google non completata. Verifica le credenziali OAuth, il consenso e l'account Gmail, poi riprova.</div>{% endif %}
+<section class="panel setup-panel">
+{% if stage == 'unlock' %}
+  <h2>1 &middot; Sblocca il setup</h2><p>Recupera il codice di primo avvio con <code>docker compose exec app cat /data/bootstrap-token</code> oppure dalla console del container app in Portainer. Non condividerlo.</p>
+  <form class="setup-form" method="post" action="/setup/unlock"><input type="hidden" name="token" value="{{csrf}}"><label>Codice di configurazione<input type="password" name="bootstrap" required autocomplete="off"></label><button class="btn primary">Continua</button></form>
+{% elif stage == 'configure' %}
+  <h2>2 &middot; Account, Google e storage</h2>
+  <form class="setup-form" method="post" action="/setup/configure">
+    <input type="hidden" name="token" value="{{csrf}}">
+    <fieldset class="setup-fields"><legend>Amministratore</legend>
+      <label>Nome utente<input name="admin" value="admin" autocomplete="username" required maxlength="64"></label>
+      <div class="setup-grid"><label>Password (almeno 12 caratteri)<input name="password" type="password" minlength="12" maxlength="256" required autocomplete="new-password"></label><label>Conferma password<input name="confirm_password" type="password" minlength="12" maxlength="256" required autocomplete="new-password"></label></div>
+    </fieldset>
+    <fieldset class="setup-fields"><legend>Account Google</legend>
+      <label>Indirizzo Gmail<input type="email" name="account" required autocomplete="email"></label>
+      <p>Abilita Gmail API in Google Cloud, crea un client OAuth di tipo applicazione web e registra questo URI di reindirizzamento:</p><code class="setup-uri">{{callback}}</code>
+      <label>Client ID<input name="client_id" required autocomplete="off"></label><label>Client secret<input name="client_secret" type="password" required autocomplete="new-password"></label>
+      <p class="muted">Il consenso avviene direttamente su Google. Non inserire qui la password del tuo account Gmail.</p>
+    </fieldset>
+    {{ storage_fields(storage) }}
+    {{ schedule_fields() }}
+    <button class="btn primary" type="submit">Salva e autorizza su Google</button>
+  </form>
+{% elif stage == 'finish' %}
+  <h2>3 &middot; Verifica e completa</h2><p>Account Google verificato: <strong>{{account}}</strong>. Destinazione scelta: <strong>{{storage.kind|upper}}</strong>.</p>
+  <form class="setup-form" method="post" action="/setup/finish">
+    <input type="hidden" name="token" value="{{csrf}}">
+    <fieldset class="setup-fields"><legend>Etichette da sincronizzare</legend><p class="muted">Se un messaggio ha anche una sola etichetta disabilitata, non verr&agrave; scaricato. Le copie esistenti non vengono eliminate automaticamente in questa build.</p><div class="label-grid">
+    {% for id,item in catalog.items() %}<label class="setup-check"><input type="checkbox" name="label" value="{{id}}" {% if id not in ['SPAM','TRASH','DRAFT'] %}checked{% endif %}> {{item.name}}</label>{% endfor %}</div></fieldset>
+    <details><summary>Modifica destinazione e pianificazione (facoltativo)</summary>{{storage_fields(storage,auth)}}{{schedule_fields(run_at,timezone,schedule_enabled)}}<p class="muted">Lascia vuoti i segreti che vuoi mantenere. Se cambi destinazione, inserisci le nuove credenziali.</p></details>
+    <p>Il test controlla l'identit&agrave; dell'archivio, la scrittura, la rilettura e la rimozione di un oggetto di prova. Nessun messaggio Gmail verr&agrave; modificato.</p>
+    <button class="btn primary" type="submit">Verifica storage e completa configurazione</button>
+  </form>
+{% endif %}
+</section>
+{% endblock %}
