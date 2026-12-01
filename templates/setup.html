@@ -1,47 +1,47 @@
 {% extends 'base.html' %}
 {% from 'storage_fields.html' import storage_fields,schedule_fields %}
-{% block title %}Prima configurazione &middot; Gmail Backupper{% endblock %}
+{% block title %}{{ tr("Prima configurazione · Gmail Backupper") }}{% endblock %}
 {% block content %}
-<div class="headline"><div><h1>Prima configurazione</h1><p>Le credenziali vengono conservate nel volume privato dell'applicazione. La cancellazione automatica da Gmail &egrave; disattivata.</p></div></div>
-{% if error %}<div class="alert danger" role="alert">{{error}}</div>{% endif %}
-{% if request.query_params.get('oauth') == 'failed' %}<div class="alert danger">Autorizzazione Google non completata. Verifica le credenziali OAuth, il consenso e l'account Gmail, poi riprova.</div>{% endif %}
+<div class="headline"><div><h1>{{ tr("Prima configurazione") }}</h1><p>{{ tr("Le credenziali vengono conservate nel volume privato dell'applicazione. La cancellazione automatica da Gmail è disattivata.") }}</p></div></div>
+{% if error %}<div class="alert danger" role="alert">{{error|tr}}</div>{% endif %}
+{% if request.query_params.get('oauth') == 'failed' %}<div class="alert danger">{{ tr("Autorizzazione Google non completata. Verifica le credenziali OAuth, il consenso e l'account Gmail, poi riprova.") }}</div>{% endif %}
 <section class="panel setup-panel">
 {% if stage == 'network' %}
-  <h2>Interfaccia raggiungibile dalla rete</h2>
-  <p>Gmail Backupper &egrave; attivo. Google non accetta un indirizzo IP di rete locale come callback OAuth.</p>
-  <p>Per la prima configurazione usa <code>{{callback.rsplit('/setup/oauth/callback', 1)[0]}}</code> nel browser sul server o tramite un tunnel SSH dal tuo computer. In alternativa configura un dominio HTTPS valido con <code>GB_PUBLIC_URL</code>.</p>
-  <p>Una volta completato il setup, puoi accedere normalmente da questo indirizzo di rete. Usa HTTP soltanto su una rete fidata; password e sessioni non sono cifrate.</p>
-  <p>Per le istruzioni di configurazione consulta il <a href="https://github.com/fdm91github/gmail-backupper#quick-start-docker-compose" rel="noopener noreferrer">README del progetto</a>.</p>
+  <h2>{{ tr("Interfaccia raggiungibile dalla rete") }}</h2>
+  <p>{{ tr("Gmail Backupper è attivo. Google non accetta un indirizzo IP di rete locale come callback OAuth.") }}</p>
+  <p>{{ tr("Per la prima configurazione usa") }} <code>{{callback.rsplit('/setup/oauth/callback', 1)[0]}}</code> {{ tr("nel browser sul server o tramite un tunnel SSH dal tuo computer. In alternativa configura un dominio HTTPS valido con") }} <code>GB_PUBLIC_URL</code>.</p>
+  <p>{{ tr("Una volta completato il setup, puoi accedere normalmente da questo indirizzo di rete. Usa HTTP soltanto su una rete fidata; password e sessioni non sono cifrate.") }}</p>
+  <p>{{ tr("Per le istruzioni di configurazione consulta il") }} <a href="https://github.com/fdm91github/gmail-backupper#english-guide" rel="noopener noreferrer">{{ tr("README del progetto") }}</a>.</p>
 {% elif stage == 'unlock' %}
-  <h2>1 &middot; Sblocca il setup</h2><p>Recupera il codice di primo avvio con <code>docker compose exec app cat /data/bootstrap-token</code> oppure dalla console del container app in Portainer. Il codice non compare nei log. Non condividerlo.</p>
-  <form class="setup-form" method="post" action="/setup/unlock"><input type="hidden" name="token" value="{{csrf}}"><label>Codice di configurazione<input type="password" name="bootstrap" required autocomplete="off"></label><button class="btn primary">Continua</button></form>
+  <h2>{{ tr("1 · Sblocca il setup") }}</h2><p>{{ tr("Recupera il codice di primo avvio con") }} <code>docker compose exec app cat /data/bootstrap-token</code> {{ tr("oppure dalla console del container app in Portainer. Il codice non compare nei log. Non condividerlo.") }}</p>
+  <form class="setup-form" method="post" action="/setup/unlock"><input type="hidden" name="token" value="{{csrf}}"><label>{{ tr("Codice di configurazione") }}<input type="password" name="bootstrap" required autocomplete="off"></label><button class="btn primary">{{ tr("Continua") }}</button></form>
 {% elif stage == 'configure' %}
-  <h2>2 &middot; Account, Google e storage</h2>
+  <h2>{{ tr("2 · Account, Google e storage") }}</h2>
   <form class="setup-form" method="post" action="/setup/configure">
     <input type="hidden" name="token" value="{{csrf}}">
-    <fieldset class="setup-fields"><legend>Amministratore</legend>
-      <label>Nome utente<input name="admin" value="admin" autocomplete="username" required maxlength="64"></label>
-      <div class="setup-grid"><label>Password (almeno 12 caratteri)<input name="password" type="password" minlength="12" maxlength="256" required autocomplete="new-password"></label><label>Conferma password<input name="confirm_password" type="password" minlength="12" maxlength="256" required autocomplete="new-password"></label></div>
+    <fieldset class="setup-fields"><legend>{{ tr("Amministratore") }}</legend>
+      <label>{{ tr("Nome utente") }}<input name="admin" value="admin" autocomplete="username" required maxlength="64"></label>
+      <div class="setup-grid"><label>{{ tr("Password (almeno 12 caratteri)") }}<input name="password" type="password" minlength="12" maxlength="256" required autocomplete="new-password"></label><label>{{ tr("Conferma password") }}<input name="confirm_password" type="password" minlength="12" maxlength="256" required autocomplete="new-password"></label></div>
     </fieldset>
-    <fieldset class="setup-fields"><legend>Account Google</legend>
-      <label>Indirizzo Gmail<input type="email" name="account" required autocomplete="email"></label>
-      <p>Abilita Gmail API in Google Cloud, crea un client OAuth di tipo applicazione web e registra questo URI di reindirizzamento:</p><code class="setup-uri">{{callback}}</code>
-      <label>Client ID<input name="client_id" required autocomplete="off"></label><label>Client secret<input name="client_secret" type="password" required autocomplete="new-password"></label>
-      <p class="muted">Il consenso avviene direttamente su Google. Non inserire qui la password del tuo account Gmail.</p>
+    <fieldset class="setup-fields"><legend>{{ tr("Account Google") }}</legend>
+      <label>{{ tr("Indirizzo Gmail") }}<input type="email" name="account" required autocomplete="email"></label>
+      <p>{{ tr("Abilita Gmail API in Google Cloud, crea un client OAuth di tipo applicazione web e registra questo URI di reindirizzamento:") }}</p><code class="setup-uri">{{callback}}</code>
+      <label>{{ tr("Client ID") }}<input name="client_id" required autocomplete="off"></label><label>{{ tr("Client secret") }}<input name="client_secret" type="password" required autocomplete="new-password"></label>
+      <p class="muted">{{ tr("Il consenso avviene direttamente su Google. Non inserire qui la password del tuo account Gmail.") }}</p>
     </fieldset>
     {{ storage_fields(storage) }}
     {{ schedule_fields() }}
-    <button class="btn primary" type="submit">Salva e autorizza su Google</button>
+    <button class="btn primary" type="submit">{{ tr("Salva e autorizza su Google") }}</button>
   </form>
 {% elif stage == 'finish' %}
-  <h2>3 &middot; Verifica e completa</h2><p>Account Google verificato: <strong>{{account}}</strong>. Destinazione scelta: <strong>{{storage.kind|upper}}</strong>.</p>
+  <h2>{{ tr("3 · Verifica e completa") }}</h2><p>{{ tr("Account Google verificato:") }} <strong>{{account}}</strong>{{ tr(". Destinazione scelta:") }} <strong>{{storage.kind|upper}}</strong>.</p>
   <form class="setup-form" method="post" action="/setup/finish">
     <input type="hidden" name="token" value="{{csrf}}">
-    <fieldset class="setup-fields"><legend>Etichette da sincronizzare</legend><p class="muted">Se un messaggio ha anche una sola etichetta disabilitata, non verr&agrave; scaricato. Le copie esistenti non vengono eliminate automaticamente in questa build.</p><div class="label-grid">
+    <fieldset class="setup-fields"><legend>{{ tr("Etichette da sincronizzare") }}</legend><p class="muted">{{ tr("Se un messaggio ha anche una sola etichetta disabilitata, non verrà scaricato. Le copie esistenti non vengono eliminate automaticamente in questa build.") }}</p><div class="label-grid">
     {% for id,item in catalog.items() %}<label class="setup-check"><input type="checkbox" name="label" value="{{id}}" {% if id not in ['SPAM','TRASH','DRAFT'] %}checked{% endif %}> {{item.name}}</label>{% endfor %}</div></fieldset>
-    <details><summary>Modifica destinazione e pianificazione (facoltativo)</summary>{{storage_fields(storage,auth)}}{{schedule_fields(run_at,timezone,schedule_enabled)}}<p class="muted">Lascia vuoti i campi delle credenziali che vuoi mantenere. Se cambi destinazione, inserisci le nuove credenziali.</p></details>
-    <p>Il test controlla l'identit&agrave; dell'archivio, la scrittura, la rilettura e la rimozione di un oggetto di prova. Nessun messaggio Gmail verr&agrave; modificato.</p>
-    <button class="btn primary" type="submit">Verifica storage e completa configurazione</button>
+    <details><summary>{{ tr("Modifica destinazione e pianificazione (facoltativo)") }}</summary>{{storage_fields(storage,auth)}}{{schedule_fields(run_at,timezone,schedule_enabled)}}<p class="muted">{{ tr("Lascia vuoti i campi delle credenziali che vuoi mantenere. Se cambi destinazione, inserisci le nuove credenziali.") }}</p></details>
+    <p>{{ tr("Il test controlla l'identità dell'archivio, la scrittura, la rilettura e la rimozione di un oggetto di prova. Nessun messaggio Gmail verrà modificato.") }}</p>
+    <button class="btn primary" type="submit">{{ tr("Verifica storage e completa configurazione") }}</button>
   </form>
 {% endif %}
 </section>

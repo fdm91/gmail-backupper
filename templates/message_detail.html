@@ -1,78 +1,78 @@
 {% extends "base.html" %}
-{% block title %}{{ message.subject or 'Messaggio' }} · Gmail Backupper{% endblock %}
+{% block title %}{{ message.subject or tr('Messaggio') }} · Gmail Backupper{% endblock %}
 {% block content %}
 <div class="headline">
   <div>
 
-    <h1>{{ message.subject or '(Senza oggetto)' }}</h1>
+    <h1>{{ message.subject or tr('(Senza oggetto)') }}</h1>
     <p class="mono">{{ message.id }}</p>
   </div>
   <div class="headline-actions">
-    {% if message.deleted == 0 and not message.excluded %}<a class="btn secondary" href="{{ account_prefix|default('') }}/messages/{{message.id}}/download">Scarica email originale (.eml)</a>{% endif %}
-    <a class="btn secondary" href="{{ account_prefix|default('') }}/messages">← Messaggi</a>
+    {% if message.deleted == 0 and not message.excluded %}<a class="btn secondary" href="{{ account_prefix|default('') }}/messages/{{message.id}}/download">{{ tr("Scarica email originale (.eml)") }}</a>{% endif %}
+    <a class="btn secondary" href="{{ account_prefix|default('') }}/messages">{{ tr("← Messaggi") }}</a>
   </div>
 </div>
 
-{% if notice == 'delete-queued' %}<div class="alert info">Cancellazione locale accodata. Verrà eseguita senza modificare Gmail; aggiorna questa pagina dopo il completamento.</div>{% elif notice == 'restore' %}<div class="alert info">Ripristino locale richiesto. Il prossimo backup sarà completo e riscaricherà il messaggio se le sue etichette sono abilitate.</div>{% elif notice == 'restore-gmail-queued' %}<div class="alert info">Ripristino su Gmail accodato. Il servizio verificherà nuovamente che il messaggio non esista più su Gmail e, solo in quel caso, ripristinerà il messaggio verificato.</div>{% endif %}
-{% if error == 'confirm' %}<div class="alert danger">Conferma esplicita mancante: nessun file è stato eliminato.</div>{% elif error == 'blocked' %}<div class="alert danger">Operazione bloccata: verifica di integrità o operazione in corso. Nessuna modifica remota a Gmail.</div>{% elif error == 'queued' %}<div class="alert danger">Esiste già un operazione in coda o in esecuzione. La cancellazione locale non è stata accodata.</div>{% elif error == 'restore-confirm' %}<div class="alert danger">Conferma esplicita mancante: nessun ripristino Gmail è stato accodato.</div>{% elif error == 'restore-blocked' %}<div class="alert danger">Ripristino Gmail bloccato: la copia EML locale non è disponibile oppure non è verificabile.</div>{% elif error == 'restore-present' %}<div class="alert info">Ripristino non disponibile: il messaggio è ancora presente su Gmail.</div>{% elif error == 'restore-status' %}<div class="alert danger">Impossibile verificare in modo affidabile la presenza del messaggio su Gmail. Ripristino bloccato per sicurezza.</div>{% endif %}
+{% if notice == 'delete-queued' %}<div class="alert info">{{ tr("Cancellazione locale accodata. Verrà eseguita senza modificare Gmail; aggiorna questa pagina dopo il completamento.") }}</div>{% elif notice == 'restore' %}<div class="alert info">{{ tr("Ripristino locale richiesto. Il prossimo backup sarà completo e riscaricherà il messaggio se le sue etichette sono abilitate.") }}</div>{% elif notice == 'restore-gmail-queued' %}<div class="alert info">{{ tr("Ripristino su Gmail accodato. Il servizio verificherà nuovamente che il messaggio non esista più su Gmail e, solo in quel caso, ripristinerà il messaggio verificato.") }}</div>{% endif %}
+{% if error == 'confirm' %}<div class="alert danger">{{ tr("Conferma esplicita mancante: nessun file è stato eliminato.") }}</div>{% elif error == 'blocked' %}<div class="alert danger">{{ tr("Operazione bloccata: verifica di integrità o operazione in corso. Nessuna modifica remota a Gmail.") }}</div>{% elif error == 'queued' %}<div class="alert danger">{{ tr("Esiste già un operazione in coda o in esecuzione. La cancellazione locale non è stata accodata.") }}</div>{% elif error == 'restore-confirm' %}<div class="alert danger">{{ tr("Conferma esplicita mancante: nessun ripristino Gmail è stato accodato.") }}</div>{% elif error == 'restore-blocked' %}<div class="alert danger">{{ tr("Ripristino Gmail bloccato: la copia EML locale non è disponibile oppure non è verificabile.") }}</div>{% elif error == 'restore-present' %}<div class="alert info">{{ tr("Ripristino non disponibile: il messaggio è ancora presente su Gmail.") }}</div>{% elif error == 'restore-status' %}<div class="alert danger">{{ tr("Impossibile verificare in modo affidabile la presenza del messaggio su Gmail. Ripristino bloccato per sicurezza.") }}</div>{% endif %}
 
 <div class="grid-two message-layout">
   <section class="panel">
-    <div class="panel-head"><h2>Intestazioni</h2><span class="state {% if message.deleted == 1 %}failed{% elif message.deleted == 2 %}warning{% else %}success{% endif %}">{% if message.deleted == 1 %}ELIMINATA LOCALMENTE{% elif message.deleted == 2 %}RIPRISTINO IN ATTESA{% else %}ARCHIVIATA{% endif %}</span></div>
-    <div class="policy-line"><span>Da</span><b>{{ message.headers['from'] or message.sender or '—' }}</b></div>
-    <div class="policy-line"><span>A</span><b>{{ message.headers['to'] or '—' }}</b></div>
+    <div class="panel-head"><h2>{{ tr("Intestazioni") }}</h2><span class="state {% if message.deleted == 1 %}failed{% elif message.deleted == 2 %}warning{% else %}success{% endif %}">{% if message.deleted == 1 %}{{ tr("ELIMINATA LOCALMENTE") }}{% elif message.deleted == 2 %}{{ tr("RIPRISTINO IN ATTESA") }}{% else %}{{ tr("ARCHIVIATA") }}{% endif %}</span></div>
+    <div class="policy-line"><span>{{ tr("Da") }}</span><b>{{ message.headers['from'] or message.sender or '—' }}</b></div>
+    <div class="policy-line"><span>{{ tr("A") }}</span><b>{{ message.headers['to'] or '—' }}</b></div>
     <div class="policy-line"><span>Cc</span><b>{{ message.headers['cc'] or '—' }}</b></div>
-    <div class="policy-line"><span>Data del messaggio</span><b>{{ message.headers['date'] or '—' }}</b></div>
-    <div class="policy-line"><span>Data Gmail</span><b>{{ message.date|fmtdate }}</b></div>
-    <div class="policy-line"><span>Dimensione</span><b>{{'%.1f'|format(message.size/1024)}} KiB</b></div>
-    <div class="policy-line"><span>Impronta di integrità (SHA-256)</span><b class="mono break">{{ message.sha }}</b></div>
-    <div class="policy-line"><span>Gmail</span><b>{% if message.trashed %}Cestino{% elif message.present %}Presente{% else %}Non presente{% endif %}</b></div>
-    <div class="policy-line"><span>Regole di backup</span><b>{% if message.excluded %}Esclusa per etichetta{% else %}Abilitata{% endif %}</b></div>
-    <div class="label-chips">{% for label in message.labels %}<span class="tag">{{label}}</span>{% else %}<span class="muted">Nessuna etichetta</span>{% endfor %}</div>
+    <div class="policy-line"><span>{{ tr("Data del messaggio") }}</span><b>{{ message.headers['date'] or '—' }}</b></div>
+    <div class="policy-line"><span>{{ tr("Data Gmail") }}</span><b>{{ message.date|fmtdate }}</b></div>
+    <div class="policy-line"><span>{{ tr("Dimensione") }}</span><b>{{'%.1f'|format(message.size/1024)}} KiB</b></div>
+    <div class="policy-line"><span>{{ tr("Impronta di integrità (SHA-256)") }}</span><b class="mono break">{{ message.sha }}</b></div>
+    <div class="policy-line"><span>Gmail</span><b>{% if message.trashed %}{{ tr("Cestino") }}{% elif message.present %}{{ tr("Presente") }}{% else %}{{ tr("Non presente") }}{% endif %}</b></div>
+    <div class="policy-line"><span>{{ tr("Regole di backup") }}</span><b>{% if message.excluded %}{{ tr("Esclusa per etichetta") }}{% else %}{{ tr("Abilitata") }}{% endif %}</b></div>
+    <div class="label-chips">{% for label in message.labels %}<span class="tag">{{label|tr}}</span>{% else %}<span class="muted">{{ tr("Nessuna etichetta") }}</span>{% endfor %}</div>
   </section>
 
   <section class="panel">
-    <div class="panel-head"><h2>Azioni locali</h2><span class="pill green">Gmail non viene modificato</span></div>
+    <div class="panel-head"><h2>{{ tr("Azioni locali") }}</h2><span class="pill green">{{ tr("Gmail non viene modificato") }}</span></div>
     {% if message.excluded %}
-      <div class="policy-mark">⊘ <div><strong>Esclusa per etichetta</strong><p>Almeno un’etichetta del messaggio è esclusa. Per scaricarlo, includi le etichette interessate e avvia un backup completo.</p></div></div>
+      <div class="policy-mark">⊘ <div><strong>{{ tr("Esclusa per etichetta") }}</strong><p>{{ tr("Almeno un’etichetta del messaggio è esclusa. Per scaricarlo, includi le etichette interessate e avvia un backup completo.") }}</p></div></div>
     {% elif message.deleted == 0 %}
-      <div class="danger-zone"><strong>Elimina la copia sincronizzata</strong><p>Rimuove EML e metadati dall'archivio{% if not managed %}, inclusi gli hardlink gestiti{% endif %}. Non modifica Gmail. Se il messaggio non esiste pi&ugrave; su Gmail, potresti perdere l'unica copia.</p><form method="post" action="{{ account_prefix|default('') }}/messages/{{message.id}}/delete-local"><input type="hidden" name="token" value="{{ csrf }}"><label class="confirm-check"><input type="checkbox" name="confirm" value="delete-local" required> Confermo di eliminare solo la copia locale</label><button class="btn danger" type="submit">Elimina copia locale</button></form></div>
+      <div class="danger-zone"><strong>{{ tr("Elimina la copia sincronizzata") }}</strong><p>{{ tr("Rimuove EML e metadati dall'archivio") }}{% if not managed %}{{ tr(", inclusi gli hardlink gestiti") }}{% endif %}{{ tr(". Non modifica Gmail. Se il messaggio non esiste più su Gmail, potresti perdere l'unica copia.") }}</p><form method="post" action="{{ account_prefix|default('') }}/messages/{{message.id}}/delete-local"><input type="hidden" name="token" value="{{ csrf }}"><label class="confirm-check"><input type="checkbox" name="confirm" value="delete-local" required> {{ tr("Confermo di eliminare solo la copia locale") }}</label><button class="btn danger" type="submit">{{ tr("Elimina copia locale") }}</button></form></div>
     {% else %}
-      <div class="policy-mark">↺ <div><strong>Nuovo download bloccato</strong><p>Il messaggio non verrà riscaricato automaticamente. Puoi richiedere il ripristino; il prossimo backup sarà completo.</p></div></div><form method="post" action="{{ account_prefix|default('') }}/messages/{{message.id}}/restore-local"><input type="hidden" name="token" value="{{ csrf }}"><button class="btn primary" type="submit">Ripristina copia locale al prossimo backup completo</button></form>
+      <div class="policy-mark">↺ <div><strong>{{ tr("Nuovo download bloccato") }}</strong><p>{{ tr("Il messaggio non verrà riscaricato automaticamente. Puoi richiedere il ripristino; il prossimo backup sarà completo.") }}</p></div></div><form method="post" action="{{ account_prefix|default('') }}/messages/{{message.id}}/restore-local"><input type="hidden" name="token" value="{{ csrf }}"><button class="btn primary" type="submit">{{ tr("Ripristina copia locale al prossimo backup completo") }}</button></form>
     {% endif %}
   </section>
 </div>
 
 {% if message.deleted == 0 and not message.excluded %}
 <section class="panel restore-panel">
-  <div class="panel-head"><h2>Ripristino su Gmail</h2><span class="pill caution">Modifica il contenuto di Gmail</span></div>
+  <div class="panel-head"><h2>{{ tr("Ripristino su Gmail") }}</h2><span class="pill caution">{{ tr("Modifica il contenuto di Gmail") }}</span></div>
   {% if message.remote.state == 'missing' %}
-    <p class="muted restore-copy">Il messaggio risulta presente solo nell'archivio locale. Puoi reinserire l'EML verificato nel tuo account Gmail senza inviarlo ai destinatari. Prima del ripristino il servizio ripeterà il controllo remoto: se nel frattempo il messaggio ricompare su Gmail, il ripristino verrà bloccato.</p>
+    <p class="muted restore-copy">{{ tr("Il messaggio risulta presente solo nell'archivio locale. Puoi reinserire l'EML verificato nel tuo account Gmail senza inviarlo ai destinatari. Prima del ripristino il servizio ripeterà il controllo remoto: se nel frattempo il messaggio ricompare su Gmail, il ripristino verrà bloccato.") }}</p>
     {% if message.restored %}
-    <div class="policy-mark">↺ <div><strong>Ultimo ripristino: {{ message.restored.method }}</strong><p>{{ message.restored.detail }} · {{ message.restored.restored_at|fmtdate }}</p></div></div>
+    <div class="policy-mark">↺ <div><strong>{{ tr("Ultimo ripristino:") }} {{ message.restored.method }}</strong><p>{{ message.restored.detail }} · {{ message.restored.restored_at|fmtdate }}</p></div></div>
     {% endif %}
     <form class="restore-form" method="post" action="{{ account_prefix|default('') }}/messages/{{message.id}}/restore-gmail">
       <input type="hidden" name="token" value="{{ csrf }}">
-      <label class="confirm-check"><input type="checkbox" name="confirm" value="restore-gmail" required> Confermo di voler ripristinare questa email sul mio account Gmail</label>
-      <button class="btn primary" type="submit">Ripristina su Gmail</button>
+      <label class="confirm-check"><input type="checkbox" name="confirm" value="restore-gmail" required> {{ tr("Confermo di voler ripristinare questa email sul mio account Gmail") }}</label>
+      <button class="btn primary" type="submit">{{ tr("Ripristina su Gmail") }}</button>
     </form>
   {% elif message.remote.state == 'present' %}
-    <div class="policy-mark">✓ <div><strong>Messaggio presente su Gmail</strong><p>Il ripristino non è disponibile perché il messaggio esiste ancora sul server, anche se si trova nel Cestino.</p></div></div>
+    <div class="policy-mark">✓ <div><strong>{{ tr("Messaggio presente su Gmail") }}</strong><p>{{ tr("Il ripristino non è disponibile perché il messaggio esiste ancora sul server, anche se si trova nel Cestino.") }}</p></div></div>
   {% else %}
-    <div class="alert danger">Stato Gmail non verificabile in questo momento. Il ripristino resta disabilitato per sicurezza.</div>
+    <div class="alert danger">{{ tr("Stato Gmail non verificabile in questo momento. Il ripristino resta disabilitato per sicurezza.") }}</div>
   {% endif %}
 </section>
 
 <section class="panel">
-  <div class="panel-head"><h2>Contenuto email</h2><span class="muted">Anteprima protetta: script e contenuti remoti bloccati</span></div>
-  <iframe class="mail-preview" sandbox="allow-same-origin" referrerpolicy="no-referrer" loading="eager" src="{{ account_prefix|default('') }}/messages/{{message.id}}/preview" title="Anteprima HTML email"></iframe>
+  <div class="panel-head"><h2>{{ tr("Contenuto email") }}</h2><span class="muted">{{ tr("Anteprima protetta: script e contenuti remoti bloccati") }}</span></div>
+  <iframe class="mail-preview" sandbox="allow-same-origin" referrerpolicy="no-referrer" loading="eager" src="{{ account_prefix|default('') }}/messages/{{message.id}}/preview" title="{{ tr("Anteprima HTML email") }}"></iframe>
   {% if message.attachments %}
   <div class="attachments">
-    <h3>Allegati</h3>
+    <h3>{{ tr("Allegati") }}</h3>
     {% for a in message.attachments %}
     <div class="attachment">
       <div><b>{{a.name}}</b><span>{{a.type}} · {{'%.1f'|format(a.size/1024)}} KiB</span></div>
-      <a class="btn secondary attachment-download" href="{{ account_prefix|default('') }}/messages/{{message.id}}/attachments/{{a.index}}">Scarica</a>
+      <a class="btn secondary attachment-download" href="{{ account_prefix|default('') }}/messages/{{message.id}}/attachments/{{a.index}}">{{ tr("Scarica") }}</a>
     </div>
     {% endfor %}
   </div>

@@ -1,19 +1,12 @@
-First stable source release, promoted from the approved DEV5 snapshot.
+# Gmail Backupper 1.1.0
 
-### Included
+- Optional host-directory archive mount: `GB_ARCHIVE_PATH` and `compose.local.yaml`, shared by web and worker. Missing host directories are rejected; the existing named volume remains the default. The state volume is unchanged.
+- English, Spanish, French and Italian, including onboarding, account management, progress, authentication and administrator security. Original message contents, Gmail labels and provider diagnostic details are retained unchanged.
+- Optional administrator MFA (RFC 6238 TOTP), QR code generated locally, single-use hashed recovery codes, replay protection, durable factor rate limiting, expiring login challenges, revocable sessions and an explicit local recovery command. Enrollment is available after onboarding, on the configured HTTPS or loopback origin. Existing administrators sign in again after upgrade; MFA is never enabled automatically.
+- Complete equivalent English and Italian installation guides in README; network, backend, Compose and OAuth preparation before deployment.
 
-- Protected first-run setup, Google OAuth authorization and reauthorization, HTTPS/reverse-proxy and trusted LAN access.
-- Multiple Gmail accounts with independent catalogs, OAuth tokens, archives, schedules, label filters and job queues.
-- Local, mounted NFS, SFTP and S3-compatible destinations with archive identity checks and verified read-back.
-- Full and incremental synchronization, integrity checks, original EML and attachment downloads, sanitized previews and guarded restore.
-- Safe handling of disappearing Gmail messages when the expected local copy is verified.
-- Live dashboard and run history updates, simplified Italian interface, favicon and coordinated sidebar icon.
-- Docker Compose / Portainer deployment and detailed configuration guide.
+## Upgrade
 
-### Upgrade from DEV4 / DEV5
+Wait for running/queued jobs, pause schedules and back up the private state and all archives. Keep the same Compose project, state and archive mounts unless performing a separate verified migration. Rebuild both services from `v1.1.0`, sign in again, verify the selected accounts and archive integrity, then restore schedules. Do not mount an empty host directory over an existing populated archive. See README for the full procedure and MFA-aware rollback precautions.
 
-Finish active and queued jobs, disable schedules temporarily, and take a consistent independent backup of the entire state volume and every configured archive. Rebuild both services from the exact release tag, keeping the same Compose project, environment and mounts. The existing first account, credentials, catalog and archive are retained. The local image name is now gmail-backupper:1.0.0. Verify the running version, logs, dashboard and archive integrity before enabling schedules again. Keep the previous image/commit for rollback.
-
-### Limits
-
-Maintainer acceptance and the DEV5 regression and clean Docker smoke tests are the basis for this first release. Google authorization and a real NFS setup were observed. Simulated SFTP/S3/Google tests are not certification of every provider; perform your own recovery test. Automatic Gmail retention remains disabled in managed installations. Legacy archive import, MFA, and Docker Hub distribution are follow-up work. No new license grant is included; license selection remains pending. Build locally from the source release. No changes to application backup logic were made for this version promotion.
+Automated tests cover TOTP interoperability vectors, challenge expiry, replay, recovery, authorization isolation, localization and existing backup workflows; a real browser/authenticator and provider-specific tests remain recommended. Source release; no Docker Hub publication is implied. Legacy import remains separate; managed automatic Gmail deletion is still disabled.

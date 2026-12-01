@@ -1,22 +1,22 @@
 {% extends "base.html" %}
-{% block title %}Etichette · Gmail Backupper{% endblock %}
+{% block title %}{{ tr("Etichette · Gmail Backupper") }}{% endblock %}
 {% block content %}
-<div class="headline"><div><h1>Etichette</h1><p>{% if managed %}Un'etichetta disabilitata esclude i nuovi download. Le copie gi&agrave; archiviate restano disponibili. Gmail resta invariato.{% else %}Un'etichetta disabilitata esclude dal backup tutti i messaggi che la possiedono e rimuove dal volume di archivio le copie locali gi&agrave; archiviate. Gmail resta invariato.{% endif %}</p></div></div>
-{% if error == 'busy' %}<div class="alert danger">Un backup o una verifica è in corso. Riprova al termine.</div>{% elif error == 'unknown' %}<div class="alert danger">Etichetta non presente nel catalogo Gmail.</div>{% endif %}
-{% if notice == 'filtered' %}<div class="alert info">Etichetta esclusa. Le email già archiviate vengono conservate.</div>{% elif notice == 'cleanup-queued' %}<div class="alert info">Etichetta esclusa: rimozione delle copie locali in coda. Gmail non viene modificato.</div>{% elif notice == 'cleanup-already' %}<div class="alert info">La rimozione delle copie locali è già in coda o in esecuzione.</div>{% elif notice == 'enabled' %}<div class="alert info">Etichetta inclusa. Il prossimo backup completo recupererà i messaggi ammessi dalle regole.</div>{% endif %}
-{% if dirty %}<div class="alert info">Al prossimo backup verranno controllati tutti i messaggi, per applicare le nuove regole.</div>{% endif %}
+<div class="headline"><div><h1>{{ tr("Etichette") }}</h1><p>{% if managed %}{{ tr("Un'etichetta disabilitata esclude i nuovi download. Le copie già archiviate restano disponibili. Gmail resta invariato.") }}{% else %}{{ tr("Un'etichetta disabilitata esclude dal backup tutti i messaggi che la possiedono e rimuove dal volume di archivio le copie locali già archiviate. Gmail resta invariato.") }}{% endif %}</p></div></div>
+{% if error == 'busy' %}<div class="alert danger">{{ tr("Un backup o una verifica è in corso. Riprova al termine.") }}</div>{% elif error == 'unknown' %}<div class="alert danger">{{ tr("Etichetta non presente nel catalogo Gmail.") }}</div>{% endif %}
+{% if notice == 'filtered' %}<div class="alert info">{{ tr("Etichetta esclusa. Le email già archiviate vengono conservate.") }}</div>{% elif notice == 'cleanup-queued' %}<div class="alert info">{{ tr("Etichetta esclusa: rimozione delle copie locali in coda. Gmail non viene modificato.") }}</div>{% elif notice == 'cleanup-already' %}<div class="alert info">{{ tr("La rimozione delle copie locali è già in coda o in esecuzione.") }}</div>{% elif notice == 'enabled' %}<div class="alert info">{{ tr("Etichetta inclusa. Il prossimo backup completo recupererà i messaggi ammessi dalle regole.") }}</div>{% endif %}
+{% if dirty %}<div class="alert info">{{ tr("Al prossimo backup verranno controllati tutti i messaggi, per applicare le nuove regole.") }}</div>{% endif %}
 <section class="panel">
-<div class="panel-head"><div><h2>Etichette rilevate</h2><span>{{ labels|length }} etichette nel catalogo</span></div></div>
+<div class="panel-head"><div><h2>{{ tr("Etichette rilevate") }}</h2><span>{{ labels|length }} {{ tr("etichette nel catalogo") }}</span></div></div>
 <div class="label-grid">
 {% for l in labels %}
   <div class="label-card {% if not l.enabled %}disabled-label{% endif %}">
-    <div class="label-copy"><div class="label-name">{{ l.name }}</div><div class="muted">{{ l.type|upper }} · {{ l.count }} messaggi archiviati · <span class="mono">{{ l.id }}</span></div></div>
-    <form method="post" action="{{ account_prefix|default('') }}/labels/{{ l.id|urlencode }}/toggle"><input type="hidden" name="token" value="{{ csrf }}"><button class="toggle {% if l.enabled %}on{% endif %}" type="submit" aria-label="Cambia sincronizzazione etichetta"><span></span><b>{% if l.enabled %}Inclusa{% else %}Esclusa{% endif %}</b></button></form>
+    <div class="label-copy"><div class="label-name">{{ l.name }}</div><div class="muted">{{ l.type|upper }} · {{ l.count }} {{ tr("messaggi archiviati ·") }} <span class="mono">{{ l.id }}</span></div></div>
+    <form method="post" action="{{ account_prefix|default('') }}/labels/{{ l.id|urlencode }}/toggle"><input type="hidden" name="token" value="{{ csrf }}"><button class="toggle {% if l.enabled %}on{% endif %}" type="submit" aria-label="{{ tr("Cambia sincronizzazione etichetta") }}"><span></span><b>{% if l.enabled %}{{ tr("Inclusa") }}{% else %}{{ tr("Esclusa") }}{% endif %}</b></button></form>
   </div>
 {% else %}
-  <div class="empty">Il catalogo etichette non è ancora disponibile.</div>
+  <div class="empty">{{ tr("Il catalogo etichette non è ancora disponibile.") }}</div>
 {% endfor %}
 </div>
 </section>
-<section class="panel"><div class="policy-mark">ℹ <div><strong>Regole di sincronizzazione</strong><p>{% if managed %}Se un messaggio ha anche una sola etichetta esclusa, non viene scaricato. Le copie esistenti restano archiviate; per rimuoverle usa una cancellazione esplicita dalla pagina Messaggi. La cancellazione locale pu&ograve; essere irreversibile se la mail non esiste pi&ugrave; su Gmail.{% else %}Se un messaggio ha più etichette e anche una sola è esclusa, l'intero messaggio viene escluso e la copia locale viene rimossa. Riattivando l’etichetta, un backup completo può riscaricare il messaggio. Le cancellazioni manuali impediscono invece un nuovo download fino alla richiesta di ripristino.{% endif %}</p></div></div></section>
+<section class="panel"><div class="policy-mark">ℹ <div><strong>{{ tr("Regole di sincronizzazione") }}</strong><p>{% if managed %}{{ tr("Se un messaggio ha anche una sola etichetta esclusa, non viene scaricato. Le copie esistenti restano archiviate; per rimuoverle usa una cancellazione esplicita dalla pagina Messaggi. La cancellazione locale può essere irreversibile se la mail non esiste più su Gmail.") }}{% else %}{{ tr("Se un messaggio ha più etichette e anche una sola è esclusa, l'intero messaggio viene escluso e la copia locale viene rimossa. Riattivando l’etichetta, un backup completo può riscaricare il messaggio. Le cancellazioni manuali impediscono invece un nuovo download fino alla richiesta di ripristino.") }}{% endif %}</p></div></div></section>
 {% endblock %}

@@ -1,22 +1,22 @@
 {% extends 'base.html' %}
 {% from 'storage_fields.html' import storage_fields,schedule_fields %}
-{% block title %}Account Gmail · Gmail Backupper{% endblock %}
+{% block title %}{{ tr("Account Gmail · Gmail Backupper") }}{% endblock %}
 {% block content %}
-<div class="headline"><div><h1>Account Gmail</h1><p>Gestisci gli account e apri il relativo archivio. Ogni account ha un catalogo, un'autorizzazione e una pianificazione indipendenti.</p></div></div>
-{% if request.query_params.get('error') %}<div class="alert danger" role="alert">Account non aggiunto. Controlla indirizzo, autorizzazione Google, destinazione separata e permessi dello storage. L'archivio esistente non viene sostituito.</div>{% endif %}
-<section class="panel"><div class="panel-head"><h2>Account collegati</h2></div>
-<div class="table-scroll"><table><thead><tr><th>Account</th><th>Destinazione</th><th>Sincronizzazione automatica</th><th></th></tr></thead><tbody>
-{% for a in accounts %}<tr><td>{{a.email}}{% if not a.id %} <span class="tag">Principale</span>{% endif %}</td><td>{{a.storage}}</td><td>{{a.schedule}}</td><td><a href="{{a.prefix}}/">Apri archivio</a> · <a href="{{a.prefix}}/settings">Impostazioni</a></td></tr>{% endfor %}
+<div class="headline"><div><h1>{{ tr("Account Gmail") }}</h1><p>{{ tr("Gestisci gli account e apri il relativo archivio. Ogni account ha un catalogo, un'autorizzazione e una pianificazione indipendenti.") }}</p></div></div>
+{% if request.query_params.get('error') %}<div class="alert danger" role="alert">{{ tr("Account non aggiunto. Controlla indirizzo, autorizzazione Google, destinazione separata e permessi dello storage. L'archivio esistente non viene sostituito.") }}</div>{% endif %}
+<section class="panel"><div class="panel-head"><h2>{{ tr("Account collegati") }}</h2></div>
+<div class="table-scroll"><table><thead><tr><th>{{ tr("Account") }}</th><th>{{ tr("Destinazione") }}</th><th>{{ tr("Sincronizzazione automatica") }}</th><th></th></tr></thead><tbody>
+{% for a in accounts %}<tr><td>{{a.email}}{% if not a.id %} <span class="tag">{{ tr("Principale") }}</span>{% endif %}</td><td>{{a.storage}}</td><td>{{a.schedule|tr}}</td><td><a href="{{a.prefix}}/">{{ tr("Apri archivio") }}</a> · <a href="{{a.prefix}}/settings">{{ tr("Impostazioni") }}</a></td></tr>{% endfor %}
 </tbody></table></div></section>
-<section class="panel setup-panel"><h2>Aggiungi account</h2>
+<section class="panel setup-panel"><h2>{{ tr("Aggiungi account") }}</h2>
 {% if oauth_available %}
-<p>Usa un nuovo account Gmail. Puoi riutilizzare il client OAuth del primo account lasciando entrambi i campi vuoti (aggiungi il nuovo indirizzo ai test user di Google se necessario). Lo storage deve avere una directory o un prefisso dedicato e inizialmente vuoto. Per SFTP e S3 inserisci le credenziali dello storage.</p>
+<p>{{ tr("Usa un nuovo account Gmail. Puoi riutilizzare il client OAuth del primo account lasciando entrambi i campi vuoti (aggiungi il nuovo indirizzo ai test user di Google se necessario). Lo storage deve avere una directory o un prefisso dedicato e inizialmente vuoto. Per SFTP e S3 inserisci le credenziali dello storage.") }}</p>
 <form class="setup-form" method="post" action="/accounts/add"><input type="hidden" name="token" value="{{csrf}}">
-<fieldset class="setup-fields"><legend>Account Google</legend><label>Indirizzo Gmail<input type="email" name="account" required autocomplete="email"></label><p class="muted">URI di reindirizzamento OAuth</p><code class="setup-uri">{{oauth_origin}}/setup/oauth/callback</code><label>Client ID (facoltativo)<input name="client_id" autocomplete="off"></label><label>Client secret (facoltativo)<input type="password" name="client_secret" autocomplete="new-password"></label></fieldset>
+<fieldset class="setup-fields"><legend>{{ tr("Account Google") }}</legend><label>{{ tr("Indirizzo Gmail") }}<input type="email" name="account" required autocomplete="email"></label><p class="muted">{{ tr("URI di reindirizzamento OAuth") }}</p><code class="setup-uri">{{oauth_origin}}/setup/oauth/callback</code><label>{{ tr("Client ID (facoltativo)") }}<input name="client_id" autocomplete="off"></label><label>{{ tr("Client secret (facoltativo)") }}<input type="password" name="client_secret" autocomplete="new-password"></label></fieldset>
 {{storage_fields(storage,auth)}}
 {{schedule_fields(run_at,timezone,schedule_enabled)}}
-<p>Il nuovo account avrà inizialmente tutte le etichette attive tranne Bozze, Spam e Cestino. Potrai cambiarle prima del primo backup. I job sono eseguiti uno alla volta; la configurazione dell'account principale rimane invariata.</p>
-<button class="btn primary" type="submit">Aggiungi e autorizza su Google</button></form>
-{% else %}<p>Per aggiungere un account apri <code>{{oauth_origin}}</code> nel browser tramite tunnel SSH o l'indirizzo HTTPS configurato.</p>{% endif %}
+<p>{{ tr("Il nuovo account avrà inizialmente tutte le etichette attive tranne Bozze, Spam e Cestino. Potrai cambiarle prima del primo backup. I job sono eseguiti uno alla volta; la configurazione dell'account principale rimane invariata.") }}</p>
+<button class="btn primary" type="submit">{{ tr("Aggiungi e autorizza su Google") }}</button></form>
+{% else %}<p>{{ tr("Per aggiungere un account apri") }} <code>{{oauth_origin}}</code> {{ tr("nel browser tramite tunnel SSH o l'indirizzo HTTPS configurato.") }}</p>{% endif %}
 </section>
 {% endblock %}

@@ -1,218 +1,118 @@
 # Gmail Backupper
 
-Self-hosted Gmail backup for personal use. Keep complete RFC 822 messages and attachments in storage that you control, browse them in a private web interface and recover mail that is no longer on Gmail.
+[English guide](#english-guide) · [Guida italiana](#guida-italiana)
 
-**Version: `1.0.0`.** First stable source release, based on the maintainer-approved DEV5 implementation. Includes Google OAuth setup, four archive backends, independent Gmail accounts, live backup progress and verified EML backup/restore. The DEV5 commit passed 63 local tests and CI including the Docker Compose smoke test. Real Google authorization and NFS setup were completed on the maintainer installation; broader SFTP/S3 provider testing and independent real-mailbox recovery validation remain recommended. Managed automatic Gmail deletion is disabled; legacy archive import is not included. No registry image is published yet; build the containers on your Docker host. Never rely on this archive as your only recovery copy.
+## English guide
 
-## Setup guide
+Gmail Backupper is a self-hosted application for keeping complete EML messages and attachments in your own storage. It includes a private web interface, multiple Gmail accounts, incremental and full backups, verified downloads and guarded restore. Version 1.1.0 adds an optional host-directory mount, English/Spanish/French/Italian, and optional administrator TOTP MFA. Gmail automatic deletion remains disabled in managed installations. An importer for the legacy Gmail Archive format is not included.
 
-Choose your access method and archive destination **before** the first backup. You will need a Linux Docker host, your own Google Cloud OAuth client, a private archive location, and enough free capacity to hold the complete messages including attachments. The web interface is currently in Italian; this guide includes the corresponding UI labels.
+**Read sections 1–5 before starting any containers.** Choose the network origin, backend, mounts, Google credentials and project name first. Sections 6–10 describe deployment, onboarding and operation. The English UI labels below assume English is selected. The browser language is detected automatically; choose English, Español, Français or Italiano at the top of any page. The default fallback is English.
 
-- [Docker Compose quick start](#quick-start-docker-compose)
-- [Choose your browser access method](#browser-access-and-network-settings)
-- [Portainer deployment](#portainer)
-- [Google Cloud and OAuth credentials](#first-time-google-configuration)
-- [First-run wizard](#complete-the-first-run-wizard)
-- [Local storage](#option-a--local-storage)
-- [NFS / NAS](#option-b--nfs--nas)
-- [SFTP](#option-c--sftp)
-- [S3-compatible storage](#option-d--s3--s3-compatible-storage)
-- [Settings and changing destination](#change-configuration)
-- [Multiple Gmail accounts](#multiple-gmail-accounts)
-- [HTTPS reverse proxy](#https--reverse-proxy)
-- [First backup, daily sync and troubleshooting](#daily-use)
+### 1. Requirements and source files
 
-## Quick start (Docker Compose)
+- Linux host with Docker Engine and Compose v2 (a recent version supporting bind `create_host_path`), or Portainer Docker Standalone. Both services run as non-root UID/GID `10001:10001` with no Docker socket or mount privileges.
+- Sufficient space, inodes and RAM (individual EML limit 150 MiB). Each Gmail account needs a dedicated initially empty archive directory/prefix.
+- Outbound Google HTTPS access, a Google Cloud project and OAuth Web client. Keep the primary state volume on a private local filesystem, not NFS. It contains catalog(s), OAuth/storage secrets, settings, administrator security database and session key; back it up separately from EML/metadata. Secrets are not encrypted by the app; protect state and backups with host/storage encryption and permissions as needed.
+- No Docker Hub/registry image is advertised until publication is verified. Build from the Git source on the target host. Do not copy runtime data into the build context. License selection remains pending; no open-source license grant is implied.
 
-Requirements: Docker Engine with Docker Compose v2, internet access to Google and a supported storage destination. The container runs as UID/GID `10001`, without root privileges or access to the Docker socket. Use a 64-bit Linux Docker host with sufficient space and memory for complete EML messages (up to 150 MiB per EML).
+Clone the exact published version (for a Git stack, use the same repository and reference in section 5). This command only retrieves source, it does not deploy:
 
 ```bash
-git clone --branch v1.0.0 https://github.com/fdm91github/gmail-backupper.git
+git clone --branch v1.1.0 https://github.com/fdm91github/gmail-backupper.git
 cd gmail-backupper
-docker compose up -d --build
 ```
 
-Run `docker compose ps` and check that both `app` (web) and `worker` are running; the app health check reports `setup required` until configuration is complete. For the private loopback-only workflow, create the following `.env` in the checkout **before starting Compose**, or set the same values in Portainer:
+### 2. Configure access and environment before deployment
+
+Create a `.env` next to the Compose files, or enter the same variables in Portainer before deploying. Choose the canonical OAuth origin now; the callback, cookie security and proxy configuration must agree. Example for access through localhost or SSH:
 
 ```dotenv
 GB_BIND=127.0.0.1
 GB_PORT=8766
+GB_PUBLIC_URL=
+GB_DEFAULT_LANGUAGE=en
 ```
-
-If you already started the stack, apply changed environment settings with `docker compose up -d --build`. Do not delete the named volumes.
-
-### Browser access and network settings
-
-| Access method | Environment | URL to authorize Google at | Notes |
-| --- | --- | --- | --- |
-| Local browser on Docker host | `GB_BIND=127.0.0.1`, unset `GB_PUBLIC_URL` | `http://localhost:8766` | No public listener. |
-| Remote computer over SSH tunnel | Same as local | `http://localhost:8766` on your computer | Keep the SSH session open throughout authorization. |
-| Trusted LAN | `GB_BIND` set to the host LAN IP (or default all interfaces), unset `GB_PUBLIC_URL` | localhost via tunnel or host browser | The initial LAN page directs you to the canonical OAuth origin. After setup the LAN IP works for daily use. A tunnel to remote loopback requires a loopback-accessible published port. |
-| HTTPS reverse proxy | `GB_PUBLIC_URL=https://backup.example.net`, restricted backend binding | `https://backup.example.net` | Set this before setup and register the HTTPS callback in Google Cloud. |
 
 | Variable | Default | Purpose |
 | --- | --- | --- |
-| `GB_BIND` | `0.0.0.0` | Host interface for Docker's published port, not the container's internal bind. |
-| `GB_PORT` | `8766` | Host port and automatic localhost OAuth port; container HTTP port remains 8766. |
-| `GB_PUBLIC_URL` | unset | Canonical origin, no path or query; explicit mode validates Host strictly. |
-| `GB_IMAGE` | `gmail-backupper:1.0.0` | Image-only Compose variant only; supply an image you built/trust. |
+| `GB_BIND` | `0.0.0.0` | Host publication interface. Restrict to loopback or a trusted private interface. |
+| `GB_PORT` | `8766` | Host port and automatic localhost OAuth port. Container port is always 8766. |
+| `GB_PUBLIC_URL` | empty | Canonical HTTPS origin, or an explicit HTTP loopback origin. No path, query or trailing callback. |
+| `GB_DEFAULT_LANGUAGE` | `en` | Fallback UI language (`en`, `es`, `fr`, `it`); browser preference or explicit selection takes precedence. |
+| `GB_ARCHIVE_PATH` | unset | Absolute existing host directory, used only with `compose.local.yaml`. |
+| `GB_NFS_SERVER` / `GB_NFS_EXPORT` | unset | NAS address and export, used only with `compose.nfs.yaml`. |
+| `GB_IMAGE` | `gmail-backupper:1.1.0` | Image-only Compose variant; use a locally built/trusted image. |
 
-Open **http://DOCKER-HOST-PRIVATE-IP:8766** from your local network, or **http://localhost:8766** on the Docker host. The default port publication is `0.0.0.0:8766`; automatic LAN mode accepts literal private-network IPs and localhost on the published port, and checks the direct peer address. It does not accept arbitrary DNS Host headers. These application checks are defense in depth, not a substitute for a firewall. Restrict access to your trusted LAN/VPN using a Docker-aware host firewall, or set `GB_BIND` to the host's LAN IP. Never forward the unencrypted port to the Internet. HTTP exposes passwords and session cookies to network observers; prefer HTTPS.
+**Access choices:**
 
-**Initial Google authorization:** Google Web OAuth does not accept raw non-loopback IP addresses in redirect URIs, even over HTTPS. The LAN landing page explains how to open the setup wizard at the canonical OAuth origin. With the default configuration, authorize from `http://localhost:8766` on the Docker host or through an SSH tunnel from your computer. Once setup is complete, the normal dashboard and backup settings work directly on the LAN IP. The same canonical origin is needed for Google reauthorization. Alternatively use a valid HTTPS domain with a trusted reverse proxy.
+- Same-host browser or SSH tunnel: bind `127.0.0.1`; canonical URL `http://localhost:8766`. From a remote computer, keep the tunnel open during Google consent and use that URL on your computer. Add `-i /path/to/private-key` if necessary; never use the public key as the private identity file.
+- Trusted LAN: bind the host's private IP (or default all interfaces, with Docker-aware firewall filtering); leave `GB_PUBLIC_URL` empty. The LAN page works but OAuth must be completed from localhost or a tunnel to a loopback-accessible published port. The app validates literal private Host values and direct peer IPs; arbitrary DNS hosts are rejected. Raw HTTP is not encrypted. Never expose port 8766 directly to the Internet.
+- HTTPS reverse proxy: choose a real DNS name and valid TLS certificate. For a proxy on the same host network, use the settings below and forward `https://backup.example.net` to `http://127.0.0.1:8766`. Preserve the original Host and forwarded protocol, do not rewrite the callback or put the app under a path prefix. A separate proxy container needs a reachable private host IP or shared network; its own loopback is not the Docker host. A remote proxy must use a trusted private/VPN route and backend firewall limited to the proxy. Enable HTTPS redirection and restrict administrator access. The browser must be able to reach the OAuth callback. Avoid logging callback query strings.
+
+SSH tunnel example (run on your computer after deployment):
 
 ```bash
 ssh -N -o ExitOnForwardFailure=yes -L 127.0.0.1:8766:127.0.0.1:8766 user@docker-host
 ```
 
-Retrieve the randomly generated, one-time setup code (only needed before the initial setup):
+HTTPS `.env` example (same-host proxy):
+
+```dotenv
+GB_PUBLIC_URL=https://backup.example.net
+GB_BIND=127.0.0.1
+GB_PORT=8766
+GB_DEFAULT_LANGUAGE=en
+```
+
+### 3. Prepare the archive backend before deployment
+
+Choose one or more backends for the accounts you will add. Keep the same Compose project name and all required overrides for future upgrades. The web form configures the destination *inside* the container or remote service; it cannot mount host paths or NFS itself. The archive identity marker `.gmail-backupper-volume` prevents adoption of another account/instance's archive. Never point a fresh instance at an existing legacy archive.
+
+#### 3A. Local: Docker-managed volume
+
+The base Compose files mount the named `archive` volume at `/storage/local` in both services. No additional Compose file or variable is required. Later choose **Local**, and **Directory (Local, NFS, SFTP)** = `gmail-backup`. The effective directory is `/storage/local/gmail-backup` within the Docker volume. Use `docker volume inspect` or Portainer to identify the project-scoped volume; do not assume Docker's data-root path.
+
+#### 3B. Local: custom directory on the Docker host
+
+For a **new empty destination**, create a dedicated existing host directory (example `/backup/custom/gmail`). With rootful Docker and no user namespace remapping, the following creates it with the service identity. Do not run this command on an existing archive to change its ownership; inspect the actual mapping for rootless/user-namespace installations. Never use world-writable permissions.
 
 ```bash
-docker compose exec app cat /data/bootstrap-token
+sudo install -d -m 0700 -o 10001 -g 10001 /backup/custom/gmail
+ls -ldn /backup/custom/gmail
 ```
 
-Open the canonical URL in the browser on your own computer, then enter the code. On Windows, OpenSSH (`ssh.exe`) supports the same tunnel syntax; add `-i` with the path to your private key if needed. If local port 8766 is occupied, choose a different published port and matching OAuth origin before setup. Do not share the bootstrap code. There is no default password or required `.env`/JSON edit for the default deployment. The worker waits until setup succeeds. The `state` and `archive` Docker volumes persist independently of container restarts.
+Add to `.env` or Portainer environment:
 
-### Portainer
-
-Use a Docker Standalone environment. Under **Stacks -> Add stack -> Git repository**, enter:
-
-| Field | Value |
-| --- | --- |
-| Repository URL | `https://github.com/fdm91github/gmail-backupper.git` |
-| Repository reference | `refs/tags/v1.0.0` (recommended stable source) |
-| Compose path | `compose.yaml` |
-
-Choose a stack name you will keep for upgrades, because the default named volumes are scoped to that Compose project. Enter any required environment variables in the stack's Environment variables area. For NFS select `compose.yaml` as the primary Compose file and `compose.nfs.yaml` as an additional Compose path if supported; set the NFS variables described below before deploying. For a manually pasted stack, add the NFS mounts to both service definitions instead.
-
-Deploy the stack where build-from-Git is supported. If your Portainer endpoint cannot execute `build:`, build the image on the target Docker host using `docker compose build app worker`, then use `compose.portainer.yaml` instead, with `GB_IMAGE=gmail-backupper:1.0.0`. You can also use a prebuilt image that you control. No GHCR release image is available yet. Do not use a remote build path that Portainer cannot access. Use [Portainer's stack documentation](https://docs.portainer.io/user/docker/stacks/add) and [remote build limitation](https://docs.portainer.io/faqs/known-issues/docker-compose-files-including-build-steps-fail) as needed.
-
-If an earlier development snapshot failed to build with exit code 9 during `groupadd` or `useradd`, retry deployment from the updated `main` branch (or pull the latest Git revision for an existing stack and rebuild). Debian already has a system account named `backup`; the corrected image uses `gmailbackupper` and keeps UID/GID `10001:10001`. Do not delete persistent volumes or change host permissions to resolve this build error. A fresh Compose smoke test is covered by CI; verify your own Portainer endpoint's build/redeploy behavior.
-
-**LAN access from Portainer:** leave `GB_PUBLIC_URL` unset or empty for automatic LAN mode. Leave `GB_BIND` unset for all IPv4 interfaces, or specify the target host's LAN IP. If upgrading from dev2, remove any explicit `GB_BIND=127.0.0.1` or `GB_PUBLIC_URL=http://localhost:8766` overrides when you want LAN mode. Pull and redeploy the Git stack so that the corrected image and port mapping are applied. If access is still refused, inspect the app container status, logs and published port, and verify your firewall. No volume deletion is required. The initial LAN page is reachable before OAuth; complete authorization via the canonical localhost/tunnel URL or an explicitly configured HTTPS domain.
-
-After deployment, inspect **Containers** and open the web container (Compose service `app`, or the equivalent web service if you renamed it). Select **Console**, choose `/bin/sh`, connect and run `cat /data/bootstrap-token`. Do not look for the token in container logs. Check the worker separately. If your stack uses a locally built image, pulling the Git revision alone is not sufficient: verify that the image was rebuilt on the target Docker engine and the two containers recreated with it. For image-only deployments, rebuild or pull the intended image and redeploy. Keep the existing named volumes.
-
-Verify the running version in the web console:
-
-```sh
-python -c "import gmail_archive; print(gmail_archive.__version__)"
+```dotenv
+GB_ARCHIVE_PATH=/backup/custom/gmail
 ```
 
-## First-time Google configuration
-
-Each installation uses its owner's OAuth credentials. There is no shared OAuth client and the app never asks for your Google password.
-
-1. Sign in to [Google Cloud Console](https://console.cloud.google.com/) and create or select a project dedicated to your backup application.
-2. Open [API Library](https://console.cloud.google.com/apis/library/gmail.googleapis.com), select the correct project and enable **Gmail API**.
-3. Open [Google Auth Platform](https://console.cloud.google.com/auth/overview). If it is not configured, start configuration. Under **Branding**, enter an application name and support/contact email that you control. Under **Audience**, choose External for a personal Gmail account; Internal is only available to eligible Workspace organizations. In Testing mode add the Gmail account you will actually authorize as a test user.
-4. Under **Data Access**, configure the Gmail scope `https://www.googleapis.com/auth/gmail.modify`. It is a restricted scope; it supports message retrieval and restore. Managed automatic Gmail deletion is disabled even though the OAuth scope permits modification. Follow Google's consent, verification and Workspace administrator policies for your use case.
-5. Under [Clients](https://console.cloud.google.com/auth/clients), create an OAuth client of type **Web application**, not Desktop app. Enter an application name, then add the exact **Authorized redirect URI** shown in the Gmail Backupper wizard. This is a server-side flow, so no Authorized JavaScript origins are required for Gmail Backupper.
-
-   | Deployment | Authorized redirect URI example |
-   | --- | --- |
-   | Default local or tunneled | `http://localhost:8766/setup/oauth/callback` |
-   | Custom localhost port | `http://localhost:9876/setup/oauth/callback` |
-   | HTTPS proxy | `https://backup.example.net/setup/oauth/callback` |
-
-   These are examples: match your wizard exactly, including scheme, hostname, port and path. Do not register a raw non-loopback LAN IP or use a wildcard. Google allows HTTP for localhost, not general remote hosts.
-6. Copy the generated **Client ID** and **Client secret** into your password manager at creation time. Enter them only in your private Gmail Backupper wizard. Never commit the credentials or share screenshots of them.
-
-For a personal external app in Testing, a refresh token covering Gmail scopes normally expires after seven days. A failed refresh or `invalid_grant` may require reauthorization. Review the publishing/verification requirements before changing the audience or publishing status. Do not assume publishing grants approval to all users. See [Google's server-side OAuth guide](https://developers.google.com/identity/protocols/oauth2/web-server) and [token expiration](https://developers.google.com/identity/protocols/oauth2#expiration).
-
-### Complete the first-run wizard
-
-Prepare the selected storage using the next section before submitting the form.
-
-1. Open the **canonical OAuth URL** from the access table. Retrieve the one-time setup code with `docker compose exec app cat /data/bootstrap-token` or the Portainer console. Enter it under **Sblocca il setup** (Unlock setup) and select **Continua**.
-2. Choose a web administrator name (letters, digits, dot, underscore or hyphen) and password (12–256 characters). Confirm the password.
-3. Under **Account Google**, enter your Gmail address, the Client ID and Client secret. Verify the callback shown on the page matches your Google client.
-4. Under **Destinazione del backup**, choose **Locale**, **NFS (volume montato)**, **SFTP** or **S3 / compatibile S3** and fill in only the fields for that destination. Use the examples below. Choose a dedicated initially empty location; an existing unrelated archive cannot be adopted.
-5. Under **Pianificazione**, set the daily time (e.g. `03:45`), an IANA timezone (e.g. `Europe/Rome` or `America/New_York`), and leave **Abilita la sincronizzazione automatica giornaliera** unchecked until the first manual backup and integrity check succeed.
-6. Select **Salva e autorizza su Google** (Save and authorize). Complete Google's consent with the same account. Do not switch browsers, change the instance hostname or close the SSH tunnel during this flow. The application validates account identity, state and PKCE before accepting authorization.
-7. On **Verifica e completa**, choose the labels to back up. Spam, Trash and Draft are initially unchecked. A message with any disabled label is excluded even if another label is enabled. Existing backups are not automatically removed by label changes.
-8. Select **Verifica storage e completa configurazione**. The app creates or validates the archive marker and probes write, read-back, replacement and deletion of a random temporary object. On a failure, correct the destination or permissions in the wizard and retry. Do not delete an existing archive to resolve a probe error.
-9. Log in using the web administrator credentials. Confirm the dashboard shows the intended backend and retention disabled, then follow the first-backup checklist under Daily use. Google authorization and storage setup do not by themselves prove that a backup exists.
-
-## Choose storage in the web interface
-
-| Backend | Configuration in the wizard / Settings | Infrastructure prerequisite |
-| --- | --- | --- |
-| Local | Relative archive directory (e.g. `gmail-backup`) | Default named Docker volume at `/storage/local` |
-| NFS | Relative directory in the mounted export | NFS mounted at `/storage/nfs` in both containers |
-| SFTP | Host, port, user, remote directory, trusted host-key SHA-256 fingerprint, password or private key/passphrase | Accessible SFTP server supporting OpenSSH `posix-rename` |
-| S3 / compatible | HTTPS endpoint (blank for AWS), region, private bucket, dedicated prefix, access key, secret key | Accessible HTTPS endpoint, permission to list/get/put/delete archive objects |
-
-In all modes, the local `state` volume at `/data` holds SQLite, credentials and settings. The archive backend holds the EML and JSON metadata, not the live SQLite catalog. Back up both independently. Each archive uses its own `.gmail-backupper-volume` identity marker. Never share a destination among independent instances. Do not use a symlink, an existing legacy archive, a root directory or an empty S3 prefix. Directory components must use letters, numbers, dots, underscores or hyphens; no `..` traversal. A relative directory such as `gmail-backup` or `archives/personal` works for Local and NFS. The UI can create the dedicated folder where permissions allow it.
-
-### Option A — Local storage
-
-**Default Docker-managed volume (simplest):** start the standard Compose stack. Both services already mount `archive:/storage/local`. In the wizard set:
-
-| Field | Example |
-| --- | --- |
-| Tipo di storage | Locale |
-| Directory | `gmail-backup` |
-
-The archive is stored at `/storage/local/gmail-backup` in each container, inside the Docker volume. No other storage fields are required. Use `docker volume ls` and inspect the app container's mounts in Portainer to identify the actual project-scoped volume. Do not rely on a hard-coded Docker data-root on the host.
-
-**Alternative: dedicated host folder.** Before first setup, create a new folder on a Linux host with rootful Docker (adjust ownership mapping for rootless/user-namespace installations):
-
-```sh
-sudo install -d -m 0700 -o 10001 -g 10001 /srv/gmail-backupper/archive
-```
-
-In the shared `x-service` Compose definition, replace only the archive mount with:
+Select `compose.local.yaml` as an additional Compose file (section 5). It replaces the archive mount in **both** `app` and `worker` with this absolute host directory, while leaving `state:/data` unchanged. The bind uses `create_host_path: false`: a missing path fails instead of silently creating another directory. Ensure the host filesystem is mounted and available before containers start. Do not select this override merely by setting the variable; the additional file is required. For a manually edited Compose stack merge the following in both services' existing `volumes` list, replacing only `archive:/storage/local`:
 
 ```yaml
-  volumes:
-    - state:/data
-    - /srv/gmail-backupper/archive:/storage/local
+- type: bind
+      source: ${GB_ARCHIVE_PATH:?Set GB_ARCHIVE_PATH}
+      target: /storage/local
+      bind:
+        create_host_path: false
 ```
 
-Or apply the same bind mount to both `app` and `worker` in an override file. Preserve the existing `state` mapping. Validate the Compose configuration and redeploy before first setup. In the UI choose Locale and `gmail-backup`; the effective host path is `/srv/gmail-backupper/archive/gmail-backup`. Do not change a populated volume mapping without migrating and verifying the data. Use a dedicated filesystem with sufficient free space and inodes.
+Later choose **Local**, directory `gmail-backup`. The actual host archive is `/backup/custom/gmail/gmail-backup`. Other accounts can use sibling directories under the same mount. Keep the marker and all objects/metadata. On an existing populated installation, this is a storage migration, not an ordinary upgrade: see section 10; never switch to an empty directory or delete the original volume.
 
-### Option B — NFS / NAS
+#### 3C. NFS / NAS
 
-The application cannot mount NFS itself: configure the export on your NAS and mount it with Docker or the Linux host before selecting NFS in the GUI.
-
-**1. NAS preparation**
-
-- Enable NFS and create or select a dedicated export (example `/GmailArchive`).
-- Authorize the Docker host's actual source IP only (example `192.0.2.10`); read/write access. Restrict NFS to a trusted LAN or VPN. Keep root squash enabled.
-- The process in the provided image runs as UID/GID `10001:10001`. Give that identity permission to traverse/write the export, or configure the NAS's all-user squash / anonymous UID and GID to a dedicated storage owner with access. Use your NAS's supported mapping settings; do not make a personal share world writable or use `no_root_squash`.
-- Choose a fresh subdirectory for this instance, separate from any old backup. Confirm capacity and any server-side quotas. NFSv4 on TCP 2049 is the standard example here; adapt network rules to your server.
-
-**2. Docker Compose with the bundled NFS override**
-
-From the repository directory, set the two values in `.env` alongside your existing environment:
+1. Enable NFS on the NAS, create/select a dedicated export (example `/GmailArchive`), authorize only the actual Docker host's source IP, allow read/write on a trusted LAN/VPN. Use NFSv4 over TCP 2049; keep root squash. Grant UID/GID `10001:10001` write/traverse rights or map all users to a dedicated authorized NAS identity. Do not change unrelated files' permissions.
+2. Add these variables before deployment and select `compose.nfs.yaml` as an additional Compose file. Its Docker local driver mounts a hard NFSv4 export into both containers at `/storage/nfs`; minor version is negotiated. Hard mounts may block during an outage until the server returns.
 
 ```dotenv
 GB_NFS_SERVER=nas.example.net
 GB_NFS_EXPORT=/GmailArchive
 ```
 
-Then run:
-
-```sh
-docker compose -f compose.yaml -f compose.nfs.yaml config --quiet
-docker compose -f compose.yaml -f compose.nfs.yaml up -d --build
-```
-
-The override uses Docker's local driver with an NFSv4 hard mount and attaches the same volume at `/storage/nfs` in both services. Keep the same Compose project name and the same set of `-f` files in later updates. NFS minor version is negotiated by the client and server unless explicitly pinned.
-
-**3. Portainer / manual Compose alternative**
-
-For a Git stack use `compose.yaml` plus the additional path `compose.nfs.yaml` if supported, with the two environment variables above. For an image-only stack use `compose.portainer.yaml` as the primary file and the NFS override. For a manually edited stack, append the following to the existing shared service volume list (or to both service definitions):
+3. Manual Compose alternative: append `nfs:/storage/nfs` in the shared service mounts (or both services) and merge this volume into the existing top-level `volumes:` mapping, keeping `state` and `archive`:
 
 ```yaml
-    - nfs:/storage/nfs
-```
-
-Merge the following into the existing top-level `volumes:` mapping; retain `state` and `archive`:
-
-```yaml
-  nfs:
+nfs:
     driver: local
     driver_opts:
       type: nfs
@@ -220,221 +120,213 @@ Merge the following into the existing top-level `volumes:` mapping; retain `stat
       device: ":/GmailArchive"
 ```
 
-Replace the documentation-only IP and example export with your NAS values. Use only one mount approach. Existing Docker volume driver options may not change when a stack is edited; inspect the effective mount rather than assuming a redeploy changed it. If necessary plan a new correctly configured volume, preserving the old data.
+Replace the example address/export. Alternatively mount NFS persistently on Linux, verify with `findmnt -T /mnt/gmail-nfs`, and bind the actual mount into **both** services at `/storage/nfs` using `create_host_path: false`. Arrange startup ordering to ensure the actual NFS mount exists. Do not use more than one NFS mount method; the app refuses a non-NFS fallback. Existing Docker volume driver options may not change automatically on redeploy; inspect the real mount and plan migration if necessary.
 
-**4. Alternative: host-mounted NFS**
+4. After deployment, verify the mount as described in section 6; later choose **NFS (mounted volume)**, directory `gmail-backupper` (relative to `/storage/nfs`). No NFS password/IP is entered in the GUI.
 
-If you already mount NFS on Linux, first check the host's mount:
+#### 3D. SFTP
 
-```sh
-findmnt -T /mnt/gmail-nfs
+Prepare a reachable SSH/SFTP server with a dedicated restricted account and writable private parent, e.g. `/backups` in the account's SFTP-visible filesystem. A chroot changes the visible root. The server must support list, directory creation, file create/read/delete and OpenSSH `posix-rename@openssh.com` for atomic replacement. No Docker mount is required; both services need outbound connectivity. Prefer a dedicated key; generate it on your trusted administration machine and install only its public key on the server. Obtain the actual server host-key fingerprint (not the client-key fingerprint) from a trusted server console or administrator:
+
+```bash
+ssh-keygen -t ed25519 -f ~/.ssh/gmail-backupper-sftp
+# On the SFTP server / Sul server SFTP:
+ssh-keygen -lf /etc/ssh/ssh_host_ed25519_key.pub
+# From a trusted client / Da un client fidato:
+sftp -P 22 -i ~/.ssh/gmail-backupper-sftp backup-user@nas.example.net
 ```
 
-Ensure it reports a real `nfs` or `nfs4` filesystem with the intended export. Bind that directory into both services instead of defining a Docker NFS volume:
+Verify that the negotiated server key matches the independently obtained fingerprint; never blindly accept a keyscan result. Use these GUI fields later:
 
-```yaml
-    - /mnt/gmail-nfs:/storage/nfs
+| Field | Example |
+| --- | --- |
+| Storage type | SFTP |
+| Directory (Local, NFS, SFTP) | `/backups/gmail-backupper` (absolute SFTP-visible directory) |
+| Server / Port | `nas.example.net` / `22` |
+| Username | `backup-user` |
+| Host key SHA-256 fingerprint | verified `SHA256:...` |
+| Authentication | Password or Private key |
+| SFTP password | only for password auth |
+| OpenSSH / PEM private key | complete private key text (Ed25519, RSA, ECDSA supported) |
+| Key passphrase (optional) | only if the key is encrypted |
+
+Use a new empty directory; leave S3 fields empty. Enter secrets only over HTTPS or SSH tunnel. The app verifies the pinned key and probes storage; do not bypass it. A changed server key is part of destination identity and may require a maintenance/migration procedure for populated archives.
+
+#### 3E. S3 / S3-compatible
+
+Prepare a private bucket and dedicated non-empty prefix (example `gmail-backupper`), HTTPS endpoint with trusted certificate, signing region and dedicated credentials. Use the provider's least-privilege policy and block public access. Both containers need outbound HTTPS/DNS. The backend uses SigV4, path-style addressing, explicit access/secret credentials (no session-token field), list/HEAD/get/put/delete and conditional create (`If-None-Match: *`). It verifies SHA-256 by downloading bytes; ETag is not a checksum. The app does not perform client-side encryption. Use storage encryption and independent recovery as appropriate. For AWS in a dedicated bucket, an example policy (replace bucket/prefix) is:
+
+```json
+{
+  "Version": "2012-10-17",
+  "Statement": [
+    {"Effect": "Allow", "Action": "s3:ListBucket", "Resource": "arn:aws:s3:::example-gmail-archive"},
+    {"Effect": "Allow", "Action": ["s3:GetObject", "s3:PutObject", "s3:DeleteObject"], "Resource": "arn:aws:s3:::example-gmail-archive/gmail-backupper/*"}
+  ]
+}
 ```
 
-Configure host mount persistence and startup ordering so the NFS export is present before containers start. Do not allow Docker to treat an unmounted local directory as the archive. The application checks filesystem type and archive identity and refuses a local fallback.
+Bucket-level ListBucket on a dedicated bucket allows HEAD of absent objects to return 404 rather than ambiguous 403. Shared buckets or KMS policies need provider-specific permissions; do not broaden access to unrelated objects. Object Lock or retention rules can conflict with the probe; versioning can retain old object versions. Verify compatibility rather than assuming all S3 services behave identically.
 
-**5. Verify the mount from both containers**
+| Field | AWS | Compatible service |
+| --- | --- | --- |
+| Storage type | S3 / S3-compatible | S3 / S3-compatible |
+| HTTPS endpoint (blank for AWS) | empty | `https://s3.example.net` (HTTPS origin only) |
+| Region | `eu-west-1` | provider signing region |
+| Bucket | `example-gmail-archive` | actual private bucket |
+| Dedicated prefix | `gmail-backupper` | `gmail-backupper` |
+| Access key / Secret key | dedicated credentials | dedicated credentials |
 
-Use `docker compose exec app sh` and `docker compose exec worker sh` (include the same `-f` arguments as deployment), or connect to each service's console in Portainer. As the existing non-root user:
+The generic Directory field is ignored for S3; use the prefix. No path, query or credentials in the endpoint URL, no HTTP or disabled TLS verification. The wizard probes write, read-back, replacement and deletion.
+
+### 4. Prepare Google OAuth before deployment
+
+Each owner supplies their own Google OAuth Web client. Never use the Gmail password in this app.
+
+1. Open [Google Cloud Console](https://console.cloud.google.com/) and create/select a dedicated project. Enable [Gmail API](https://console.cloud.google.com/apis/library/gmail.googleapis.com).
+2. In [Google Auth Platform](https://console.cloud.google.com/auth/overview), configure Branding (name, support/contact email), Audience (External for personal Gmail; Internal only for eligible Workspace). In Testing add the Gmail addresses that will authorize as test users.
+3. In Data Access configure `https://www.googleapis.com/auth/gmail.modify` (restricted scope, needed for read/restore; managed auto-deletion remains disabled). Follow Google consent/verification and Workspace policy.
+4. In [Clients](https://console.cloud.google.com/auth/clients) create **Web application**, not Desktop app. Add the exact Authorized redirect URI from your chosen origin:
+
+| Deployment | Authorized redirect URI |
+| --- | --- |
+| Default local / SSH tunnel | `http://localhost:8766/setup/oauth/callback` |
+| Custom local port example | `http://localhost:9876/setup/oauth/callback` |
+| HTTPS proxy | `https://backup.example.net/setup/oauth/callback` |
+
+Match scheme, hostname, port and path exactly. No raw non-loopback LAN IP or wildcard; no JavaScript origins needed for the server-side flow. Save Client ID and Client secret privately for onboarding. For an External app in Testing, refresh tokens covering Gmail scopes normally expire after seven days. Follow Google's [server-side OAuth guide](https://developers.google.com/identity/protocols/oauth2/web-server) and [token expiration](https://developers.google.com/identity/protocols/oauth2#expiration); `invalid_grant` can require reauthorization.
+
+### 5. Choose Compose files and validate configuration before deployment
+
+All preparation is now complete. For Docker Compose CLI on Linux, add the appropriate `COMPOSE_FILE` to `.env` (choose one line only). Multiple backends can coexist when both local and NFS mounts are needed. SFTP/S3 need no override.
+
+| Storage | `COMPOSE_FILE` |
+| --- | --- |
+| Default Local / SFTP / S3 | `compose.yaml` |
+| Local custom host directory | `compose.yaml:compose.local.yaml` |
+| NFS | `compose.yaml:compose.nfs.yaml` |
+| Local custom + NFS | `compose.yaml:compose.local.yaml:compose.nfs.yaml` |
+
+Compose project names scope named volumes. For a fresh install choose a stable project name (e.g. `COMPOSE_PROJECT_NAME=gmail-backupper` in `.env`). For an existing installation **keep its actual name**, not this example. For a custom directory check it exists, is absolute and accessible to the service identity; verify the NAS export and all environment variables. Run:
+
+```bash
+docker compose config --quiet
+docker compose config --services
+```
+
+Inspect the resolved mounts if necessary with `docker compose config` (do not publish configurations containing secrets). On Portainer choose **Stacks → Add stack → Git repository**, enter:
+
+| Field | Value |
+| --- | --- |
+| Repository URL | `https://github.com/fdm91github/gmail-backupper.git` |
+| Repository reference | `refs/tags/v1.1.0` |
+| Compose path | `compose.yaml` |
+| Additional paths | `compose.local.yaml` and/or `compose.nfs.yaml` when selected |
+| Environment variables | values prepared in sections 2–3 |
+
+If your Portainer version lacks additional paths, paste a merged Compose file using the exact mounts from section 3 in both services; preserve the rest of the base definitions. Do not set both an NFS driver volume and a host NFS bind for the same target. If the endpoint cannot build from Git, build `gmail-backupper:1.1.0` on the target Docker engine with `docker compose -f compose.yaml build app worker`, then use `compose.portainer.yaml` as the primary file, the same storage overlays and `GB_IMAGE=gmail-backupper:1.1.0`. This is a local image, not a Docker Hub reference. Do not deploy with a guessed remote build path.
+
+### 6. Deploy once, then verify both services
+
+Only now start the containers. On CLI use the selected Compose configuration from `.env`; on Portainer click Deploy the stack. For an image-only local stack use `up -d --no-build` rather than `--build`.
+
+```bash
+docker compose up -d --build
+docker compose ps
+docker compose exec app python -c "import gmail_archive; print(gmail_archive.__version__)"
+docker compose exec worker python -c "import gmail_archive; print(gmail_archive.__version__)"
+```
+
+Expect `1.1.0` in both services. Health reports `setup required` until onboarding is complete; the worker waits. In Portainer use the **Console** of each container (shell `/bin/sh`) for commands after `exec ...`. For the selected custom Local or NFS mount, repeat the following in each container console. Set `root=/storage/local` for custom Local, or `root=/storage/nfs` for NFS. Check mountinfo and permissions; for NFS the filesystem must be nfs/nfs4 and the server/export expected. A temporary private probe tests write, rename, read and removal without touching email data.
 
 ```sh
 id
-grep ' /storage/nfs ' /proc/self/mountinfo
-ls -ldn /storage/nfs
+root=/storage/local
+# For NFS / Per NFS: root=/storage/nfs
+grep " $root " /proc/self/mountinfo
+ls -ldn "$root"
 (
   set -eu
   umask 077
-  probe=$(mktemp -d /storage/nfs/.gb-probe.XXXXXXXX)
+  probe=$(mktemp -d "$root/.gb-probe.XXXXXXXX")
   trap 'rm -f -- "$probe/test" "$probe/test-renamed"; rmdir -- "$probe"' EXIT
-  printf 'GMAIL_BACKUPPER_NFS_OK\n' > "$probe/test"
+  printf 'GMAIL_BACKUPPER_STORAGE_OK\n' > "$probe/test"
   mv "$probe/test" "$probe/test-renamed"
   cat "$probe/test-renamed"
   stat -c '%u:%g %a %n' "$probe/test-renamed"
 )
 ```
 
-Expect `GMAIL_BACKUPPER_NFS_OK`, the configured storage owner's UID/GID (which may be the NAS's mapped identity), and mode 600. The mountinfo line must show the expected NFS server/export. This temporary test does not alter existing archive contents. Fix export authorization/mapping on the NAS if denied; do not change unrelated files' permissions. Hard mounts can block during an outage until the server returns.
+Expect `GMAIL_BACKUPPER_STORAGE_OK`, mode 600 and service UID/GID or the configured NAS-mapped owner. For custom Local also confirm Docker inspect shows the intended absolute host source. If anything fails, stop and correct the infrastructure, not unrelated data permissions. For SFTP/S3 the wizard performs the end-to-end remote probe. Check logs with `docker compose logs app worker` without exposing secrets.
 
-**6. Wizard fields**
+### 7. First-run wizard
 
-| Field | Example |
-| --- | --- |
-| Tipo di storage | NFS (volume montato) |
-| Directory | `gmail-backupper` |
-
-The effective destination is `/storage/nfs/gmail-backupper`, corresponding to `GmailArchive/gmail-backupper` on the NAS. Do not enter the NAS IP, export string, host mount path or `/storage/nfs` in the Directory field. No NFS password is entered in the GUI. Select **Verifica storage e completa configurazione** during setup, or verify and save in Settings before any job has run.
-
-### Option C — SFTP
-
-Use an existing SSH/SFTP server that is reachable from **both** containers. No Docker archive mount or SSH agent forwarding is needed. The server must allow SFTP listing, directory creation, file creation/read/delete and OpenSSH POSIX atomic rename (`posix-rename@openssh.com`). Prefer a restricted, dedicated account and a key.
-
-1. On the remote server, create a dedicated account and writable private parent directory (e.g. `/backups` inside its SFTP-visible filesystem). A chrooted account sees paths relative to its own SFTP root. Use your server's supported user-management tools; do not give the account root privileges or access to unrelated backups.
-2. For key-based authentication, generate a dedicated key on a trusted administration machine, for example `ssh-keygen -t ed25519 -f ~/.ssh/gmail-backupper-sftp`. Install only its **public** key on the server for the dedicated account. Keep the private key in a password manager or a protected file. The app supports Ed25519, RSA and ECDSA private keys and an optional passphrase.
-3. Obtain the actual **server host key** fingerprint from the server console or administrator, e.g.:
-
-```sh
-ssh-keygen -lf /etc/ssh/ssh_host_ed25519_key.pub
-```
-
-   Use the SHA256 fingerprint of the host key actually negotiated by the server, not the fingerprint of your client authentication key. If the server publishes several keys, confirm which one the client negotiates. Verify via a trusted channel rather than accepting an unverified keyscan result.
-4. Confirm the SFTP account can reach the intended path and that the server permits atomic replacement. A preliminary check from a trusted host is `sftp -P 22 backup-user@nas.example.net` (or add `-i ~/.ssh/gmail-backupper-sftp` for a key). Verify the host key before connecting. The application performs its own pinned-key verification and storage probe.
-
-| Wizard field | Example / value |
-| --- | --- |
-| Tipo di storage | SFTP |
-| Directory | `/backups/gmail-backupper` (absolute SFTP-visible path) |
-| Server | `nas.example.net` (hostname or IP, no URL scheme) |
-| Porta | `22` (or actual SSH port) |
-| Nome utente | `backup-user` |
-| Fingerprint SHA-256 della chiave host | Verified `SHA256:...` host fingerprint |
-| Autenticazione | Password or key |
-| Password | Only for password authentication |
-| Chiave privata | Complete private-key text, including header/footer, only for key authentication |
-| Passphrase della chiave | Key passphrase if encrypted; otherwise blank |
-
-Leave the S3 fields empty. The directory must be initially empty or belong to this same archive. The SFTP endpoint requires no public exposure of Gmail Backupper. Prefer HTTPS or the SSH tunnel for the UI so the SFTP credentials are not transmitted over plain LAN HTTP. Do not disable host verification on an error. For a changed host key, verify the rotation independently; the current destination identity includes the fingerprint, so an already populated archive may require an explicit migration/maintenance procedure.
-
-### Option D — S3 / S3-compatible storage
-
-Use AWS S3 or a compatible HTTPS object service. The current backend uses SigV4, path-style addressing, explicit access/secret credentials, and conditional object creation. There is no mount; both services need outbound HTTPS/DNS access. Compatibility is not guaranteed for every provider.
-
-1. Create a **private** bucket dedicated to this backup, in the chosen region. Block public access. Use server-side encryption and an independent recovery policy as appropriate; the application does not encrypt EML content client-side.
-2. Select a unique non-empty prefix (e.g. `gmail-backupper`) which has no existing objects. Create a dedicated service identity/access key. Do not use AWS account root credentials or unrestricted administrator keys.
-3. Allow listing, reading (including HEAD), writing and deleting the test/archive objects. A simple AWS IAM policy for an isolated dedicated bucket is below; replace `example-gmail-archive` and `gmail-backupper` with your own bucket/prefix. Bucket-level listing is intentionally allowed on the dedicated bucket so that HEAD of an absent object can return 404 rather than an ambiguous 403. The identity can read/write/delete objects only under the archive prefix. A shared bucket may require provider-specific policy design; test missing-object behavior and do not widen access to unrelated objects.
-
-```json
-{
-  "Version": "2012-10-17",
-  "Statement": [
-    {
-      "Effect": "Allow",
-      "Action": "s3:ListBucket",
-      "Resource": "arn:aws:s3:::example-gmail-archive"
-    },
-    {
-      "Effect": "Allow",
-      "Action": ["s3:GetObject", "s3:PutObject", "s3:DeleteObject"],
-      "Resource": "arn:aws:s3:::example-gmail-archive/gmail-backupper/*"
-    }
-  ]
-}
-```
-
-   A custom KMS key or restrictive bucket policy can require additional permissions. Follow your provider's least-privilege guidance. The current UI has no session-token field; use credentials supported by the backend. Do not expose keys in logs, shell history or issue reports.
-4. Fill in the S3 details in the wizard:
-
-| Field | AWS example | Compatible service example |
-| --- | --- | --- |
-| Tipo di storage | S3 / compatibile S3 | S3 / compatibile S3 |
-| Endpoint HTTPS | Empty | `https://s3.example.net` (provider's HTTPS origin) |
-| Regione | `eu-west-1` | Provider's required signing region |
-| Bucket | `example-gmail-archive` | Actual private bucket |
-| Prefisso dedicato | `gmail-backupper` | `gmail-backupper` |
-| Access key | Dedicated key | Dedicated key |
-| Secret key | Dedicated secret | Dedicated secret |
-
-   The endpoint must not contain a bucket path, query, credentials or fragment. The generic Directory field is ignored for S3; use the S3 prefix field. A valid trusted TLS certificate is required; HTTP and disabled certificate verification are not supported.
-5. Complete setup or save Settings. The service must support `PutObject` with `If-None-Match: *`, normal replacement, read-back and delete, plus list and HEAD. Object Lock or retention rules can conflict with the write/delete probe; choose a compatible writable primary prefix and keep immutable independent backups separately. Bucket versioning can retain old object versions even after logical deletion. The application downloads bytes for SHA-256 verification; an S3 ETag is not treated as a checksum.
-
-### Change configuration
-
-Open **Impostazioni** (Settings) in the sidebar. Storage credentials, path, backend and daily schedule are validated in the GUI. A destination can change only while there are no catalog messages, run records or queued/running jobs. Even a failed audit or synchronization can create a run record, so choose the backend first. After that, credential rotation and schedule changes on the same archive are allowed; automatic migration is not implemented. Existing data is never copied or discarded implicitly. Blank credential fields keep existing secrets for the same target. Wait for active jobs to finish before changes.
-
-### HTTPS / reverse proxy
-
-For a fresh deployment with Nginx or Nginx Proxy Manager, use a real DNS name you control and a valid TLS certificate. Example when the proxy runs directly on the same host:
-
-```dotenv
-GB_PUBLIC_URL=https://backup.example.net
-GB_BIND=127.0.0.1
-GB_PORT=8766
-```
-
-Configure your proxy host to forward HTTPS requests for `backup.example.net` to HTTP `127.0.0.1:8766` (only if the proxy runs in the host network). Preserve the original Host header and forward the original protocol; do not rewrite the OAuth callback or put the app under a path prefix. In a separate proxy container, loopback means that container itself: use a restricted shared Docker network and the service name/port 8766, or a reachable private host IP and firewall permitting only the proxy. For a remote reverse proxy, use a trusted VPN/private route. Configure Force SSL and restrict access to authorized users/network; the callback must remain reachable by your browser after Google consent. Do not expose raw port 8766 to the Internet. Avoid logging OAuth query strings and never publish callback URLs, cookies or secrets.
-
-In Google Cloud add `https://backup.example.net/setup/oauth/callback`, then visit `https://backup.example.net` for setup. Do not open the backend by IP after enabling explicit Host validation. If changing an already configured instance's origin, review the stored OAuth callback and Secure cookie configuration; a redeploy alone is not a validated origin migration.
-
-The default LAN mode uses a loopback OAuth URL and accepts private IPs for ordinary use. To keep the service loopback-only, set `GB_BIND=127.0.0.1`. To use a controlled HTTPS reverse proxy, set `GB_PUBLIC_URL` to the exact HTTPS origin before setup (e.g. `https://backup.example.net`), preserve that Host header, and keep the backend reachable only from the proxy. Explicit `GB_PUBLIC_URL` retains strict Host validation (automatic LAN mode is disabled). Set `GB_BIND=127.0.0.1` for a proxy running directly on the Docker host, or use a restricted backend network for a containerized proxy. Register the corresponding `/setup/oauth/callback` URI in Google Cloud. If you need a different published port in automatic LAN mode, set `GB_PORT`; the default localhost OAuth URL uses that port. With an explicit origin, set the exact public URL separately. Set `GB_BIND` only if you understand the network exposure; never expose the raw HTTP port publicly. Secure session cookies are enabled for an HTTPS instance. Do not change the instance origin on an already configured test installation without reviewing its OAuth and cookie settings.
-
-## Multiple Gmail accounts
-
-Version 1.0.0 allows one installation to back up multiple Gmail accounts under a **single trusted web administrator**. This is not a multi-user or multi-tenant service: that administrator can view every connected account.
-
-1. Complete initial setup for the first account. Existing DEV4 installations retain their original config, SQLite, OAuth token and archive; no data migration or reset is required.
-2. Open **Account Gmail** in the sidebar, then **Aggiungi account** (Add account).
-3. Enter the new Gmail address. Leave both OAuth credential fields blank to reuse the first account's Web OAuth client, or enter a separate Client ID and secret. When reusing a client in Testing mode, add the new Gmail address as a test user in the same Google Cloud project. The callback remains the instance's exact `/setup/oauth/callback`; no new redirect URI is required for each account.
-4. Choose Local, NFS, SFTP or S3 and a fresh, separate directory or prefix. The form suggests a sibling destination. Replace it with a meaningful unused name if desired. For SFTP/S3 enter storage credentials again and ensure they authorize that destination; do not assume permissions limited to the first account's prefix apply to the second. Nested or overlapping destinations on the same recognized backend are refused, and the archive identity marker protects against adopting another archive.
-5. Choose the new account's schedule and timezone. Keep automatic sync disabled initially. Select **Aggiungi e autorizza su Google**, consent using the new account, and return to Gmail Backupper. The app checks account identity, probes storage and publishes the new configuration only after successful initialization.
-6. Review **Etichette** for the selected account. Spam, Trash and Draft are excluded initially. Start **Backup completo**, verify the result and run **Verifica integrità** before enabling its daily schedule.
-7. Use **Account Gmail** or **Cambia account** to open each archive. The selected account is explicit in the URL; separate browser tabs remain scoped to their respective accounts. Dashboard, messages, labels, history, downloads, restore and settings all operate on that account. Reauthorization uses the same canonical callback and updates only that account's token.
-
-Each account has independent state, database, OAuth credentials, archive identity, label filters, history cursor, job queue and schedule. The first account stays in the original `/data` paths; additional accounts are stored under `/data/accounts/<account-id>/`. Back up the entire state volume and every configured archive destination consistently. Do not copy one account's SQLite or token into another.
-
-The worker processes jobs sequentially across accounts; overlapping schedule times may cause jobs to wait. An unavailable hard-mounted NFS export can delay the shared worker. To stop automated backups for an account, disable its schedule in Settings. Account removal and automatic archive migration are not implemented. Do not delete account directories by hand.
-
-## Daily use
-
-### First backup checklist
-
-- Check the web and worker containers are running, the wizard is finished, the intended backend is shown, and retention is disabled.
-- Confirm the destination has capacity and a verified independent recovery plan. Do not initialize a new instance on an existing legacy archive. If you are replacing another backup installation, preserve its database, EML and credentials privately, suspend any legacy retention during the transition, and keep the old archive until migration and restore are verified. No legacy importer is included.
-- Select **Backup completo** (Full backup) to request the initial complete inventory. It enumerates Gmail messages and applies the configured label policy; it cannot recover mail that was already permanently removed from Gmail. **Sincronizza ora** (Sync now) also falls back to FULL when there is no usable baseline.
-- Open **Storico** (Sync history), monitor progress and wait for SUCCESS with no errors. Check the archive count, download representative EMLs and run **Verifica integrità** (Verify integrity). An empty archive cannot pass a meaningful audit.
-- After a successful backup and integrity check, enable the daily schedule in **Impostazioni** (Settings). The configured time is local to the selected IANA timezone. The worker can queue that day's job after the chosen time if the service starts late; enabling scheduling after the time can therefore cause a run immediately. No overlapping sync jobs are intended.
-- Protect `/data` and the archive together in a consistent independent backup, and test recovery using a disposable account/instance. The primary archive alone is not a disaster recovery plan.
-
-### FULL, incremental sync and disappearing Gmail messages
-
-After the first successful FULL, ordinary sync uses Gmail's history cursor to read changes since the last completed run, not only changes during the current job. A FULL is also selected for stale/missing cursor, a changed label policy/catalog, or a full scan older than the default seven-day interval. See [Google's Gmail synchronization guide](https://developers.google.com/workspace/gmail/api/guides/sync).
-
-| Event | Behavior in 1.0.0 |
-| --- | --- |
-| `messagesDeleted` history record | Mark an existing catalog entry as no longer remote; preserve the archived EML. |
-| `messages.get` returns HTTP 404 for an expected archived, non-draft, non-excluded message with intact EML and metadata | Log `REMOTE_REMOVED`, keep the copy and allow the run to continue. |
-| Message GET 404 without a verified eligible local copy | Log `GMAIL_MISSING` and fail the run; do not advance the history cursor. |
-| Network, permission, quota or server error that remains after applicable retries | Record an error and fail the run without advancing the cursor. |
-| `history.list` returns 404 for an expired/unusable history ID | Automatically perform a FULL scan. |
-
-A Gmail message can disappear between list/history and GET; a historical event can be processed many hours after it happened. Gmail's own Trash/Spam expiration, another authorized client or a previously executed retention action may be involved. A 404 is not proof of a person deleting a message at the scheduled hour. Never blanket-ignore missing messages or manually advance the cursor. If a repeat failure occurs, inspect the event code, local copy integrity and Gmail API response; preserve the archive. The verified-copy race/replay and missing/corrupt-copy cases have regression tests in `tests/test_archive.py`. A real mailbox can still produce errors.
-
-### Live status and recovery
-
-The overview (**Panoramica**), history (**Storico**) and operation detail update automatically every four seconds while the page is visible. Only the server-rendered status regions change; no page navigation or Gmail API request is needed. The data comes from the local catalog and shows committed progress, not an estimated percentage. If the connection fails, the page keeps the last displayed values and retries; if the session expires, sign in again. JavaScript is restricted to the same origin on these pages; email previews still block scripts and remote resources.
-
-
-- **Panoramica:** start a manual sync (Sincronizza ora), a full backup (Backup completo), or an integrity check (Verifica integrità); monitor the worker's results.
-- **Messaggi:** browse/search archived mail; view sanitized HTML, download the verified original EML or individual attachments. Remote images and scripts are blocked in previews. Restore a verified EML to Gmail only if the original and known restored IDs no longer exist there (a message in Gmail Trash still exists). Restoring inserts into your mailbox; it does not send mail. An ambiguous INSERT blocks retries until manually reconciled.
-- **Etichette:** toggle filters. A disabled label excludes a new download even if other labels are enabled. Existing archived copies are retained when a label is turned off; explicit local deletion remains available. This is intentionally non-destructive.
-- **Storico:** check run status/errors and event history. Local batch deletion is limited to 100 selections per request. A confirmed local deletion can be irreversible if Gmail no longer has the message.
-- **Impostazioni:** test/update storage, schedule and renew Google authorization.
-
-Gmail retention is disabled in managed installations in 1.0.0; no automatic Gmail trash is permitted. Validate independent backup and recovery before relying on the installation. A local deletion is different from deletion in Gmail.
-
-## Persistence, updates and troubleshooting
-
-If the first-run form or Google reauthorization returns a 303 redirect but Chromium blocks navigation because of `form-action 'self'`, update to version 1.0.0 or later and rebuild the existing containers without deleting volumes. The OAuth setup and settings pages allow the exact Google authorization origin `https://accounts.google.com`; other dashboard forms retain same-origin restrictions. A maintainer has completed the wizard using HTTPS; live reauthorization and additional browser/provider combinations still require validation.
-
-Keep both volumes: `state` contains SQLite, credentials and settings; archive storage holds one EML plus JSON metadata per message. Labels are logical catalog views in the portable format; no hardlinks are required. Back up the entire state and archive consistently while the worker is stopped, with restricted access and an independent restore test. Credentials are stored in the private state volume (0600 files), not encrypted by the app; protect it with host/storage encryption and permissions as needed. Do not use `docker compose down -v` on an instance containing backups. Do not point a new instance at an existing archive or the legacy filesystem layout. Legacy import/migration is not available in 1.0.0.
-
-For an existing deployment, after disabling automatic schedules, backing up the complete state volume and all account archives and waiting for every active or queued job to finish:
+1. Open the canonical URL chosen in section 2 (start the SSH tunnel now if needed). Choose **English** at the top. Retrieve the one-time setup code (not printed in logs):
 
 ```bash
-docker compose down
+docker compose exec app cat /data/bootstrap-token
+```
+
+2. On **Unlock setup**, enter the **Setup code**, select **Continue**. In Portainer run `cat /data/bootstrap-token` in the web/app console. Do not share the code.
+3. Under **Administrator**, choose username (letters, digits, dot, underscore or hyphen) and password (12–256 characters). Confirm it. There is no default password. MFA is configured only after setup.
+4. Under **Google account**, enter Gmail address, Client ID and Client secret prepared earlier. Confirm the displayed redirect URI matches Google Cloud.
+5. Under **Backup destination**, select **Storage type** and fill in the fields from section 3. For Local/NFS enter a relative account directory, not the host mount path. For SFTP/S3 use the dedicated remote credentials and target. Under **Schedule**, set **Daily time** (e.g. `03:45`) and **IANA time zone** (e.g. `Europe/Rome`); leave **Enable daily automatic synchronization** unchecked until validation succeeds.
+6. Select **Save and authorize with Google**. Grant consent for the exact Gmail address. Keep the same browser, canonical URL and tunnel. The app checks state, PKCE and account identity. On **Verify and finish**, select **Labels to synchronize**; Drafts, Spam and Trash are excluded by default. A message with any excluded label is not downloaded. Existing local copies are preserved when labels are disabled.
+7. Select **Verify storage and finish setup**. The app initializes the identity marker and probes the destination. On failure verify permissions, credentials, DNS, fingerprint or TLS; never delete an existing archive or reset the database to get past a probe. Login when setup finishes. Check **Overview** and intended destination, automatic deletion disabled. Do not assume a backup exists just because setup completed.
+
+### 8. Optional MFA after onboarding
+
+MFA protects the single local web administrator (and every connected Gmail account), not Google OAuth. Password-only login remains available until the administrator explicitly enables MFA. Use a configured HTTPS origin with Secure cookies or localhost through an SSH tunnel. Keep the host and phone clocks synchronized.
+
+1. Sign in, open **Security** in the sidebar (also linked from **Settings**), select **Set up two-factor authentication** and confirm the administrator password.
+2. Scan the locally generated QR code using a standard TOTP authenticator (e.g. Google Authenticator, Microsoft Authenticator), or enter the displayed secret manually. Enter a valid six-digit code within 10 minutes and select **Enable two-factor authentication**. The secret is not transmitted to external QR services.
+3. Save the ten **Recovery codes** securely; each is single-use, shown once and stored only as a hash. After MFA is enabled, other sessions are revoked. Sign out and sign in: password first, then a code from the authenticator or an unused recovery code. A code already used in its time step is rejected; wait for a new code. The password-only stage expires after five minutes and cannot access account, download, restore or OAuth routes. Repeated factor failures are limited across restarts. Web sessions have a server-side eight-hour lifetime; logout revokes the current session.
+4. To disable or rotate recovery codes, open **Security**, enter the password and a valid second factor, choose **Generate new recovery codes** or **Disable two-factor authentication**. Other sessions are revoked; new codes replace previous ones. Keep `web-auth.sqlite3` inside the private state backup; the TOTP secret is sensitive.
+
+**Emergency local recovery:** only an authorized Docker host administrator with access to the private state volume may reset MFA. Use your actual Compose project and overrides, stop the web service and run the local recovery command; the worker and archives are not reset. This explicitly disables MFA and invalidates web sessions, not the password or Google tokens. Re-enroll after login. Do not delete the security database to bypass MFA.
+
+```bash
+docker compose stop app
+docker compose run --rm --no-deps app python -m gmail_archive.mfa reset --confirm disable-mfa
+docker compose up -d app
+```
+
+### 9. Back up, manage accounts and restore
+
+- **First backup:** check destination, capacity, worker, retention disabled and independent recovery plan. Select **Full backup** in **Overview**. **Sync now** also falls back to full if no baseline exists. **History** and operation detail update every four seconds while visible; no extra Gmail calls for polling. Wait for **Completed**, inspect counts and download representative originals. Run **Verify integrity** (SHA-256); then run a manual incremental sync and a controlled restore test. Enable the daily schedule in **Settings** only after successful validation. A late start after the configured local time may queue that day's job immediately. One worker serializes jobs across accounts; an unavailable hard NFS mount can delay others.
+- **Additional accounts:** **Gmail accounts → Add account**. Use another address; leave both OAuth fields blank to reuse the first client's credentials (add Google test user if needed), or use a separate Web client with the same callback. Choose a separate initially empty directory/prefix, re-enter SFTP/S3 credentials as needed, and keep schedule disabled initially. Select **Add and authorize with Google**. Review **Labels**, full backup, integrity and delta before enabling scheduling. Each account has separate state, token, catalog, archive marker, queue and schedule; the first account retains its original paths, additional ones under `/data/accounts/<account-id>/`. Account-scoped URLs isolate tabs; the single administrator sees all accounts. Account removal and automatic migration are not available.
+- **Messages:** browse/search, view sanitized previews (no scripts or remote images), download original EML or attachments after verification. **Restore to Gmail** inserts a verified message only when all known original/restored IDs are absent; a message in Trash still exists. Restore does not send mail. Ambiguous INSERT blocks automatic retry. **Delete local copy** or batch deletion (max 100 selections) changes only the local archive and can be irreversible if Gmail lacks the message. Disabled labels preserve existing copies. Automatic Gmail deletion is unavailable in managed installs.
+- **Incremental synchronization:** Gmail history describes events since the last checkpoint. A `messagesDeleted` record marks remote absence while preserving EML. A GET 404 for a verified, expected non-draft/non-excluded local copy logs `REMOTE_REMOVED` and continues. A missing/corrupt expected copy or ambiguous error fails without advancing the cursor. A stale history cursor falls back to full; full rescans also occur for changed label policy or the default seven-day interval. Do not blindly ignore 404s or advance checkpoints manually. Read [Gmail synchronization documentation](https://developers.google.com/workspace/gmail/api/guides/sync). Original email content, label names and diagnostic codes are not translated.
+
+### 10. Upgrade, backup, migration and troubleshooting
+
+For an existing 1.0.0 deployment do **not** change storage or stack name merely to upgrade. Complete active/queued jobs, disable schedules temporarily, quiesce services and take a consistent restricted backup of the entire state volume and every archive. Preserve original image/tag, Compose configuration, environment, NFS/local mounts and data. A 1.0.0 session cookie is not a 1.1.0 server-side session; sign in again after upgrade. MFA remains disabled until explicitly enrolled. No wizard, catalog reset or new backup is required merely to upgrade. Pin the version tag rather than tracking main. Example source upgrade from the same existing checkout, keeping its Compose project/configuration:
+
+```bash
+docker compose stop app worker
+# Take a consistent state/archive backup now / Crea ora un backup coerente state/archivi
 git fetch --tags origin
-git checkout --detach v1.0.0
+git checkout --detach v1.1.0
+docker compose config --quiet
 docker compose up -d --build
 ```
 
-Pin the desired stable version tag instead of tracking `main` and follow that release's upgrade notes. For upgrades from DEV4/DEV5 keep the same Compose project, state volume, all archive mounts and environment settings. No wizard or catalog reset is required. Re-enable schedules after checking both services' versions, the dashboard and archive integrity. Preserve the previous commit/image and consistent state/archive backup for rollback. Check status and logs with `docker compose ps` and `docker compose logs app worker`. Do not post private email data, credentials, bootstrap codes or OAuth callback URLs to public issues. If a setup probe fails, check server reachability, credentials, certificate/host-key trust, archive identity and permissions. Do not bypass identity or integrity checks. An interrupted write of EML + metadata can leave an inconsistent pair; audit fails closed, and a later full sync may repair a copy if Gmail still has it. Do not delete the archive or reset the database to fix this.
+For Portainer, keep the existing stack and volume mappings and change the reference to `refs/tags/v1.1.0`. Verify both containers really use the rebuilt version, health, login and archive integrity. Re-enable schedules after checks. Never use `docker compose down -v` on production data. With MFA enabled, downgrading to a version without MFA removes that protection; do not expose the old application as a normal rollback. Use a private maintenance window, preserve the complete state and security database, and restore the consistent previous backup only if required. Test recovery independently.
 
-## Developer tests
+**Migrating a populated local volume to a host directory:** this is not automatic. Quiesce both services, back up state and all archives, identify the actual old volume using container inspect, copy the complete archive tree including hidden identity markers, objects and metadata to the dedicated new path (preserving all account-relative paths and ownership), compare file inventories and SHA-256, verify UID/GID access. Apply `compose.local.yaml` and `GB_ARCHIVE_PATH` only after verification; retain the old volume read-only/intact for rollback. Do not edit the archive identity, SQLite paths or account destination to force adoption. Start and audit each account before resuming jobs. If any verification fails, restore the previous mount with the same preserved state. Legacy-format import is a different task and is not included.
 
-Python 3.13 baseline:
+**Troubleshooting:**
+
+| Symptom | Check |
+| --- | --- |
+| Host rejected / LAN OAuth unavailable | Correct `GB_PUBLIC_URL`, Host, port, trusted peer and exact callback. Start OAuth at canonical localhost/tunnel or HTTPS origin. |
+| OAuth 303 blocked by CSP | Rebuild current version; Google OAuth form redirect origin is allowed only on relevant setup/settings routes. Never disable CSP or CSRF. |
+| Storage probe fails | Inspect both mounts, UID mapping, NFS type, server connectivity, TLS, pinned SFTP fingerprint, S3 permissions and archive marker. Do not reset state or delete marker. |
+| Login/MFA fails | Correct password, clock sync, fresh unused TOTP or recovery code; wait on rate limit. Authorized local reset only as section 8. |
+| Backup fails | Inspect History, worker logs and API errors. Preserve data/checkpoint; do not reset SQLite. |
+| Portainer shows old version | Rebuild local image on the target engine and recreate both services; a Git pull alone is insufficient. Preserve volumes. |
+
+**Developer validation:** use Python 3.13 and the test suite, including TOTP RFC vector, replay/concurrency, session revocation, recovery, cross-account isolation and localization. CI exercises Compose and clean setup; synthetic tests do not certify every external provider or a real authenticator/browser combination. Perform real recovery tests before relying on your installation.
 
 ```bash
 python -m venv .venv
@@ -443,12 +335,341 @@ python -m pip install -r requirements-dev.txt
 python -m pytest -q
 ```
 
-63 tests passed locally (including OAuth CSP regression checks for localhost and HTTPS): legacy regressions, local filesystem backup/restore, NFS detection with simulated mount, SFTP fake transport, S3 fake service and Botocore request validation, setup/login/reauthorization/settings using simulated Google responses, corruption and identity failures, LAN login and downloads after setup, rejected foreign Host/peer values, custom ports, and strict HTTPS origin handling. A separate local Uvicorn smoke test also reached the service through its non-loopback address. The DEV4 code commit passed Development CI including the Docker build and clean setup smoke test. DEV5 regression tests additionally cover account creation on an existing archive, duplicate/overlapping destinations, wrong-account OAuth, independent same-ID messages, scoped CSRF and job queues, reauthorization, live HTTP status and polling behavior in a Node.js DOM/fetch harness. A local automated Chromium test was blocked by the environment's browser policy; the maintainer completed Google consent/NFS setup and accepted the DEV5 validation and production promotion. DEV5 CI and post-merge CI passed. Real provider compatibility, individual full/incremental/audit/restore results, and independent recovery on each deployment are not certified by these tests.
+See [CHANGELOG.md](CHANGELOG.md), [SECURITY.md](SECURITY.md), [Releases](https://github.com/fdm91github/gmail-backupper/releases) and [Issues](https://github.com/fdm91github/gmail-backupper/issues). Report security issues privately; never attach real EML, credentials, callback URLs, session cookies or recovery codes to public issues.
 
-## Releases and license
+---
 
-Use [GitHub Releases](https://github.com/fdm91github/gmail-backupper/releases) for versioned source downloads. The first stable release is `v1.0.0`. Version tags must not be moved or overwritten; use a new SemVer version for corrections. Prereleases use e.g. `v1.1.0-beta.1` and `v1.1.0-rc.1`. Prefer an exact version tag in production. Docker Hub distribution is planned; no prebuilt registry image is published yet. No license grant has been published yet; a license remains pending maintainer confirmation.
+## Guida italiana
 
-## Support and development
+Gmail Backupper è un’applicazione self-hosted per conservare messaggi EML completi e allegati nel proprio storage. Include interfaccia web privata, più account Gmail, backup incrementali e completi, download verificati e ripristino protetto. La versione 1.1.0 aggiunge il mount facoltativo di una directory host, inglese/spagnolo/francese/italiano e MFA TOTP facoltativo per l’amministratore. La cancellazione automatica da Gmail rimane disattivata nelle installazioni gestite. L’importatore del formato precedente Gmail Archive non è incluso.
 
-See [CHANGELOG.md](CHANGELOG.md), [SECURITY.md](SECURITY.md) and [issues](https://github.com/fdm91github/gmail-backupper/issues). Update this README and the changelog with functional changes. Close issues only when their acceptance criteria have been verified.
+**Leggi le sezioni 1–5 prima di avviare qualsiasi container.** Scegli prima origine di rete, backend, mount, credenziali Google e nome del progetto. Le sezioni 6–10 descrivono deploy, onboarding e utilizzo. Le voci della GUI in questa guida presuppongono che sia selezionato Italiano. La lingua del browser viene rilevata automaticamente; scegli English, Español, Français o Italiano in alto in qualsiasi pagina. La lingua di fallback predefinita è l’inglese.
+
+### 1. Requisiti e sorgenti
+
+- Host Linux con Docker Engine e Compose v2 (versione recente che supporta `create_host_path` per i bind mount), oppure Portainer Docker Standalone. Entrambi i servizi operano senza root, come UID/GID `10001:10001`, senza Docker socket o privilegi di mount.
+- Spazio, inode e RAM sufficienti (limite 150 MiB per EML). Ogni account Gmail richiede una directory/prefisso di archivio dedicato e inizialmente vuoto.
+- Accesso HTTPS in uscita verso Google, progetto Google Cloud e client OAuth Web. Mantieni il volume state primario su filesystem locale privato, non NFS. Contiene cataloghi, segreti OAuth/storage, impostazioni, database di sicurezza amministratore e chiave di sessione; fanne il backup separatamente da EML/metadati. I segreti non sono cifrati dall’app; proteggi state e backup con cifratura e permessi del sistema/storage secondo necessità.
+- Nessuna immagine Docker Hub/registry viene indicata finché la pubblicazione non è verificata. Compila dai sorgenti Git sull’host di destinazione. Non copiare dati runtime nel contesto di build. La scelta della licenza è ancora pendente; non si presume alcuna licenza open source.
+
+Clona la versione esatta pubblicata (per uno stack Git usa lo stesso repository e riferimento della sezione 5). Il comando recupera solo i sorgenti, non esegue il deploy:
+
+```bash
+git clone --branch v1.1.0 https://github.com/fdm91github/gmail-backupper.git
+cd gmail-backupper
+```
+
+### 2. Configura accesso e ambiente prima del deploy
+
+Crea un `.env` accanto ai file Compose, oppure inserisci le stesse variabili in Portainer prima del deploy. Scegli ora l’origine OAuth canonica; callback, sicurezza dei cookie e proxy devono essere coerenti. Esempio per accesso tramite localhost o SSH:
+
+```dotenv
+GB_BIND=127.0.0.1
+GB_PORT=8766
+GB_PUBLIC_URL=
+GB_DEFAULT_LANGUAGE=en
+```
+
+| Variabile | Default | Funzione |
+| --- | --- | --- |
+| `GB_BIND` | `0.0.0.0` | Interfaccia di pubblicazione host. Limita al loopback o a un’interfaccia privata fidata. |
+| `GB_PORT` | `8766` | Porta host e porta OAuth localhost automatica. La porta container è sempre 8766. |
+| `GB_PUBLIC_URL` | vuoto | Origine HTTPS canonica, o origine HTTP loopback esplicita. Nessun path, query o callback finale. |
+| `GB_DEFAULT_LANGUAGE` | `en` | Lingua GUI di fallback (`en`, `es`, `fr`, `it`); prevalgono preferenza browser o selezione esplicita. |
+| `GB_ARCHIVE_PATH` | non impostata | Directory host assoluta esistente, utilizzata solo con `compose.local.yaml`. |
+| `GB_NFS_SERVER` / `GB_NFS_EXPORT` | non impostate | Indirizzo NAS ed export, usati solo con `compose.nfs.yaml`. |
+| `GB_IMAGE` | `gmail-backupper:1.1.0` | Variante Compose solo immagine; usa un’immagine compilata localmente/fidata. |
+
+**Modalità di accesso:**
+
+- Browser sullo stesso host o tunnel SSH: bind `127.0.0.1`; URL canonico `http://localhost:8766`. Da un computer remoto mantieni aperto il tunnel durante il consenso Google e usa tale URL sul tuo computer. Aggiungi `-i /path/to/private-key` se necessario; non usare la chiave pubblica come file di identità privato.
+- LAN fidata: bind sull’IP privato dell’host (oppure default tutte le interfacce, con firewall che tenga conto di Docker); lascia vuoto `GB_PUBLIC_URL`. La pagina LAN funziona, ma OAuth va completato da localhost o da un tunnel verso la porta pubblicata raggiungibile in loopback. L’app convalida Host IP privati letterali e IP del peer diretto; rifiuta nomi DNS arbitrari. HTTP non è cifrato. Non esporre direttamente la porta 8766 a Internet.
+- Reverse proxy HTTPS: scegli un nome DNS reale e un certificato TLS valido. Per un proxy nella rete host dello stesso server, usa le impostazioni qui sotto e inoltra `https://backup.example.net` verso `http://127.0.0.1:8766`. Mantieni Host originale e protocollo inoltrato, non riscrivere il callback e non collocare l’app sotto un prefisso di percorso. Un proxy in container separato richiede un IP host privato raggiungibile o una rete condivisa; il suo loopback non è l’host Docker. Un proxy remoto deve usare una route privata/VPN fidata e firewall backend limitato al proxy. Abilita redirect HTTPS e limita l’accesso amministrativo. Il browser deve raggiungere il callback OAuth. Evita di registrare le query del callback nei log.
+
+Esempio tunnel SSH (da eseguire sul computer dopo il deploy):
+
+```bash
+ssh -N -o ExitOnForwardFailure=yes -L 127.0.0.1:8766:127.0.0.1:8766 user@docker-host
+```
+
+Esempio `.env` HTTPS (proxy sullo stesso host):
+
+```dotenv
+GB_PUBLIC_URL=https://backup.example.net
+GB_BIND=127.0.0.1
+GB_PORT=8766
+GB_DEFAULT_LANGUAGE=en
+```
+
+### 3. Prepara il backend archivio prima del deploy
+
+Scegli uno o più backend per gli account che aggiungerai. Mantieni lo stesso nome del progetto Compose e tutti gli override necessari per i futuri aggiornamenti. Il form web configura la destinazione *all’interno* del container o servizio remoto; non può montare autonomamente percorsi host o NFS. Il marker di identità `.gmail-backupper-volume` impedisce di adottare l’archivio di un altro account/istanza. Non puntare mai una nuova istanza a un archivio legacy esistente.
+
+#### 3A. Locale: volume gestito da Docker
+
+I Compose base montano il volume nominato `archive` su `/storage/local` in entrambi i servizi. Non servono file Compose o variabili aggiuntive. In seguito scegli **Locale**, e **Directory (Locale, NFS, SFTP)** = `gmail-backup`. La directory effettiva è `/storage/local/gmail-backup` nel volume Docker. Usa `docker volume inspect` o Portainer per identificare il volume del progetto; non presumere il percorso data-root di Docker.
+
+#### 3B. Locale: directory personalizzata sull’host Docker
+
+Per una **nuova destinazione vuota**, crea una directory host dedicata ed esistente (esempio `/backup/custom/gmail`). Con Docker rootful senza rimappatura user namespace, il comando seguente la crea con l’identità del servizio. Non eseguirlo su un archivio esistente per cambiarne la proprietà; verifica il mapping effettivo per installazioni rootless/user namespace. Non usare permessi di scrittura per tutti.
+
+```bash
+sudo install -d -m 0700 -o 10001 -g 10001 /backup/custom/gmail
+ls -ldn /backup/custom/gmail
+```
+
+Aggiungi a `.env` o alle variabili Portainer:
+
+```dotenv
+GB_ARCHIVE_PATH=/backup/custom/gmail
+```
+
+Seleziona `compose.local.yaml` come file Compose aggiuntivo (sezione 5). Sostituisce il mount archivio in **entrambi** i servizi `app` e `worker` con questa directory host assoluta, lasciando invariato `state:/data`. Il bind usa `create_host_path: false`: un percorso mancante provoca errore invece di creare silenziosamente un’altra directory. Assicurati che il filesystem host sia montato e disponibile prima dell’avvio. Impostare solo la variabile non basta: serve il file aggiuntivo. Per uno stack Compose editato manualmente integra il blocco seguente nella lista `volumes` esistente di entrambi i servizi, sostituendo solo `archive:/storage/local`:
+
+```yaml
+- type: bind
+      source: ${GB_ARCHIVE_PATH:?Set GB_ARCHIVE_PATH}
+      target: /storage/local
+      bind:
+        create_host_path: false
+```
+
+In seguito scegli **Locale**, directory `gmail-backup`. L’archivio host effettivo è `/backup/custom/gmail/gmail-backup`. Gli altri account possono usare directory sorelle nello stesso mount. Conserva marker e tutti gli oggetti/metadati. Su un’installazione già popolata è una migrazione di storage, non un normale aggiornamento: vedi sezione 10; non passare a una directory vuota né eliminare il volume originario.
+
+#### 3C. NFS / NAS
+
+1. Abilita NFS sul NAS, crea/seleziona un export dedicato (esempio `/GmailArchive`), autorizza solo l’IP sorgente effettivo dell’host Docker, consenti lettura/scrittura su LAN/VPN fidata. Usa NFSv4 su TCP 2049; mantieni root squash. Assegna a UID/GID `10001:10001` i diritti di scrittura/attraversamento oppure mappa tutti gli utenti a un’identità NAS dedicata autorizzata. Non modificare permessi di file estranei.
+2. Aggiungi queste variabili prima del deploy e seleziona `compose.nfs.yaml` come file Compose aggiuntivo. Il driver local di Docker monta un export NFSv4 hard in entrambi i container su `/storage/nfs`; la versione minor è negoziata. Un hard mount può bloccarsi durante un guasto fino al ritorno del server.
+
+```dotenv
+GB_NFS_SERVER=nas.example.net
+GB_NFS_EXPORT=/GmailArchive
+```
+
+3. Alternativa Compose manuale: aggiungi `nfs:/storage/nfs` ai mount condivisi (o entrambi i servizi) e integra questo volume nella mappa `volumes:` di primo livello, conservando `state` e `archive`:
+
+```yaml
+nfs:
+    driver: local
+    driver_opts:
+      type: nfs
+      o: "addr=192.0.2.20,nfsvers=4,rw,hard,timeo=600,retrans=2"
+      device: ":/GmailArchive"
+```
+
+Sostituisci indirizzo/export di esempio. In alternativa monta NFS persistentemente su Linux, verifica con `findmnt -T /mnt/gmail-nfs` e usa un bind del mount reale in **entrambi** i servizi su `/storage/nfs` con `create_host_path: false`. Predisponi l’ordine di avvio in modo che esista il mount NFS effettivo. Non usare più di un metodo di mount NFS; l’app rifiuta il fallback non NFS. Le opzioni driver di un volume Docker esistente potrebbero non cambiare automaticamente al redeploy; ispeziona il mount reale e pianifica la migrazione se necessaria.
+
+4. Dopo il deploy verifica il mount come in sezione 6; in seguito scegli **NFS (volume montato)**, directory `gmail-backupper` (relativa a `/storage/nfs`). Non si inseriscono password/IP NFS nella GUI.
+
+#### 3D. SFTP
+
+Prepara un server SSH/SFTP raggiungibile con account dedicato ristretto e parent privato scrivibile, es. `/backups` nel filesystem visibile via SFTP. Il chroot modifica la radice visibile. Il server deve supportare elenco, creazione directory, creazione/lettura/eliminazione file e `posix-rename@openssh.com` OpenSSH per la sostituzione atomica. Non serve un mount Docker; entrambi i servizi richiedono connettività in uscita. Preferisci una chiave dedicata; generala sulla macchina amministrativa fidata e installa solo la chiave pubblica sul server. Ottieni l’impronta effettiva della chiave host del server (non della chiave client) da console fidata o amministratore:
+
+```bash
+ssh-keygen -t ed25519 -f ~/.ssh/gmail-backupper-sftp
+# On the SFTP server / Sul server SFTP:
+ssh-keygen -lf /etc/ssh/ssh_host_ed25519_key.pub
+# From a trusted client / Da un client fidato:
+sftp -P 22 -i ~/.ssh/gmail-backupper-sftp backup-user@nas.example.net
+```
+
+Verifica che la chiave negoziata corrisponda alla fingerprint ottenuta indipendentemente; non accettare alla cieca il risultato di keyscan. Usa poi questi campi della GUI:
+
+| Campo | Esempio |
+| --- | --- |
+| Tipo di storage | SFTP |
+| Directory (Locale, NFS, SFTP) | `/backups/gmail-backupper` (directory assoluta visibile via SFTP) |
+| Server / Porta | `nas.example.net` / `22` |
+| Nome utente | `backup-user` |
+| Fingerprint SHA-256 della chiave host | `SHA256:...` verificata |
+| Autenticazione | Password o Chiave privata |
+| Password SFTP | solo per autenticazione password |
+| Chiave privata OpenSSH / PEM | testo completo chiave privata (supportati Ed25519, RSA, ECDSA) |
+| Passphrase della chiave (facoltativa) | solo se la chiave è cifrata |
+
+Usa una nuova directory vuota; lascia vuoti i campi S3. Inserisci segreti solo via HTTPS o tunnel SSH. L’app verifica la chiave fissata e testa lo storage; non aggirare il controllo. Una chiave host cambiata fa parte dell’identità della destinazione e può richiedere manutenzione/migrazione per archivi popolati.
+
+#### 3E. S3 / compatibile S3
+
+Prepara un bucket privato e un prefisso dedicato non vuoto (esempio `gmail-backupper`), endpoint HTTPS con certificato fidato, regione di firma e credenziali dedicate. Usa una policy a privilegio minimo del provider e blocca l’accesso pubblico. Entrambi i container richiedono HTTPS/DNS in uscita. Il backend usa SigV4, indirizzamento path-style, access/secret key esplicite (nessun campo session token), list/HEAD/get/put/delete e creazione condizionale (`If-None-Match: *`). Verifica SHA-256 scaricando i byte; ETag non è un checksum. L’app non esegue cifratura client-side. Usa cifratura storage e recupero indipendente secondo necessità. Per AWS in un bucket dedicato, esempio di policy (sostituisci bucket/prefisso):
+
+```json
+{
+  "Version": "2012-10-17",
+  "Statement": [
+    {"Effect": "Allow", "Action": "s3:ListBucket", "Resource": "arn:aws:s3:::example-gmail-archive"},
+    {"Effect": "Allow", "Action": ["s3:GetObject", "s3:PutObject", "s3:DeleteObject"], "Resource": "arn:aws:s3:::example-gmail-archive/gmail-backupper/*"}
+  ]
+}
+```
+
+ListBucket a livello bucket su bucket dedicato consente a HEAD di oggetti assenti di restituire 404 anziché 403 ambiguo. Bucket condivisi o policy KMS richiedono permessi specifici del provider; non ampliare l’accesso a oggetti estranei. Object Lock o retention possono confliggere con il probe; il versioning può conservare vecchie versioni. Verifica la compatibilità anziché presumere che tutti i servizi S3 si comportino allo stesso modo.
+
+| Campo | AWS | Servizio compatibile |
+| --- | --- | --- |
+| Tipo di storage | S3 / compatibile S3 | S3 / compatibile S3 |
+| Endpoint HTTPS (vuoto per AWS) | vuoto | `https://s3.example.net` (solo origine HTTPS) |
+| Regione | `eu-west-1` | regione di firma provider |
+| Bucket | `example-gmail-archive` | bucket privato reale |
+| Prefisso dedicato | `gmail-backupper` | `gmail-backupper` |
+| Access key / Secret key | credenziali dedicate | credenziali dedicate |
+
+Il campo Directory generico è ignorato per S3; usa il prefisso. Nessun path, query o credenziale nell’URL endpoint, niente HTTP o disattivazione TLS. Il wizard testa scrittura, rilettura, sostituzione ed eliminazione.
+
+### 4. Prepara Google OAuth prima del deploy
+
+Ogni proprietario fornisce il proprio client Google OAuth Web. Non usare mai la password Gmail nell’app.
+
+1. Apri [Google Cloud Console](https://console.cloud.google.com/) e crea/seleziona un progetto dedicato. Abilita [Gmail API](https://console.cloud.google.com/apis/library/gmail.googleapis.com).
+2. In [Google Auth Platform](https://console.cloud.google.com/auth/overview) configura Branding (nome, email supporto/contatto), Audience (External per Gmail personale; Internal solo per Workspace idoneo). In Testing aggiungi come utenti di test gli indirizzi Gmail che autorizzeranno.
+3. In Data Access configura `https://www.googleapis.com/auth/gmail.modify` (scope ristretto, necessario per lettura/ripristino; cancellazione automatica gestita disattivata). Segui policy Google su consenso/verifica e Workspace.
+4. In [Clients](https://console.cloud.google.com/auth/clients) crea **Web application**, non Desktop app. Aggiungi l’Authorized redirect URI esatto dall’origine scelta:
+
+| Deploy | Authorized redirect URI |
+| --- | --- |
+| Locale / tunnel SSH default | `http://localhost:8766/setup/oauth/callback` |
+| Esempio porta locale custom | `http://localhost:9876/setup/oauth/callback` |
+| Proxy HTTPS | `https://backup.example.net/setup/oauth/callback` |
+
+Schema, hostname, porta e path devono coincidere esattamente. Niente IP LAN non loopback o wildcard; non servono JavaScript origins per il flusso server-side. Conserva privatamente Client ID e Client secret per l’onboarding. Per app External in Testing, i refresh token con scope Gmail scadono normalmente dopo sette giorni. Segui la [guida OAuth server-side](https://developers.google.com/identity/protocols/oauth2/web-server) e [scadenza token](https://developers.google.com/identity/protocols/oauth2#expiration) di Google; `invalid_grant` può richiedere nuova autorizzazione.
+
+### 5. Scegli file Compose e valida configurazione prima del deploy
+
+Tutta la preparazione è ora completata. Per Docker Compose CLI su Linux, aggiungi il `COMPOSE_FILE` appropriato a `.env` (scegli una sola riga). Più backend possono coesistere se servono entrambi i mount locale e NFS. SFTP/S3 non richiedono override.
+
+| Storage | `COMPOSE_FILE` |
+| --- | --- |
+| Locale default / SFTP / S3 | `compose.yaml` |
+| Locale directory host custom | `compose.yaml:compose.local.yaml` |
+| NFS | `compose.yaml:compose.nfs.yaml` |
+| Locale custom + NFS | `compose.yaml:compose.local.yaml:compose.nfs.yaml` |
+
+I nomi progetto Compose definiscono i volumi nominati. Per una nuova installazione scegli un nome stabile (es. `COMPOSE_PROJECT_NAME=gmail-backupper` in `.env`). Per un’installazione esistente **mantieni il suo nome effettivo**, non l’esempio. Per directory custom verifica che esista, sia assoluta e accessibile all’identità del servizio; verifica export NAS e tutte le variabili. Esegui:
+
+```bash
+docker compose config --quiet
+docker compose config --services
+```
+
+Ispeziona se necessario i mount risolti con `docker compose config` (non pubblicare configurazioni contenenti segreti). In Portainer scegli **Stacks → Add stack → Git repository**, inserisci:
+
+| Campo | Valore |
+| --- | --- |
+| Repository URL | `https://github.com/fdm91github/gmail-backupper.git` |
+| Repository reference | `refs/tags/v1.1.0` |
+| Compose path | `compose.yaml` |
+| Additional paths | `compose.local.yaml` e/o `compose.nfs.yaml` se selezionati |
+| Environment variables | valori preparati nelle sezioni 2–3 |
+
+Se la versione Portainer non dispone di additional paths, incolla un Compose unificato con i mount esatti della sezione 3 in entrambi i servizi; conserva il resto delle definizioni base. Non impostare contemporaneamente volume driver NFS e bind NFS host per lo stesso target. Se l’endpoint non compila da Git, compila `gmail-backupper:1.1.0` sul Docker engine di destinazione con `docker compose -f compose.yaml build app worker`, poi usa `compose.portainer.yaml` come file primario, gli stessi override storage e `GB_IMAGE=gmail-backupper:1.1.0`. È un’immagine locale, non un riferimento Docker Hub. Non eseguire il deploy con un build path remoto ipotizzato.
+
+### 6. Esegui il deploy una volta, poi verifica entrambi i servizi
+
+Solo ora avvia i container. Da CLI usa la configurazione Compose selezionata in `.env`; da Portainer premi Deploy the stack. Per stack solo immagine locale usa `up -d --no-build` invece di `--build`.
+
+```bash
+docker compose up -d --build
+docker compose ps
+docker compose exec app python -c "import gmail_archive; print(gmail_archive.__version__)"
+docker compose exec worker python -c "import gmail_archive; print(gmail_archive.__version__)"
+```
+
+Attendi `1.1.0` in entrambi i servizi. Health restituisce `setup required` finché l’onboarding non è completo; il worker attende. In Portainer usa la **Console** di ciascun container (shell `/bin/sh`) per i comandi dopo `exec ...`. Per il mount custom Locale o NFS selezionato ripeti il seguente test nella console di entrambi i container. Imposta `root=/storage/local` per Locale custom, oppure `root=/storage/nfs` per NFS. Controlla mountinfo e permessi; per NFS il filesystem deve essere nfs/nfs4 e server/export quelli attesi. Un probe temporaneo privato testa scrittura, rinomina, lettura e rimozione senza toccare le email.
+
+```sh
+id
+root=/storage/local
+# For NFS / Per NFS: root=/storage/nfs
+grep " $root " /proc/self/mountinfo
+ls -ldn "$root"
+(
+  set -eu
+  umask 077
+  probe=$(mktemp -d "$root/.gb-probe.XXXXXXXX")
+  trap 'rm -f -- "$probe/test" "$probe/test-renamed"; rmdir -- "$probe"' EXIT
+  printf 'GMAIL_BACKUPPER_STORAGE_OK\n' > "$probe/test"
+  mv "$probe/test" "$probe/test-renamed"
+  cat "$probe/test-renamed"
+  stat -c '%u:%g %a %n' "$probe/test-renamed"
+)
+```
+
+Attendi `GMAIL_BACKUPPER_STORAGE_OK`, mode 600 e UID/GID del servizio o dell’owner NAS mappato. Per Locale custom conferma anche in Docker inspect la sorgente host assoluta prevista. Se qualcosa fallisce, fermati e correggi l’infrastruttura, non i permessi di dati estranei. Per SFTP/S3 il wizard esegue il probe remoto end-to-end. Controlla i log con `docker compose logs app worker` senza esporre segreti.
+
+### 7. Wizard di primo avvio
+
+1. Apri l’URL canonico scelto nella sezione 2 (avvia ora il tunnel SSH se necessario). Scegli **Italiano** in alto. Recupera il codice di primo avvio monouso (non viene stampato nei log):
+
+```bash
+docker compose exec app cat /data/bootstrap-token
+```
+
+2. In **Sblocca il setup**, inserisci **Codice di configurazione**, seleziona **Continua**. In Portainer esegui `cat /data/bootstrap-token` nella console web/app. Non condividere il codice.
+3. In **Amministratore**, scegli nome utente (lettere, cifre, punto, underscore o trattino) e password (12–256 caratteri). Confermala. Non esiste password di default. MFA si configura solo dopo il setup.
+4. In **Account Google**, inserisci indirizzo Gmail, Client ID e Client secret preparati prima. Conferma che l’URI mostrato coincida con Google Cloud.
+5. In **Destinazione del backup**, seleziona **Tipo di storage** e compila i campi della sezione 3. Per Locale/NFS inserisci una directory account relativa, non il mount host. Per SFTP/S3 usa credenziali remote e target dedicati. In **Pianificazione**, imposta **Orario giornaliero** (es. `03:45`) e **Fuso orario IANA** (es. `Europe/Rome`); lascia deselezionato **Abilita la sincronizzazione automatica giornaliera** fino a verifica riuscita.
+6. Seleziona **Salva e autorizza su Google**. Concedi il consenso per l’indirizzo Gmail esatto. Mantieni browser, URL canonico e tunnel. L’app verifica state, PKCE e identità account. In **Verifica e completa**, seleziona **Etichette da sincronizzare**; Bozze, Spam e Cestino sono escluse di default. Un messaggio con qualsiasi etichetta esclusa non viene scaricato. Le copie locali esistenti sono conservate quando disattivi etichette.
+7. Seleziona **Verifica storage e completa configurazione**. L’app inizializza il marker di identità e testa la destinazione. In caso di errore verifica permessi, credenziali, DNS, fingerprint o TLS; non eliminare mai un archivio esistente né resettare il database per superare il probe. Accedi al termine del setup. Controlla **Panoramica** e destinazione prevista, cancellazione automatica disattivata. Il completamento del setup non dimostra l’esistenza di un backup.
+
+### 8. MFA facoltativo dopo l’onboarding
+
+MFA protegge l’unico amministratore web locale (e tutti gli account Gmail collegati), non Google OAuth. L’accesso con sola password rimane disponibile finché l’amministratore non abilita esplicitamente MFA. Usa origine HTTPS configurata con cookie Secure oppure localhost tramite tunnel SSH. Mantieni sincronizzati gli orologi host e telefono.
+
+1. Accedi, apri **Sicurezza** nella barra laterale (link anche da **Impostazioni**), seleziona **Configura autenticazione a due fattori** e conferma la password amministratore.
+2. Scansiona il QR generato localmente con un’app TOTP standard (es. Google Authenticator, Microsoft Authenticator), oppure inserisci la chiave mostrata manualmente. Inserisci un codice a sei cifre valido entro 10 minuti e seleziona **Attiva autenticazione a due fattori**. La chiave non viene trasmessa a servizi QR esterni.
+3. Conserva in sicurezza i dieci **Codici di recupero**; ognuno è monouso, mostrato una sola volta e salvato solo come hash. Dopo l’abilitazione MFA le altre sessioni vengono revocate. Esci e accedi: prima password, poi codice dell’app o codice di recupero inutilizzato. Un codice già utilizzato nel suo intervallo temporale viene rifiutato; attendi un nuovo codice. La fase con sola password scade dopo cinque minuti e non accede ad account, download, ripristini o rotte OAuth. I ripetuti errori del secondo fattore sono limitati anche dopo riavvio. Le sessioni web hanno durata server-side di otto ore; il logout revoca la sessione corrente.
+4. Per disattivare o ruotare i codici di recupero, apri **Sicurezza**, inserisci password e secondo fattore valido, scegli **Genera nuovi codici di recupero** o **Disattiva autenticazione a due fattori**. Le altre sessioni vengono revocate; i nuovi codici sostituiscono i precedenti. Conserva `web-auth.sqlite3` nel backup privato di state; la chiave TOTP è sensibile.
+
+**Recupero locale di emergenza:** solo un amministratore autorizzato dell’host Docker con accesso al volume state privato può resettare MFA. Usa progetto Compose e override effettivi, arresta il servizio web ed esegui il comando di recupero locale; worker e archivi non vengono resettati. Disabilita esplicitamente MFA e invalida le sessioni web, non la password o i token Google. Configura nuovamente MFA dopo il login. Non eliminare il database sicurezza per aggirare MFA.
+
+```bash
+docker compose stop app
+docker compose run --rm --no-deps app python -m gmail_archive.mfa reset --confirm disable-mfa
+docker compose up -d app
+```
+
+### 9. Backup, gestione account e ripristino
+
+- **Primo backup:** controlla destinazione, capacità, worker, retention disattivata e piano di recupero indipendente. Seleziona **Backup completo** in **Panoramica**. **Sincronizza ora** passa anch’esso a completo se manca una baseline. **Storico** e dettaglio operazione si aggiornano ogni quattro secondi a pagina visibile; nessuna chiamata Gmail extra per il polling. Attendi **Completato**, controlla i contatori e scarica originali rappresentativi. Esegui **Verifica integrità** (SHA-256); poi una sync incrementale manuale e un ripristino controllato. Abilita la pianificazione giornaliera in **Impostazioni** solo dopo verifica riuscita. Un avvio tardivo dopo l’ora locale prevista può accodare subito il job del giorno. Un worker serializza i job tra account; un mount NFS hard indisponibile può ritardare gli altri.
+- **Account aggiuntivi:** **Account Gmail → Aggiungi account**. Usa un altro indirizzo; lascia vuoti entrambi i campi OAuth per riusare il client del primo (aggiungi utente test Google se necessario), oppure usa un client Web separato con stesso callback. Scegli directory/prefisso separato inizialmente vuoto, reinserisci credenziali SFTP/S3 se necessario e mantieni pianificazione disabilitata inizialmente. Seleziona **Aggiungi e autorizza su Google**. Controlla **Etichette**, backup completo, integrità e delta prima della pianificazione. Ogni account ha stato, token, catalogo, marker archivio, coda e pianificazione separati; il primo conserva i percorsi originali, gli aggiuntivi sotto `/data/accounts/<account-id>/`. URL per account isolano le schede; l’unico amministratore vede tutti gli account. Rimozione account e migrazione automatica non disponibili.
+- **Messaggi:** consulta/cerca, vedi anteprime sanitizzate (senza script o immagini remote), scarica EML originale o allegati dopo verifica. **Ripristina su Gmail** inserisce il messaggio verificato solo se tutti gli ID originali/ripristinati noti sono assenti; un messaggio nel Cestino esiste ancora. Il ripristino non invia mail. INSERT ambiguo blocca retry automatici. **Elimina copia locale** o eliminazione multipla (max 100 selezioni) modifica solo l’archivio locale e può essere irreversibile se Gmail non ha il messaggio. Etichette disabilitate conservano copie esistenti. Cancellazione automatica da Gmail indisponibile nelle installazioni gestite.
+- **Sincronizzazione incrementale:** la history Gmail descrive eventi dall’ultimo checkpoint. Un record `messagesDeleted` marca l’assenza remota conservando EML. Un GET 404 per copia locale attesa verificata, non bozza/non esclusa, registra `REMOTE_REMOVED` e prosegue. Copia attesa mancante/corrotta o errore ambiguo falliscono senza avanzare il cursore. Cursore history scaduto provoca full; ulteriori scansioni complete avvengono per policy etichette cambiata o intervallo default sette giorni. Non ignorare alla cieca i 404 né avanzare manualmente i checkpoint. Leggi la [documentazione sincronizzazione Gmail](https://developers.google.com/workspace/gmail/api/guides/sync). Contenuti email originali, nomi etichette e codici diagnostici non vengono tradotti.
+
+### 10. Aggiornamento, backup, migrazione e troubleshooting
+
+Per deploy 1.0.0 esistente **non** cambiare storage o nome stack solo per aggiornare. Completa job attivi/in coda, disabilita temporaneamente pianificazioni, arresta i servizi e crea backup coerente ristretto di tutto state e ogni archivio. Conserva immagine/tag originale, configurazione Compose, ambiente, mount NFS/locali e dati. Un cookie di sessione 1.0.0 non è una sessione server-side 1.1.0; accedi di nuovo dopo l’aggiornamento. MFA rimane disabilitato fino ad attivazione esplicita. Non serve wizard, reset catalogo o nuovo backup solo per aggiornare. Fissa il tag versione anziché seguire main. Esempio aggiornamento sorgente dallo stesso checkout esistente, mantenendo progetto/configurazione Compose:
+
+```bash
+docker compose stop app worker
+# Take a consistent state/archive backup now / Crea ora un backup coerente state/archivi
+git fetch --tags origin
+git checkout --detach v1.1.0
+docker compose config --quiet
+docker compose up -d --build
+```
+
+Per Portainer mantieni stack e mapping volumi esistenti e cambia il riferimento a `refs/tags/v1.1.0`. Verifica che entrambi i container usino davvero la versione ricompilata, health, login e integrità archivio. Riabilita le pianificazioni dopo i controlli. Non usare mai `docker compose down -v` sui dati di produzione. Con MFA attivo, il downgrade a versione senza MFA rimuove quella protezione; non esporre la vecchia app come normale rollback. Usa finestra di manutenzione privata, conserva state completo e database sicurezza e ripristina il backup precedente coerente solo se necessario. Testa il recupero indipendentemente.
+
+**Migrare volume locale popolato verso directory host:** non è automatico. Arresta entrambi i servizi, fai backup state e tutti gli archivi, identifica il volume vecchio effettivo con inspect container, copia tutto l’albero archivio inclusi marker di identità nascosti, oggetti e metadati nella nuova directory dedicata (conservando tutti i path relativi account e proprietà), confronta inventari file e SHA-256, verifica accesso UID/GID. Applica `compose.local.yaml` e `GB_ARCHIVE_PATH` solo dopo verifica; conserva volume vecchio intatto/in sola lettura per rollback. Non modificare identità archivio, path SQLite o destinazione account per forzare l’adozione. Avvia e verifica integrità di ogni account prima di riprendere i job. Se una verifica fallisce, ripristina mount precedente con stesso stato conservato. L’import del formato legacy è un’attività diversa e non è incluso.
+
+**Troubleshooting:**
+
+| Sintomo | Verifica |
+| --- | --- |
+| Host rifiutato / OAuth LAN indisponibile | Correggi `GB_PUBLIC_URL`, Host, porta, peer fidato e callback esatto. Avvia OAuth da localhost/tunnel canonico o origine HTTPS. |
+| OAuth 303 bloccato da CSP | Ricompila versione corrente; origine redirect form OAuth Google consentita solo nelle rotte setup/settings pertinenti. Non disabilitare CSP o CSRF. |
+| Probe storage fallisce | Ispeziona entrambi i mount, mapping UID, tipo NFS, connettività server, TLS, fingerprint SFTP fissata, permessi S3 e marker archivio. Non resettare state o eliminare marker. |
+| Login/MFA fallisce | Password corretta, orologio sincronizzato, TOTP nuovo inutilizzato o recovery code; attendi rate limit. Reset locale autorizzato solo come sezione 8. |
+| Backup fallisce | Controlla Storico, log worker ed errori API. Conserva dati/checkpoint; non resettare SQLite. |
+| Portainer mostra versione vecchia | Ricompila immagine locale sull’engine target e ricrea entrambi i servizi; il solo Git pull non basta. Conserva i volumi. |
+
+**Validazione sviluppo:** usa Python 3.13 e la suite di test, inclusi vettore RFC TOTP, replay/concorrenza, revoca sessione, recupero, isolamento account e localizzazione. CI verifica Compose e setup pulito; i test sintetici non certificano ogni provider esterno né combinazione browser/autenticatore reale. Esegui prove reali di recupero prima di fare affidamento sull’installazione.
+
+```bash
+python -m venv .venv
+source .venv/bin/activate
+python -m pip install -r requirements-dev.txt
+python -m pytest -q
+```
+
+Vedi [CHANGELOG.md](CHANGELOG.md), [SECURITY.md](SECURITY.md), [Releases](https://github.com/fdm91github/gmail-backupper/releases) e [Issues](https://github.com/fdm91github/gmail-backupper/issues). Segnala problemi di sicurezza privatamente; non allegare mai EML reali, credenziali, URL callback, cookie sessione o recovery code alle issue pubbliche.
