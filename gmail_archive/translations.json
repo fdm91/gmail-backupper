@@ -1,0 +1,2045 @@
+{
+  "(Il corpo HTML non contiene elementi visualizzabili dopo la sanitizzazione)": {
+    "en": "(No displayable HTML remains after sanitization)",
+    "es": "(No queda HTML visible después del filtrado)",
+    "fr": "(Aucun HTML affichable après filtrage)"
+  },
+  "(Nessun corpo visualizzabile)": {
+    "en": "(No displayable body)",
+    "es": "(Sin cuerpo visible)",
+    "fr": "(Aucun corps affichable)"
+  },
+  "(Senza oggetto)": {
+    "en": "(No subject)",
+    "es": "(Sin asunto)",
+    "fr": "(Sans objet)"
+  },
+  ", inclusi gli hardlink gestiti": {
+    "en": ", including managed hard links",
+    "es": ", incluidos los enlaces duros gestionados",
+    "fr": ", y compris les liens physiques gérés"
+  },
+  ". Destinazione scelta:": {
+    "en": ". Selected destination:",
+    "es": ". Destino seleccionado:",
+    "fr": ". Destination sélectionnée :"
+  },
+  ". Lo storico dettagliato viene conservato per 15 giorni.": {
+    "en": ". Detailed history is kept for 15 days.",
+    "es": ". El historial detallado se conserva durante 15 días.",
+    "fr": ". L’historique détaillé est conservé pendant 15 jours."
+  },
+  ". Non modifica Gmail. Se il messaggio non esiste più su Gmail, potresti perdere l'unica copia.": {
+    "en": ". Gmail is unchanged. If the message no longer exists on Gmail, you could lose the only copy.",
+    "es": ". Gmail no cambia. Si el mensaje ya no existe en Gmail, podrías perder la única copia.",
+    "fr": ". Gmail reste inchangé. Si le message n’existe plus sur Gmail, vous risquez de perdre l’unique copie."
+  },
+  "/ OPERAZIONE #": {
+    "en": "/ OPERATION #",
+    "es": "/ OPERACIÓN #",
+    "fr": "/ OPÉRATION #"
+  },
+  "1 · Sblocca il setup": {
+    "en": "1 · Unlock setup",
+    "es": "1 · Desbloquear configuración",
+    "fr": "1 · Déverrouiller la configuration"
+  },
+  "2 · Account, Google e storage": {
+    "en": "2 · Account, Google and storage",
+    "es": "2 · Cuenta, Google y almacenamiento",
+    "fr": "2 · Compte, Google et stockage"
+  },
+  "3 · Verifica e completa": {
+    "en": "3 · Verify and finish",
+    "es": "3 · Verificar y finalizar",
+    "fr": "3 · Vérifier et terminer"
+  },
+  "A": {
+    "en": "To",
+    "es": "Para",
+    "fr": "À"
+  },
+  "ANALIZZATE": {
+    "en": "EXAMINED",
+    "es": "ANALIZADOS",
+    "fr": "ANALYSÉS"
+  },
+  "ARCHIVIATA": {
+    "en": "ARCHIVED",
+    "es": "ARCHIVADO",
+    "fr": "ARCHIVÉ"
+  },
+  "Abilita Gmail API in Google Cloud, crea un client OAuth di tipo applicazione web e registra questo URI di reindirizzamento:": {
+    "en": "Enable Gmail API in Google Cloud, create a Web application OAuth client and register this redirect URI:",
+    "es": "Activa Gmail API en Google Cloud, crea un cliente OAuth de aplicación web y registra este URI de redirección:",
+    "fr": "Activez Gmail API dans Google Cloud, créez un client OAuth de type application Web et enregistrez cette URI de redirection :"
+  },
+  "Abilita la sincronizzazione automatica giornaliera": {
+    "en": "Enable daily automatic synchronization",
+    "es": "Activar sincronización automática diaria",
+    "fr": "Activer la synchronisation automatique quotidienne"
+  },
+  "Abilitata": {
+    "en": "Enabled",
+    "es": "Activada",
+    "fr": "Activé"
+  },
+  "Accedi": {
+    "en": "Sign in",
+    "es": "Iniciar sesión",
+    "fr": "Se connecter"
+  },
+  "Accedi a Gmail Backupper": {
+    "en": "Sign in to Gmail Backupper",
+    "es": "Inicia sesión en Gmail Backupper",
+    "fr": "Connectez-vous à Gmail Backupper"
+  },
+  "Access key": {
+    "en": "Access key",
+    "es": "Clave de acceso",
+    "fr": "Clé d’accès"
+  },
+  "Accesso HTTP solo su una rete fidata: password e sessioni non sono cifrate. HTTPS o tunnel SSH raccomandati.": {
+    "en": "Use HTTP only on a trusted network: passwords and sessions are not encrypted. HTTPS or an SSH tunnel is recommended.",
+    "es": "Usa HTTP solo en una red de confianza: las contraseñas y sesiones no están cifradas. Se recomienda HTTPS o un túnel SSH.",
+    "fr": "Utilisez HTTP uniquement sur un réseau de confiance : les mots de passe et sessions ne sont pas chiffrés. HTTPS ou un tunnel SSH est recommandé."
+  },
+  "Accesso · Gmail Backupper": {
+    "en": "Sign in · Gmail Backupper",
+    "es": "Iniciar sesión · Gmail Backupper",
+    "fr": "Connexion · Gmail Backupper"
+  },
+  "Account": {
+    "en": "Account",
+    "es": "Cuenta",
+    "fr": "Compte"
+  },
+  "Account Gmail": {
+    "en": "Gmail accounts",
+    "es": "Cuentas de Gmail",
+    "fr": "Comptes Gmail"
+  },
+  "Account Gmail non valido.": {
+    "en": "Invalid Gmail account.",
+    "es": "Cuenta Gmail no válida.",
+    "fr": "Compte Gmail invalide."
+  },
+  "Account Gmail · Gmail Backupper": {
+    "en": "Gmail accounts · Gmail Backupper",
+    "es": "Cuentas de Gmail · Gmail Backupper",
+    "fr": "Comptes Gmail · Gmail Backupper"
+  },
+  "Account Google": {
+    "en": "Google account",
+    "es": "Cuenta de Google",
+    "fr": "Compte Google"
+  },
+  "Account Google verificato:": {
+    "en": "Verified Google account:",
+    "es": "Cuenta de Google verificada:",
+    "fr": "Compte Google vérifié :"
+  },
+  "Account OAuth diverso da quello configurato": {
+    "en": "OAuth account differs from configured account",
+    "es": "La cuenta OAuth es distinta de la configurada",
+    "fr": "Le compte OAuth diffère du compte configuré"
+  },
+  "Account aggiunto. Controlla le etichette e avvia il primo backup completo.": {
+    "en": "Account added. Review labels and start the first full backup.",
+    "es": "Cuenta añadida. Revisa las etiquetas e inicia la primera copia completa.",
+    "fr": "Compte ajouté. Vérifiez les libellés et lancez la première sauvegarde complète."
+  },
+  "Account collegati": {
+    "en": "Connected accounts",
+    "es": "Cuentas conectadas",
+    "fr": "Comptes connectés"
+  },
+  "Account corrente": {
+    "en": "Current account",
+    "es": "Cuenta actual",
+    "fr": "Compte actuel"
+  },
+  "Account non aggiunto. Controlla indirizzo, autorizzazione Google, destinazione separata e permessi dello storage. L'archivio esistente non viene sostituito.": {
+    "en": "Account not added. Check the address, Google authorization, separate destination and storage permissions. The existing archive is not replaced.",
+    "es": "Cuenta no añadida. Comprueba la dirección, la autorización de Google, el destino independiente y los permisos. No se sustituye el archivo existente.",
+    "fr": "Compte non ajouté. Vérifiez l’adresse, l’autorisation Google, la destination distincte et les droits de stockage. L’archive existante n’est pas remplacée."
+  },
+  "Account non disponibile. Controllare la configurazione.": {
+    "en": "Account unavailable. Check configuration.",
+    "es": "Cuenta no disponible. Comprueba la configuración.",
+    "fr": "Compte indisponible. Vérifiez la configuration."
+  },
+  "Account:": {
+    "en": "Account:",
+    "es": "Cuenta:",
+    "fr": "Compte :"
+  },
+  "Aggiornamento automatico attivo (ogni 4 secondi).": {
+    "en": "Automatic updates active (every 4 seconds).",
+    "es": "Actualización automática activa (cada 4 segundos).",
+    "fr": "Actualisation automatique active (toutes les 4 secondes)."
+  },
+  "Aggiornamento automatico disponibile con JavaScript.": {
+    "en": "Automatic updates are available with JavaScript.",
+    "es": "Las actualizaciones automáticas requieren JavaScript.",
+    "fr": "Les actualisations automatiques sont disponibles avec JavaScript."
+  },
+  "Aggiornamento non disponibile. Nuovo tentativo automatico…": {
+    "en": "Update unavailable. Retrying automatically…",
+    "es": "Actualización no disponible. Reintento automático…",
+    "fr": "Actualisation indisponible. Nouvelle tentative automatique…"
+  },
+  "Aggiungi account": {
+    "en": "Add account",
+    "es": "Añadir cuenta",
+    "fr": "Ajouter un compte"
+  },
+  "Aggiungi e autorizza su Google": {
+    "en": "Add and authorize with Google",
+    "es": "Añadir y autorizar con Google",
+    "fr": "Ajouter et autoriser avec Google"
+  },
+  "Al prossimo backup verranno controllati tutti i messaggi, per applicare le nuove regole.": {
+    "en": "The next backup checks all messages to apply the new rules.",
+    "es": "La próxima copia comprobará todos los mensajes para aplicar las nuevas reglas.",
+    "fr": "La prochaine sauvegarde vérifiera tous les messages pour appliquer les nouvelles règles."
+  },
+  "Allegati": {
+    "en": "Attachments",
+    "es": "Adjuntos",
+    "fr": "Pièces jointes"
+  },
+  "Allegati inclusi": {
+    "en": "Including attachments",
+    "es": "Adjuntos incluidos",
+    "fr": "Pièces jointes comprises"
+  },
+  "Allegato non presente": {
+    "en": "Attachment not found",
+    "es": "Adjunto no encontrado",
+    "fr": "Pièce jointe introuvable"
+  },
+  "Allegato non valido": {
+    "en": "Invalid attachment",
+    "es": "Adjunto no válido",
+    "fr": "Pièce jointe invalide"
+  },
+  "Almeno un’etichetta del messaggio è esclusa. Per scaricarlo, includi le etichette interessate e avvia un backup completo.": {
+    "en": "At least one message label is excluded. To download it, include the relevant labels and start a full backup.",
+    "es": "Se excluye al menos una etiqueta del mensaje. Para descargarlo, incluye las etiquetas afectadas e inicia una copia completa.",
+    "fr": "Au moins un libellé du message est exclu. Pour le télécharger, incluez les libellés concernés et lancez une sauvegarde complète."
+  },
+  "Amministratore": {
+    "en": "Administrator",
+    "es": "Administrador",
+    "fr": "Administrateur"
+  },
+  "Analizzate": {
+    "en": "Examined",
+    "es": "Analizados",
+    "fr": "Analysés"
+  },
+  "Another setup or backup operation is running": {
+    "en": "Another setup or backup operation is running",
+    "es": "Hay otra configuración o copia en curso",
+    "fr": "Une autre configuration ou sauvegarde est en cours",
+    "it": "Un altro setup o backup è in corso"
+  },
+  "Anteprima EML non disponibile": {
+    "en": "EML preview unavailable",
+    "es": "Vista previa EML no disponible",
+    "fr": "Aperçu EML indisponible"
+  },
+  "Anteprima HTML email": {
+    "en": "HTML email preview",
+    "es": "Vista previa HTML del correo",
+    "fr": "Aperçu HTML de l’e-mail"
+  },
+  "Anteprima locale non disponibile": {
+    "en": "Local preview unavailable",
+    "es": "Vista previa local no disponible",
+    "fr": "Aperçu local indisponible"
+  },
+  "Anteprima protetta: script e contenuti remoti bloccati": {
+    "en": "Protected preview: scripts and remote content blocked",
+    "es": "Vista previa protegida: scripts y contenido remoto bloqueados",
+    "fr": "Aperçu protégé : scripts et contenu distant bloqués"
+  },
+  "Apri archivio": {
+    "en": "Open archive",
+    "es": "Abrir archivo",
+    "fr": "Ouvrir l’archive"
+  },
+  "Apri ↗": {
+    "en": "Open ↗",
+    "es": "Abrir ↗",
+    "fr": "Ouvrir ↗"
+  },
+  "Archive belongs to a different instance or account": {
+    "en": "Archive belongs to a different instance or account",
+    "es": "El archivo pertenece a otra instancia o cuenta",
+    "fr": "L’archive appartient à une autre instance ou un autre compte",
+    "it": "L’archivio appartiene a un’altra istanza o account"
+  },
+  "Archive directory is not on NFS": {
+    "en": "Archive directory is not on NFS",
+    "es": "El directorio del archivo no está en NFS",
+    "fr": "Le répertoire d’archive n’est pas sur NFS",
+    "it": "La directory archivio non risiede su NFS"
+  },
+  "Archive identity marker missing": {
+    "en": "Archive identity marker missing",
+    "es": "Falta el marcador de identidad del archivo",
+    "fr": "Marqueur d’identité de l’archive absent",
+    "it": "Marker di identità archivio mancante"
+  },
+  "Archive identity mismatch": {
+    "en": "Archive identity mismatch",
+    "es": "La identidad del archivo no coincide",
+    "fr": "Identité de l’archive non correspondante",
+    "it": "Identità archivio non corrispondente"
+  },
+  "Archive object exceeds maximum size": {
+    "en": "Archive object exceeds maximum size",
+    "es": "El objeto de archivo supera el tamaño máximo",
+    "fr": "L’objet d’archive dépasse la taille maximale",
+    "it": "Oggetto archivio troppo grande"
+  },
+  "Archiviata": {
+    "en": "Archived",
+    "es": "Archivado",
+    "fr": "Archivé"
+  },
+  "Archiviati": {
+    "en": "Archived",
+    "es": "Archivados",
+    "fr": "Archivés"
+  },
+  "Attendere la fine dei processi in coda o in esecuzione.": {
+    "en": "Wait for queued or running operations to finish.",
+    "es": "Espera a que terminen las operaciones en cola o en curso.",
+    "fr": "Attendez la fin des opérations en attente ou en cours."
+  },
+  "Attiva": {
+    "en": "Enabled",
+    "es": "Activada",
+    "fr": "Activée"
+  },
+  "Attiva autenticazione a due fattori": {
+    "en": "Enable two-factor authentication",
+    "es": "Activar autenticación de dos factores",
+    "fr": "Activer l’authentification à deux facteurs"
+  },
+  "Autenticazione": {
+    "en": "Authentication",
+    "es": "Autenticación",
+    "fr": "Authentification"
+  },
+  "Autenticazione a due fattori": {
+    "en": "Two-factor authentication",
+    "es": "Autenticación de dos factores",
+    "fr": "Authentification à deux facteurs"
+  },
+  "Autenticazione a due fattori · Gmail Backupper": {
+    "en": "Two-factor authentication · Gmail Backupper",
+    "es": "Autenticación de dos factores · Gmail Backupper",
+    "fr": "Authentification à deux facteurs · Gmail Backupper"
+  },
+  "Autorizza di nuovo su Google": {
+    "en": "Reauthorize with Google",
+    "es": "Volver a autorizar con Google",
+    "fr": "Réautoriser avec Google"
+  },
+  "Autorizzazione Google": {
+    "en": "Google authorization",
+    "es": "Autorización de Google",
+    "fr": "Autorisation Google"
+  },
+  "Autorizzazione Google non completata. Verifica le credenziali OAuth, il consenso e l'account Gmail, poi riprova.": {
+    "en": "Google authorization incomplete. Check OAuth credentials, consent and the Gmail account, then retry.",
+    "es": "Autorización de Google incompleta. Comprueba las credenciales OAuth, el consentimiento y la cuenta Gmail; vuelve a intentarlo.",
+    "fr": "Autorisation Google incomplète. Vérifiez les identifiants OAuth, le consentement et le compte Gmail, puis réessayez."
+  },
+  "Autorizzazione Google rinnovata.": {
+    "en": "Google authorization renewed.",
+    "es": "Autorización de Google renovada.",
+    "fr": "Autorisation Google renouvelée."
+  },
+  "Autorizzazione non rinnovata. Verifica le credenziali e attendi la fine di eventuali processi attivi.": {
+    "en": "Authorization not renewed. Check credentials and wait for active jobs to finish.",
+    "es": "Autorización no renovada. Comprueba las credenciales y espera a que terminen las tareas activas.",
+    "fr": "Autorisation non renouvelée. Vérifiez les identifiants et attendez la fin des tâches actives."
+  },
+  "Avvio": {
+    "en": "Started",
+    "es": "Inicio",
+    "fr": "Début"
+  },
+  "Avviso": {
+    "en": "Warning",
+    "es": "Aviso",
+    "fr": "Avertissement"
+  },
+  "Azioni locali": {
+    "en": "Local actions",
+    "es": "Acciones locales",
+    "fr": "Actions locales"
+  },
+  "Backup completo": {
+    "en": "Full backup",
+    "es": "Copia completa",
+    "fr": "Sauvegarde complète"
+  },
+  "Bucket": {
+    "en": "Bucket",
+    "es": "Bucket",
+    "fr": "Compartiment"
+  },
+  "Byte scaricati": {
+    "en": "Downloaded bytes",
+    "es": "Bytes descargados",
+    "fr": "Octets téléchargés"
+  },
+  "CANCELLAZIONE AUTOMATICA CONFIGURATA": {
+    "en": "AUTOMATIC DELETION CONFIGURED",
+    "es": "ELIMINACIÓN AUTOMÁTICA CONFIGURADA",
+    "fr": "SUPPRESSION AUTOMATIQUE CONFIGURÉE"
+  },
+  "CANCELLAZIONE AUTOMATICA DISATTIVATA": {
+    "en": "AUTOMATIC DELETION DISABLED",
+    "es": "ELIMINACIÓN AUTOMÁTICA DESACTIVADA",
+    "fr": "SUPPRESSION AUTOMATIQUE DÉSACTIVÉE"
+  },
+  "Cambia account": {
+    "en": "Switch account",
+    "es": "Cambiar de cuenta",
+    "fr": "Changer de compte"
+  },
+  "Cambia sincronizzazione etichetta": {
+    "en": "Toggle label synchronization",
+    "es": "Cambiar sincronización de etiqueta",
+    "fr": "Modifier la synchronisation du libellé"
+  },
+  "Cancellazione automatica da Gmail": {
+    "en": "Automatic deletion from Gmail",
+    "es": "Eliminación automática de Gmail",
+    "fr": "Suppression automatique sur Gmail"
+  },
+  "Cancellazione locale accodata. Verrà eseguita senza modificare Gmail; aggiorna questa pagina dopo il completamento.": {
+    "en": "Local deletion queued. It will run without changing Gmail; refresh this page when it finishes.",
+    "es": "Eliminación local en cola. Se ejecutará sin modificar Gmail; actualiza esta página al terminar.",
+    "fr": "Suppression locale en attente. Elle s’effectuera sans modifier Gmail ; actualisez cette page à la fin."
+  },
+  "Cancellazione multipla di": {
+    "en": "Batch deletion of",
+    "es": "Eliminación múltiple de",
+    "fr": "Suppression groupée de"
+  },
+  "Cerca": {
+    "en": "Search",
+    "es": "Buscar",
+    "fr": "Rechercher"
+  },
+  "Cerca ID, oggetto o mittente…": {
+    "en": "Search ID, subject or sender…",
+    "es": "Buscar ID, asunto o remitente…",
+    "fr": "Rechercher ID, objet ou expéditeur…"
+  },
+  "Cestino": {
+    "en": "Trash",
+    "es": "Papelera",
+    "fr": "Corbeille"
+  },
+  "Chiave privata": {
+    "en": "Private key",
+    "es": "Clave privada",
+    "fr": "Clé privée"
+  },
+  "Chiave privata OpenSSH / PEM": {
+    "en": "OpenSSH / PEM private key",
+    "es": "Clave privada OpenSSH / PEM",
+    "fr": "Clé privée OpenSSH / PEM"
+  },
+  "Client ID": {
+    "en": "Client ID",
+    "es": "ID de cliente",
+    "fr": "ID client"
+  },
+  "Client ID (facoltativo)": {
+    "en": "Client ID (optional)",
+    "es": "ID de cliente (opcional)",
+    "fr": "ID client (facultatif)"
+  },
+  "Client secret": {
+    "en": "Client secret",
+    "es": "Secreto del cliente",
+    "fr": "Secret client"
+  },
+  "Client secret (facoltativo)": {
+    "en": "Client secret (optional)",
+    "es": "Secreto del cliente (opcional)",
+    "fr": "Secret client (facultatif)"
+  },
+  "Codice QR di configurazione TOTP": {
+    "en": "TOTP enrollment QR code",
+    "es": "Código QR de configuración TOTP",
+    "fr": "Code QR de configuration TOTP"
+  },
+  "Codice a 6 cifre": {
+    "en": "6-digit code",
+    "es": "Código de 6 dígitos",
+    "fr": "Code à 6 chiffres"
+  },
+  "Codice di configurazione": {
+    "en": "Setup code",
+    "es": "Código de configuración",
+    "fr": "Code de configuration"
+  },
+  "Codice di configurazione non valido.": {
+    "en": "Invalid setup code.",
+    "es": "Código de configuración no válido.",
+    "fr": "Code de configuration invalide."
+  },
+  "Codice di verifica o di recupero": {
+    "en": "Verification or recovery code",
+    "es": "Código de verificación o recuperación",
+    "fr": "Code de vérification ou de récupération"
+  },
+  "Codice non valido, già usato o troppi tentativi. Riprova o accedi nuovamente.": {
+    "en": "Invalid or reused code, or too many attempts. Try again or sign in again.",
+    "es": "Código no válido, reutilizado o demasiados intentos. Reintenta o inicia sesión de nuevo.",
+    "fr": "Code invalide, déjà utilisé ou trop de tentatives. Réessayez ou reconnectez-vous."
+  },
+  "Codici di recupero": {
+    "en": "Recovery codes",
+    "es": "Códigos de recuperación",
+    "fr": "Codes de récupération"
+  },
+  "Compila soltanto i campi relativi alla destinazione scelta. Usa una cartella o un prefisso dedicato e inizialmente vuoto.": {
+    "en": "Fill in only the fields for the selected destination. Use a dedicated, initially empty folder or prefix.",
+    "es": "Rellena solo los campos del destino seleccionado. Usa una carpeta o prefijo dedicado e inicialmente vacío.",
+    "fr": "Renseignez uniquement les champs de la destination choisie. Utilisez un dossier ou préfixe dédié, initialement vide."
+  },
+  "Completato": {
+    "en": "Completed",
+    "es": "Completado",
+    "fr": "Terminé"
+  },
+  "Completato con avvisi": {
+    "en": "Completed with warnings",
+    "es": "Completado con avisos",
+    "fr": "Terminé avec avertissements"
+  },
+  "Completo": {
+    "en": "Full",
+    "es": "Completo",
+    "fr": "Complète"
+  },
+  "Conferma esplicita mancante: nessun file è stato eliminato.": {
+    "en": "Explicit confirmation missing: no files deleted.",
+    "es": "Falta confirmación explícita: no se eliminó ningún archivo.",
+    "fr": "Confirmation explicite manquante : aucun fichier supprimé."
+  },
+  "Conferma esplicita mancante: nessun ripristino Gmail è stato accodato.": {
+    "en": "Explicit confirmation missing: no Gmail restore queued.",
+    "es": "Falta confirmación explícita: no se puso en cola ninguna restauración de Gmail.",
+    "fr": "Confirmation explicite manquante : aucune restauration Gmail mise en attente."
+  },
+  "Conferma mancante: nessuna copia locale è stata eliminata.": {
+    "en": "Confirmation missing: no local copies deleted.",
+    "es": "Falta confirmación: no se eliminó ninguna copia local.",
+    "fr": "Confirmation manquante : aucune copie locale supprimée."
+  },
+  "Conferma password": {
+    "en": "Confirm password",
+    "es": "Confirmar contraseña",
+    "fr": "Confirmer le mot de passe"
+  },
+  "Confermo di eliminare solo la copia locale": {
+    "en": "I confirm deletion of the local copy only",
+    "es": "Confirmo la eliminación solo de la copia local",
+    "fr": "Je confirme la suppression de la copie locale uniquement"
+  },
+  "Confermo di voler ripristinare questa email sul mio account Gmail": {
+    "en": "I confirm that I want to restore this email to my Gmail account",
+    "es": "Confirmo que quiero restaurar este correo en mi cuenta de Gmail",
+    "fr": "Je confirme vouloir restaurer cet e-mail dans mon compte Gmail"
+  },
+  "Confermo la cancellazione delle copie locali selezionate": {
+    "en": "I confirm deletion of the selected local copies",
+    "es": "Confirmo la eliminación de las copias locales seleccionadas",
+    "fr": "Je confirme la suppression des copies locales sélectionnées"
+  },
+  "Configura autenticazione a due fattori": {
+    "en": "Set up two-factor authentication",
+    "es": "Configurar autenticación de dos factores",
+    "fr": "Configurer l’authentification à deux facteurs"
+  },
+  "Configurazione backup": {
+    "en": "Backup configuration",
+    "es": "Configuración de copia",
+    "fr": "Configuration de sauvegarde"
+  },
+  "Configurazione non completata. Verificare destinazione, permessi e credenziali.": {
+    "en": "Setup incomplete. Check destination, permissions and credentials.",
+    "es": "Configuración incompleta. Comprueba el destino, permisos y credenciales.",
+    "fr": "Configuration incomplète. Vérifiez la destination, les droits et les identifiants."
+  },
+  "Configurazione non gestita dalla GUI": {
+    "en": "Configuration not managed by the web interface",
+    "es": "Configuración no gestionada por la interfaz web",
+    "fr": "Configuration non gérée par l’interface Web"
+  },
+  "Configurazione non valida. Controllare i campi, le credenziali e il fuso orario.": {
+    "en": "Invalid configuration. Check fields, credentials and time zone.",
+    "es": "Configuración no válida. Comprueba los campos, las credenciales y la zona horaria.",
+    "fr": "Configuration invalide. Vérifiez les champs, les identifiants et le fuseau horaire."
+  },
+  "Configurazione scaduta o non valida.": {
+    "en": "Setup expired or invalid.",
+    "es": "Configuración caducada o no válida.",
+    "fr": "Configuration expirée ou invalide."
+  },
+  "Configurazione verificata e salvata. Le modifiche valgono dalla prossima operazione.": {
+    "en": "Configuration verified and saved. Changes apply from the next operation.",
+    "es": "Configuración verificada y guardada. Los cambios se aplican desde la próxima operación.",
+    "fr": "Configuration vérifiée et enregistrée. Les modifications s’appliquent à la prochaine opération."
+  },
+  "Conserva questi codici in un luogo sicuro. Ciascun codice funziona una sola volta e non verrà mostrato nuovamente.": {
+    "en": "Keep these codes in a safe place. Each code works only once and will not be displayed again.",
+    "es": "Guarda estos códigos en un lugar seguro. Cada código funciona una sola vez y no volverá a mostrarse.",
+    "fr": "Conservez ces codes dans un endroit sûr. Chaque code ne fonctionne qu’une fois et ne sera plus affiché."
+  },
+  "Contenuto email": {
+    "en": "Email content",
+    "es": "Contenido del correo",
+    "fr": "Contenu de l’e-mail"
+  },
+  "Continua": {
+    "en": "Continue",
+    "es": "Continuar",
+    "fr": "Continuer"
+  },
+  "Controlla l’integrità delle email già archiviate": {
+    "en": "Check the integrity of archived messages",
+    "es": "Comprueba la integridad de los mensajes archivados",
+    "fr": "Vérifiez l’intégrité des messages archivés"
+  },
+  "Controlla tutti i messaggi Gmail, riutilizzando le copie esistenti": {
+    "en": "Check all Gmail messages, reusing existing copies",
+    "es": "Comprueba todos los mensajes de Gmail reutilizando las copias existentes",
+    "fr": "Vérifiez tous les messages Gmail en réutilisant les copies existantes"
+  },
+  "Credenziali non valide.": {
+    "en": "Invalid credentials.",
+    "es": "Credenciales no válidas.",
+    "fr": "Identifiants invalides."
+  },
+  "DIMENSIONE ARCHIVIO": {
+    "en": "ARCHIVE SIZE",
+    "es": "TAMAÑO DEL ARCHIVO",
+    "fr": "TAILLE DE L’ARCHIVE"
+  },
+  "Da": {
+    "en": "From",
+    "es": "De",
+    "fr": "De"
+  },
+  "Data Gmail": {
+    "en": "Gmail date",
+    "es": "Fecha de Gmail",
+    "fr": "Date Gmail"
+  },
+  "Data del messaggio": {
+    "en": "Message date",
+    "es": "Fecha del mensaje",
+    "fr": "Date du message"
+  },
+  "Destinazione": {
+    "en": "Destination",
+    "es": "Destino",
+    "fr": "Destination"
+  },
+  "Destinazione archivio": {
+    "en": "Archive destination",
+    "es": "Destino del archivo",
+    "fr": "Destination de l’archive"
+  },
+  "Destinazione bloccata dopo il primo processo: serve una migrazione esplicita.": {
+    "en": "Destination locked after the first operation: explicit migration required.",
+    "es": "Destino bloqueado después de la primera operación: se requiere migración explícita.",
+    "fr": "Destination verrouillée après la première opération : migration explicite requise."
+  },
+  "Destinazione del backup": {
+    "en": "Backup destination",
+    "es": "Destino de la copia",
+    "fr": "Destination de sauvegarde"
+  },
+  "Dettagli ↗": {
+    "en": "Details ↗",
+    "es": "Detalles ↗",
+    "fr": "Détails ↗"
+  },
+  "Dettaglio": {
+    "en": "Detail",
+    "es": "Detalle",
+    "fr": "Détail"
+  },
+  "Dimensione": {
+    "en": "Size",
+    "es": "Tamaño",
+    "fr": "Taille"
+  },
+  "Directory (Locale, NFS, SFTP)": {
+    "en": "Directory (Local, NFS, SFTP)",
+    "es": "Directorio (Local, NFS, SFTP)",
+    "fr": "Répertoire (Local, NFS, SFTP)"
+  },
+  "Disattiva autenticazione a due fattori": {
+    "en": "Disable two-factor authentication",
+    "es": "Desactivar autenticación de dos factores",
+    "fr": "Désactiver l’authentification à deux facteurs"
+  },
+  "Disattivata": {
+    "en": "Disabled",
+    "es": "Desactivada",
+    "fr": "Désactivée"
+  },
+  "Disattivata in questa versione.": {
+    "en": "Disabled in this version.",
+    "es": "Desactivada en esta versión.",
+    "fr": "Désactivée dans cette version."
+  },
+  "ELIMINATA LOCALMENTE": {
+    "en": "DELETED LOCALLY",
+    "es": "ELIMINADO LOCALMENTE",
+    "fr": "SUPPRIMÉ LOCALEMENT"
+  },
+  "EMAIL ARCHIVIATE": {
+    "en": "ARCHIVED EMAILS",
+    "es": "CORREOS ARCHIVADOS",
+    "fr": "E-MAILS ARCHIVÉS"
+  },
+  "EML locale non disponibile": {
+    "en": "Local EML unavailable",
+    "es": "EML local no disponible",
+    "fr": "EML local indisponible"
+  },
+  "ERRORI": {
+    "en": "ERRORS",
+    "es": "ERRORES",
+    "fr": "ERREURS"
+  },
+  "Elimina copia locale": {
+    "en": "Delete local copy",
+    "es": "Eliminar copia local",
+    "fr": "Supprimer la copie locale"
+  },
+  "Elimina la copia sincronizzata": {
+    "en": "Delete synchronized copy",
+    "es": "Eliminar copia sincronizada",
+    "fr": "Supprimer la copie synchronisée"
+  },
+  "Elimina selezionate": {
+    "en": "Delete selected",
+    "es": "Eliminar seleccionados",
+    "fr": "Supprimer la sélection"
+  },
+  "Eliminata": {
+    "en": "Deleted",
+    "es": "Eliminado",
+    "fr": "Supprimé"
+  },
+  "Eliminati localmente": {
+    "en": "Deleted locally",
+    "es": "Eliminados localmente",
+    "fr": "Supprimés localement"
+  },
+  "Eliminazione di più copie locali": {
+    "en": "Delete multiple local copies",
+    "es": "Eliminar varias copias locales",
+    "fr": "Supprimer plusieurs copies locales"
+  },
+  "Endpoint HTTPS (vuoto per AWS)": {
+    "en": "HTTPS endpoint (blank for AWS)",
+    "es": "Endpoint HTTPS (vacío para AWS)",
+    "fr": "Point d’accès HTTPS (vide pour AWS)"
+  },
+  "Errore": {
+    "en": "Error",
+    "es": "Error",
+    "fr": "Erreur"
+  },
+  "Errori": {
+    "en": "Errors",
+    "es": "Errores",
+    "fr": "Erreurs"
+  },
+  "Esci ↗": {
+    "en": "Sign out ↗",
+    "es": "Cerrar sesión ↗",
+    "fr": "Déconnexion ↗"
+  },
+  "Esclusa": {
+    "en": "Excluded",
+    "es": "Excluida",
+    "fr": "Exclu"
+  },
+  "Esclusa per etichetta": {
+    "en": "Excluded by label",
+    "es": "Excluido por etiqueta",
+    "fr": "Exclu par libellé"
+  },
+  "Esclusi per etichetta": {
+    "en": "Excluded by label",
+    "es": "Excluidos por etiqueta",
+    "fr": "Exclus par libellé"
+  },
+  "Esclusioni": {
+    "en": "Exclusions",
+    "es": "Exclusiones",
+    "fr": "Exclusions"
+  },
+  "Esecuzione non presente o oltre la retention di 15 giorni": {
+    "en": "Operation not found or older than 15 days",
+    "es": "Operación no encontrada o de más de 15 días",
+    "fr": "Opération introuvable ou datant de plus de 15 jours"
+  },
+  "Esiste già un operazione in coda o in esecuzione. La cancellazione locale non è stata accodata.": {
+    "en": "An operation is already queued or running. Local deletion was not queued.",
+    "es": "Ya hay una operación en cola o en curso. La eliminación local no se ha puesto en cola.",
+    "fr": "Une opération est déjà en attente ou en cours. La suppression locale n’a pas été mise en attente."
+  },
+  "Esiste già un operazione in coda o in esecuzione. La cancellazione multipla non è stata accodata.": {
+    "en": "An operation is already queued or running. Batch deletion was not queued.",
+    "es": "Ya hay una operación en cola o en curso. La eliminación múltiple no se puso en cola.",
+    "fr": "Une opération est déjà en attente ou en cours. La suppression groupée n’a pas été mise en attente."
+  },
+  "Esiste già una sincronizzazione in attesa o in esecuzione.": {
+    "en": "A synchronization is already queued or running.",
+    "es": "Ya hay una sincronización en cola o en curso.",
+    "fr": "Une synchronisation est déjà en attente ou en cours."
+  },
+  "Esito": {
+    "en": "Result",
+    "es": "Resultado",
+    "fr": "Résultat"
+  },
+  "Etichetta esclusa. Le email già archiviate vengono conservate.": {
+    "en": "Label excluded. Existing archived emails are preserved.",
+    "es": "Etiqueta excluida. Se conservan los correos archivados.",
+    "fr": "Libellé exclu. Les e-mails archivés sont conservés."
+  },
+  "Etichetta esclusa: rimozione delle copie locali in coda. Gmail non viene modificato.": {
+    "en": "Label excluded: local copy deletion queued. Gmail is unchanged.",
+    "es": "Etiqueta excluida: eliminación local en cola. Gmail no cambia.",
+    "fr": "Libellé exclu : suppression des copies locales en attente. Gmail reste inchangé."
+  },
+  "Etichetta inclusa. Il prossimo backup completo recupererà i messaggi ammessi dalle regole.": {
+    "en": "Label included. The next full backup retrieves eligible messages.",
+    "es": "Etiqueta incluida. La próxima copia completa recuperará los mensajes permitidos.",
+    "fr": "Libellé inclus. La prochaine sauvegarde complète récupérera les messages admissibles."
+  },
+  "Etichetta non presente nel catalogo Gmail.": {
+    "en": "Label not found in the Gmail catalog.",
+    "es": "Etiqueta no encontrada en el catálogo de Gmail.",
+    "fr": "Libellé absent du catalogue Gmail."
+  },
+  "Etichette": {
+    "en": "Labels",
+    "es": "Etiquetas",
+    "fr": "Libellés"
+  },
+  "Etichette da sincronizzare": {
+    "en": "Labels to synchronize",
+    "es": "Etiquetas que sincronizar",
+    "fr": "Libellés à synchroniser"
+  },
+  "Etichette rilevate": {
+    "en": "Detected labels",
+    "es": "Etiquetas detectadas",
+    "fr": "Libellés détectés"
+  },
+  "Etichette · Gmail Backupper": {
+    "en": "Labels · Gmail Backupper",
+    "es": "Etiquetas · Gmail Backupper",
+    "fr": "Libellés · Gmail Backupper"
+  },
+  "Eventi dettagliati": {
+    "en": "Detailed events",
+    "es": "Eventos detallados",
+    "fr": "Événements détaillés"
+  },
+  "Existing catalog found; refusing reset": {
+    "en": "Existing catalog found; refusing reset",
+    "es": "Se encontró un catálogo existente; no se restablecerá",
+    "fr": "Catalogue existant détecté ; réinitialisation refusée",
+    "it": "Catalogo esistente rilevato; reset rifiutato"
+  },
+  "Fallito": {
+    "en": "Failed",
+    "es": "Fallido",
+    "fr": "Échec"
+  },
+  "Fine": {
+    "en": "Finished",
+    "es": "Fin",
+    "fr": "Fin"
+  },
+  "Fingerprint SHA-256 della chiave host": {
+    "en": "Host key SHA-256 fingerprint",
+    "es": "Huella SHA-256 de la clave del servidor",
+    "fr": "Empreinte SHA-256 de la clé hôte"
+  },
+  "Fuso orario IANA": {
+    "en": "IANA time zone",
+    "es": "Zona horaria IANA",
+    "fr": "Fuseau horaire IANA"
+  },
+  "Fuso orario non valido.": {
+    "en": "Invalid time zone.",
+    "es": "Zona horaria no válida.",
+    "fr": "Fuseau horaire invalide."
+  },
+  "Genera nuovi codici di recupero": {
+    "en": "Generate new recovery codes",
+    "es": "Generar nuevos códigos de recuperación",
+    "fr": "Générer de nouveaux codes de récupération"
+  },
+  "Gestisci gli account e apri il relativo archivio. Ogni account ha un catalogo, un'autorizzazione e una pianificazione indipendenti.": {
+    "en": "Manage accounts and open their archives. Each account has its own catalog, authorization and schedule.",
+    "es": "Gestiona las cuentas y abre sus archivos. Cada cuenta tiene su propio catálogo, autorización y horario.",
+    "fr": "Gérez les comptes et ouvrez leurs archives. Chaque compte possède son catalogue, son autorisation et sa planification."
+  },
+  "Gmail API unavailable or authorized account differs": {
+    "en": "Gmail API unavailable or authorized account differs",
+    "es": "API de Gmail no disponible o cuenta autorizada distinta",
+    "fr": "API Gmail indisponible ou compte autorisé différent",
+    "it": "Gmail API non disponibile o account autorizzato diverso"
+  },
+  "Gmail Backupper è attivo. Google non accetta un indirizzo IP di rete locale come callback OAuth.": {
+    "en": "Gmail Backupper is running. Google does not accept a local network IP address as an OAuth callback.",
+    "es": "Gmail Backupper está en ejecución. Google no acepta una IP de red local como retorno OAuth.",
+    "fr": "Gmail Backupper fonctionne. Google n’accepte pas une adresse IP du réseau local comme URL de retour OAuth."
+  },
+  "Gmail non viene modificato": {
+    "en": "Gmail is unchanged",
+    "es": "Gmail no cambia",
+    "fr": "Gmail reste inchangé"
+  },
+  "Google authorization failed; restart OAuth setup": {
+    "en": "Google authorization failed; restart OAuth setup",
+    "es": "Falló la autorización de Google; reinicia OAuth",
+    "fr": "Échec de l’autorisation Google ; recommencez OAuth",
+    "it": "Autorizzazione Google fallita; ripeti OAuth"
+  },
+  "Google did not grant offline Gmail access": {
+    "en": "Google did not grant offline Gmail access",
+    "es": "Google no concedió acceso sin conexión a Gmail",
+    "fr": "Google n’a pas accordé l’accès hors connexion à Gmail",
+    "it": "Google non ha concesso accesso offline a Gmail"
+  },
+  "ID Gmail": {
+    "en": "Gmail ID",
+    "es": "ID de Gmail",
+    "fr": "ID Gmail"
+  },
+  "ID messaggio non valido": {
+    "en": "Invalid message ID",
+    "es": "ID de mensaje no válido",
+    "fr": "ID de message invalide"
+  },
+  "Identità archivio non corrispondente.": {
+    "en": "Archive identity mismatch.",
+    "es": "La identidad del archivo no coincide.",
+    "fr": "Identité de l’archive non correspondante."
+  },
+  "Il catalogo etichette non è ancora disponibile.": {
+    "en": "The label catalog is not available yet.",
+    "es": "El catálogo de etiquetas aún no está disponible.",
+    "fr": "Le catalogue des libellés n’est pas encore disponible."
+  },
+  "Il consenso avviene direttamente su Google. Non inserire qui la password del tuo account Gmail.": {
+    "en": "Consent takes place directly on Google. Do not enter your Gmail account password here.",
+    "es": "El consentimiento se realiza directamente en Google. No introduzcas aquí la contraseña de Gmail.",
+    "fr": "Le consentement s’effectue directement sur Google. Ne saisissez pas ici votre mot de passe Gmail."
+  },
+  "Il messaggio non verrà riscaricato automaticamente. Puoi richiedere il ripristino; il prossimo backup sarà completo.": {
+    "en": "The message will not be downloaded automatically. You can request a restore; the next backup will be full.",
+    "es": "El mensaje no se descargará automáticamente. Puedes solicitar restaurarlo; la próxima copia será completa.",
+    "fr": "Le message ne sera pas retéléchargé automatiquement. Vous pouvez demander une restauration ; la prochaine sauvegarde sera complète."
+  },
+  "Il messaggio risulta presente solo nell'archivio locale. Puoi reinserire l'EML verificato nel tuo account Gmail senza inviarlo ai destinatari. Prima del ripristino il servizio ripeterà il controllo remoto: se nel frattempo il messaggio ricompare su Gmail, il ripristino verrà bloccato.": {
+    "en": "The message exists only in the local archive. You can insert the verified EML into your Gmail account without sending it to recipients. Before restoring, the service checks Gmail again; if the message reappears, restore is blocked.",
+    "es": "El mensaje solo existe en el archivo local. Puedes insertar el EML verificado en Gmail sin enviarlo a los destinatarios. Antes de restaurarlo, el servicio vuelve a comprobar Gmail; si reaparece, se bloquea la restauración.",
+    "fr": "Le message existe uniquement dans l’archive locale. Vous pouvez insérer le fichier EML vérifié dans Gmail sans l’envoyer aux destinataires. Le service vérifie Gmail avant la restauration ; si le message réapparaît, la restauration est bloquée."
+  },
+  "Il nuovo account avrà inizialmente tutte le etichette attive tranne Bozze, Spam e Cestino. Potrai cambiarle prima del primo backup. I job sono eseguiti uno alla volta; la configurazione dell'account principale rimane invariata.": {
+    "en": "The new account initially includes all labels except Drafts, Spam and Trash. You can change them before the first backup. Jobs run one at a time; the primary account is unchanged.",
+    "es": "La nueva cuenta incluye inicialmente todas las etiquetas salvo Borradores, Spam y Papelera. Puedes cambiarlas antes de la primera copia. Las tareas se ejecutan de una en una; la cuenta principal no cambia.",
+    "fr": "Le nouveau compte inclut initialement tous les libellés sauf Brouillons, Spam et Corbeille. Vous pouvez les modifier avant la première sauvegarde. Les tâches s’exécutent successivement ; le compte principal reste inchangé."
+  },
+  "Il ripristino non è disponibile perché il messaggio esiste ancora sul server, anche se si trova nel Cestino.": {
+    "en": "Restore is unavailable because the message still exists on the server, even if it is in Trash.",
+    "es": "La restauración no está disponible porque el mensaje aún existe en el servidor, incluso si está en la Papelera.",
+    "fr": "La restauration est indisponible car le message existe encore sur le serveur, même dans la Corbeille."
+  },
+  "Il test controlla l'identità dell'archivio, la scrittura, la rilettura e la rimozione di un oggetto di prova. Nessun messaggio Gmail verrà modificato.": {
+    "en": "The test checks archive identity, writing, read-back and removal of a test object. No Gmail messages are modified.",
+    "es": "La prueba comprueba la identidad del archivo, escritura, relectura y eliminación de un objeto de prueba. No se modifica ningún mensaje de Gmail.",
+    "fr": "Le test vérifie l’identité de l’archive, l’écriture, la relecture et la suppression d’un objet de test. Aucun message Gmail n’est modifié."
+  },
+  "Impossibile verificare in modo affidabile la presenza del messaggio su Gmail. Ripristino bloccato per sicurezza.": {
+    "en": "Cannot reliably check message presence on Gmail. Restore blocked for safety.",
+    "es": "No se puede comprobar de forma fiable la presencia en Gmail. Restauración bloqueada por seguridad.",
+    "fr": "Impossible de vérifier de façon fiable la présence du message sur Gmail. Restauration bloquée par sécurité."
+  },
+  "Impostazioni": {
+    "en": "Settings",
+    "es": "Configuración",
+    "fr": "Paramètres"
+  },
+  "Impostazioni · Gmail Backupper": {
+    "en": "Settings · Gmail Backupper",
+    "es": "Configuración · Gmail Backupper",
+    "fr": "Paramètres · Gmail Backupper"
+  },
+  "Impronta di integrità (SHA-256)": {
+    "en": "Integrity checksum (SHA-256)",
+    "es": "Huella de integridad (SHA-256)",
+    "fr": "Empreinte d’intégrité (SHA-256)"
+  },
+  "In coda": {
+    "en": "Queued",
+    "es": "En cola",
+    "fr": "En attente"
+  },
+  "In esecuzione": {
+    "en": "Running",
+    "es": "En curso",
+    "fr": "En cours"
+  },
+  "Inclusa": {
+    "en": "Included",
+    "es": "Incluida",
+    "fr": "Inclus"
+  },
+  "Incrementale": {
+    "en": "Incremental",
+    "es": "Incremental",
+    "fr": "Incrémentale"
+  },
+  "Indirizzo Gmail": {
+    "en": "Gmail address",
+    "es": "Dirección de Gmail",
+    "fr": "Adresse Gmail"
+  },
+  "Informazione": {
+    "en": "Information",
+    "es": "Información",
+    "fr": "Information"
+  },
+  "Inserire le credenziali del client OAuth Web di Google.": {
+    "en": "Enter the Google Web OAuth client credentials.",
+    "es": "Introduce las credenciales del cliente OAuth web de Google.",
+    "fr": "Saisissez les identifiants du client OAuth Web Google."
+  },
+  "Inserisci il codice dell'app di autenticazione oppure un codice di recupero inutilizzato.": {
+    "en": "Enter the code from your authenticator app or an unused recovery code.",
+    "es": "Introduce el código de tu aplicación de autenticación o un código de recuperación sin usar.",
+    "fr": "Saisissez le code de votre application d’authentification ou un code de récupération inutilisé."
+  },
+  "Inserisci le credenziali di amministrazione.": {
+    "en": "Enter your administrator credentials.",
+    "es": "Introduce tus credenciales de administrador.",
+    "fr": "Saisissez vos identifiants administrateur."
+  },
+  "Integrità EML locale non verificata": {
+    "en": "Local EML integrity not verified",
+    "es": "Integridad del EML local no verificada",
+    "fr": "Intégrité EML locale non vérifiée"
+  },
+  "Interfaccia raggiungibile dalla rete": {
+    "en": "Interface reachable over the network",
+    "es": "Interfaz accesible desde la red",
+    "fr": "Interface accessible depuis le réseau"
+  },
+  "Intestazioni": {
+    "en": "Headers",
+    "es": "Encabezados",
+    "fr": "En-têtes"
+  },
+  "Invalid archive key": {
+    "en": "Invalid archive key",
+    "es": "Clave de archivo no válida",
+    "fr": "Clé d’archive invalide",
+    "it": "Chiave archivio non valida"
+  },
+  "L'autenticazione a due fattori protegge l'amministratore e tutti gli account Gmail collegati. Non modifica l'autorizzazione Google o le sincronizzazioni.": {
+    "en": "Two-factor authentication protects the administrator and all connected Gmail accounts. It does not change Google authorization or synchronization.",
+    "es": "La autenticación de dos factores protege al administrador y todas las cuentas Gmail conectadas. No modifica la autorización de Google ni la sincronización.",
+    "fr": "L’authentification à deux facteurs protège l’administrateur et tous les comptes Gmail connectés. Elle ne modifie ni l’autorisation Google ni les synchronisations."
+  },
+  "La cancellazione automatica da Gmail non è disponibile in questa versione. Il backup conserva le email e verifica l'integrità delle copie.": {
+    "en": "Automatic Gmail deletion is unavailable in this version. Backups preserve emails and verify copy integrity.",
+    "es": "La eliminación automática de Gmail no está disponible en esta versión. Las copias conservan los correos y verifican su integridad.",
+    "fr": "La suppression automatique sur Gmail n’est pas disponible dans cette version. La sauvegarde conserve les e-mails et vérifie leur intégrité."
+  },
+  "La destinazione è modificabile solo prima del primo backup o della prima verifica. In seguito puoi aggiornare le credenziali per lo stesso archivio; per spostare i dati occorre una migrazione esplicita, non ancora disponibile. Lascia vuoti i campi delle credenziali che vuoi mantenere.": {
+    "en": "The destination can only be changed before the first backup or integrity check. Afterwards, credentials can be updated for the same archive; moving data requires an explicit migration, not yet available. Leave credentials blank to keep them.",
+    "es": "El destino solo se puede cambiar antes de la primera copia o verificación. Después puedes actualizar las credenciales del mismo archivo; mover los datos requiere una migración explícita, aún no disponible. Deja vacías las credenciales que quieras conservar.",
+    "fr": "La destination ne peut être modifiée qu’avant la première sauvegarde ou vérification. Ensuite, vous pouvez modifier les identifiants de la même archive ; le déplacement des données nécessite une migration explicite, non disponible. Laissez les identifiants à conserver vides."
+  },
+  "La modifica dei parametri viene verificata prima del salvataggio. Le credenziali salvate non vengono visualizzate.": {
+    "en": "Changes are verified before saving. Saved credentials are not displayed.",
+    "es": "Los cambios se verifican antes de guardar. No se muestran las credenciales guardadas.",
+    "fr": "Les modifications sont vérifiées avant enregistrement. Les identifiants enregistrés ne sont pas affichés."
+  },
+  "La password deve contenere da 12 a 256 caratteri.": {
+    "en": "Password must contain 12 to 256 characters.",
+    "es": "La contraseña debe tener entre 12 y 256 caracteres.",
+    "fr": "Le mot de passe doit contenir 12 à 256 caractères."
+  },
+  "La rimozione delle copie locali è già in coda o in esecuzione.": {
+    "en": "Local copy deletion is already queued or running.",
+    "es": "La eliminación de copias locales ya está en cola o en curso.",
+    "fr": "La suppression des copies locales est déjà en attente ou en cours."
+  },
+  "Language": {
+    "en": "Language",
+    "es": "Idioma",
+    "fr": "Langue",
+    "it": "Lingua"
+  },
+  "Lascia vuoti i campi delle credenziali che vuoi mantenere. Se cambi destinazione, inserisci le nuove credenziali.": {
+    "en": "Leave credentials blank to keep them. If you change destination, enter the new credentials.",
+    "es": "Deja vacías las credenciales que quieras conservar. Si cambias de destino, introduce las nuevas credenciales.",
+    "fr": "Laissez les identifiants à conserver vides. Si vous changez de destination, saisissez les nouveaux identifiants."
+  },
+  "Le credenziali vengono conservate nel volume privato dell'applicazione. La cancellazione automatica da Gmail è disattivata.": {
+    "en": "Credentials are stored in the application's private volume. Automatic Gmail deletion is disabled.",
+    "es": "Las credenciales se guardan en el volumen privado de la aplicación. La eliminación automática de Gmail está desactivada.",
+    "fr": "Les identifiants sont conservés dans le volume privé de l’application. La suppression automatique sur Gmail est désactivée."
+  },
+  "Livello": {
+    "en": "Level",
+    "es": "Nivel",
+    "fr": "Niveau"
+  },
+  "Locale": {
+    "en": "Local",
+    "es": "Local",
+    "fr": "Local"
+  },
+  "Locale e NFS: percorso relativo al volume dedicato. SFTP: directory assoluta sul server (ad esempio /backups/gmail). Il volume NFS va montato prima in Docker o sul server.": {
+    "en": "Local and NFS: relative path inside the dedicated volume. SFTP: absolute server directory (e.g. /backups/gmail). Mount NFS in Docker or on the host first.",
+    "es": "Local y NFS: ruta relativa al volumen dedicado. SFTP: directorio absoluto en el servidor (p. ej. /backups/gmail). Monta NFS en Docker o en el host primero.",
+    "fr": "Local et NFS : chemin relatif au volume dédié. SFTP : répertoire absolu sur le serveur (p. ex. /backups/gmail). Montez NFS dans Docker ou sur l’hôte au préalable."
+  },
+  "MESSAGGI RILEVATI SU GMAIL": {
+    "en": "MESSAGES FOUND ON GMAIL",
+    "es": "MENSAJES DETECTADOS EN GMAIL",
+    "fr": "MESSAGES DÉTECTÉS SUR GMAIL"
+  },
+  "Manuale": {
+    "en": "Manual",
+    "es": "Manual",
+    "fr": "Manuel"
+  },
+  "Messaggi": {
+    "en": "Messages",
+    "es": "Mensajes",
+    "fr": "Messages"
+  },
+  "Messaggi aggiornati": {
+    "en": "Updated messages",
+    "es": "Mensajes actualizados",
+    "fr": "Messages mis à jour"
+  },
+  "Messaggi rilevati dal catalogo": {
+    "en": "Messages recorded in the catalog",
+    "es": "Mensajes registrados en el catálogo",
+    "fr": "Messages enregistrés dans le catalogue"
+  },
+  "Messaggi salvati, senza duplicati": {
+    "en": "Saved messages, without duplicates",
+    "es": "Mensajes guardados, sin duplicados",
+    "fr": "Messages enregistrés, sans doublons"
+  },
+  "Messaggi spostati nel Cestino": {
+    "en": "Messages moved to Trash",
+    "es": "Mensajes enviados a la Papelera",
+    "fr": "Messages déplacés dans la Corbeille"
+  },
+  "Messaggi · Gmail Backupper": {
+    "en": "Messages · Gmail Backupper",
+    "es": "Mensajes · Gmail Backupper",
+    "fr": "Messages · Gmail Backupper"
+  },
+  "Messaggio": {
+    "en": "Message",
+    "es": "Mensaje",
+    "fr": "Message"
+  },
+  "Messaggio assente da Gmail": {
+    "en": "Message absent from Gmail",
+    "es": "Mensaje ausente de Gmail",
+    "fr": "Message absent de Gmail"
+  },
+  "Messaggio non presente": {
+    "en": "Message not found",
+    "es": "Mensaje no encontrado",
+    "fr": "Message introuvable"
+  },
+  "Messaggio presente su Gmail": {
+    "en": "Message present on Gmail",
+    "es": "Mensaje presente en Gmail",
+    "fr": "Message présent sur Gmail"
+  },
+  "Mittente / Oggetto": {
+    "en": "Sender / Subject",
+    "es": "Remitente / Asunto",
+    "fr": "Expéditeur / Objet"
+  },
+  "Modalità": {
+    "en": "Mode",
+    "es": "Modo",
+    "fr": "Mode"
+  },
+  "Modifica destinazione e pianificazione (facoltativo)": {
+    "en": "Change destination and schedule (optional)",
+    "es": "Cambiar destino y horario (opcional)",
+    "fr": "Modifier la destination et la planification (facultatif)"
+  },
+  "Modifica il contenuto di Gmail": {
+    "en": "Changes Gmail content",
+    "es": "Modifica el contenido de Gmail",
+    "fr": "Modifie le contenu de Gmail"
+  },
+  "Modifica non applicata. Controlla destinazione, permessi e credenziali.": {
+    "en": "Change not applied. Check destination, permissions and credentials.",
+    "es": "Cambio no aplicado. Comprueba destino, permisos y credenciales.",
+    "fr": "Modification non appliquée. Vérifiez la destination, les droits et les identifiants."
+  },
+  "NFS (volume montato)": {
+    "en": "NFS (mounted volume)",
+    "es": "NFS (volumen montado)",
+    "fr": "NFS (volume monté)"
+  },
+  "Nessun evento.": {
+    "en": "No events.",
+    "es": "Sin eventos.",
+    "fr": "Aucun événement."
+  },
+  "Nessun messaggio corrispondente.": {
+    "en": "No matching messages.",
+    "es": "No hay mensajes coincidentes.",
+    "fr": "Aucun message correspondant."
+  },
+  "Nessuna anomalia registrata nello storico disponibile.": {
+    "en": "No problems recorded in the available history.",
+    "es": "No hay problemas registrados en el historial disponible.",
+    "fr": "Aucun problème enregistré dans l’historique disponible."
+  },
+  "Nessuna etichetta": {
+    "en": "No labels",
+    "es": "Sin etiquetas",
+    "fr": "Aucun libellé"
+  },
+  "Nessuna operazione eseguita.": {
+    "en": "No operations have been run.",
+    "es": "No se han ejecutado operaciones.",
+    "fr": "Aucune opération exécutée."
+  },
+  "Nessuna operazione nello storico.": {
+    "en": "No operations in history.",
+    "es": "No hay operaciones en el historial.",
+    "fr": "Aucune opération dans l’historique."
+  },
+  "Nome amministratore o conferma password non validi.": {
+    "en": "Invalid administrator name or password confirmation.",
+    "es": "Nombre de administrador o confirmación de contraseña no válidos.",
+    "fr": "Identifiant administrateur ou confirmation du mot de passe invalide."
+  },
+  "Nome utente": {
+    "en": "Username",
+    "es": "Nombre de usuario",
+    "fr": "Identifiant"
+  },
+  "Non più rilevati su Gmail": {
+    "en": "No longer found on Gmail",
+    "es": "Ya no detectados en Gmail",
+    "fr": "Plus détectés sur Gmail"
+  },
+  "Non presente": {
+    "en": "Not present",
+    "es": "Ausente",
+    "fr": "Absent"
+  },
+  "Nuovo Client ID (facoltativo)": {
+    "en": "New Client ID (optional)",
+    "es": "Nuevo ID de cliente (opcional)",
+    "fr": "Nouvel ID client (facultatif)"
+  },
+  "Nuovo Client secret (facoltativo)": {
+    "en": "New Client secret (optional)",
+    "es": "Nuevo secreto del cliente (opcional)",
+    "fr": "Nouveau secret client (facultatif)"
+  },
+  "Nuovo download bloccato": {
+    "en": "Redownload blocked",
+    "es": "Nueva descarga bloqueada",
+    "fr": "Nouveau téléchargement bloqué"
+  },
+  "OAuth state non valido": {
+    "en": "Invalid OAuth state",
+    "es": "Estado OAuth no válido",
+    "fr": "État OAuth invalide"
+  },
+  "Operazione": {
+    "en": "Operation",
+    "es": "Operación",
+    "fr": "Opération"
+  },
+  "Operazione #": {
+    "en": "Operation #",
+    "es": "Operación #",
+    "fr": "Opération #"
+  },
+  "Operazione bloccata: verifica di integrità o operazione in corso. Nessuna modifica remota a Gmail.": {
+    "en": "Operation blocked: integrity check failed or another job is running. No remote changes to Gmail.",
+    "es": "Operación bloqueada: verificación de integridad fallida u otra tarea en curso. Sin cambios en Gmail.",
+    "fr": "Opération bloquée : contrôle d’intégrité échoué ou tâche en cours. Aucune modification sur Gmail."
+  },
+  "Operazione in corso o in coda": {
+    "en": "Operation running or queued",
+    "es": "Operación en curso o en cola",
+    "fr": "Opération en cours ou en attente"
+  },
+  "Operazione non disponibile. Riprova più tardi.": {
+    "en": "Operation unavailable. Try again later.",
+    "es": "Operación no disponible. Inténtalo más tarde.",
+    "fr": "Opération indisponible. Réessayez plus tard."
+  },
+  "Operazioni per": {
+    "en": "Operations for",
+    "es": "Operaciones de",
+    "fr": "Opérations pour"
+  },
+  "Operazioni recenti": {
+    "en": "Recent operations",
+    "es": "Operaciones recientes",
+    "fr": "Opérations récentes"
+  },
+  "Orario": {
+    "en": "Time",
+    "es": "Hora",
+    "fr": "Heure"
+  },
+  "Orario giornaliero": {
+    "en": "Daily time",
+    "es": "Hora diaria",
+    "fr": "Heure quotidienne"
+  },
+  "Orario non valido; formato HH:MM.": {
+    "en": "Invalid time; use HH:MM.",
+    "es": "Hora no válida; usa HH:MM.",
+    "fr": "Heure invalide ; utilisez HH:MM."
+  },
+  "Origine": {
+    "en": "Origin",
+    "es": "Origen",
+    "fr": "Origine"
+  },
+  "Pagina": {
+    "en": "Page",
+    "es": "Página",
+    "fr": "Page"
+  },
+  "Panoramica": {
+    "en": "Overview",
+    "es": "Resumen",
+    "fr": "Vue d’ensemble"
+  },
+  "Panoramica · Gmail Backupper": {
+    "en": "Overview · Gmail Backupper",
+    "es": "Resumen · Gmail Backupper",
+    "fr": "Vue d’ensemble · Gmail Backupper"
+  },
+  "Passphrase della chiave (facoltativa)": {
+    "en": "Key passphrase (optional)",
+    "es": "Frase de contraseña de la clave (opcional)",
+    "fr": "Phrase secrète de la clé (facultative)"
+  },
+  "Password": {
+    "en": "Password",
+    "es": "Contraseña",
+    "fr": "Mot de passe"
+  },
+  "Password (almeno 12 caratteri)": {
+    "en": "Password (at least 12 characters)",
+    "es": "Contraseña (al menos 12 caracteres)",
+    "fr": "Mot de passe (au moins 12 caractères)"
+  },
+  "Password SFTP": {
+    "en": "SFTP password",
+    "es": "Contraseña SFTP",
+    "fr": "Mot de passe SFTP"
+  },
+  "Password amministratore": {
+    "en": "Administrator password",
+    "es": "Contraseña de administrador",
+    "fr": "Mot de passe administrateur"
+  },
+  "Per aggiungere un account apri": {
+    "en": "To add an account, open",
+    "es": "Para añadir una cuenta, abre",
+    "fr": "Pour ajouter un compte, ouvrez"
+  },
+  "Per disattivare la protezione o generare nuovi codici di recupero, conferma password e secondo fattore. Le altre sessioni verranno revocate. I nuovi codici sostituiscono tutti i precedenti.": {
+    "en": "To disable protection or generate new recovery codes, confirm your password and second factor. Other sessions are revoked. New codes replace all previous codes.",
+    "es": "Para desactivar la protección o generar nuevos códigos de recuperación, confirma la contraseña y el segundo factor. Se revocan las otras sesiones. Los nuevos códigos sustituyen a los anteriores.",
+    "fr": "Pour désactiver la protection ou générer de nouveaux codes de récupération, confirmez votre mot de passe et le second facteur. Les autres sessions sont révoquées. Les nouveaux codes remplacent les précédents."
+  },
+  "Per la prima configurazione usa": {
+    "en": "For initial setup, use",
+    "es": "Para la configuración inicial, usa",
+    "fr": "Pour la configuration initiale, utilisez"
+  },
+  "Per le istruzioni di configurazione consulta il": {
+    "en": "For configuration instructions, see the",
+    "es": "Para instrucciones de configuración, consulta el",
+    "fr": "Pour les instructions de configuration, consultez le"
+  },
+  "Per modificare l'autenticazione usa l'indirizzo HTTPS configurato oppure localhost tramite un tunnel SSH.": {
+    "en": "To change authentication, use the configured HTTPS address or localhost through an SSH tunnel.",
+    "es": "Para cambiar la autenticación, usa la dirección HTTPS configurada o localhost mediante un túnel SSH.",
+    "fr": "Pour modifier l’authentification, utilisez l’adresse HTTPS configurée ou localhost via un tunnel SSH."
+  },
+  "Per rinnovare il consenso apri": {
+    "en": "To renew consent, open",
+    "es": "Para renovar el consentimiento, abre",
+    "fr": "Pour renouveler le consentement, ouvrez"
+  },
+  "Per una directory personalizzata sul server host, configura GB_ARCHIVE_PATH e compose.local.yaml prima del deploy. Qui inserisci solo il percorso relativo dentro /storage/local.": {
+    "en": "For a custom host directory, configure GB_ARCHIVE_PATH and compose.local.yaml before deployment. Enter only the relative path inside /storage/local here.",
+    "es": "Para un directorio personalizado del host, configura GB_ARCHIVE_PATH y compose.local.yaml antes del despliegue. Introduce aquí solo la ruta relativa dentro de /storage/local.",
+    "fr": "Pour un répertoire hôte personnalisé, configurez GB_ARCHIVE_PATH et compose.local.yaml avant le déploiement. Saisissez ici uniquement le chemin relatif dans /storage/local."
+  },
+  "Pianificato": {
+    "en": "Scheduled",
+    "es": "Programado",
+    "fr": "Planifié"
+  },
+  "Pianificazione": {
+    "en": "Schedule",
+    "es": "Programación",
+    "fr": "Planification"
+  },
+  "Porta": {
+    "en": "Port",
+    "es": "Puerto",
+    "fr": "Port"
+  },
+  "Prefisso dedicato": {
+    "en": "Dedicated prefix",
+    "es": "Prefijo dedicado",
+    "fr": "Préfixe dédié"
+  },
+  "Presente": {
+    "en": "Present",
+    "es": "Presente",
+    "fr": "Présent"
+  },
+  "Prima configurazione": {
+    "en": "Initial setup",
+    "es": "Configuración inicial",
+    "fr": "Configuration initiale"
+  },
+  "Prima configurazione · Gmail Backupper": {
+    "en": "Initial setup · Gmail Backupper",
+    "es": "Configuración inicial · Gmail Backupper",
+    "fr": "Configuration initiale · Gmail Backupper"
+  },
+  "Prima dello spostamento nel Cestino ricontrolliamo l'EML locale, i metadati, gli hard link, il digest SHA-256 e la copia Gmail.": {
+    "en": "Before moving mail to Trash, the local EML, metadata, hard links, SHA-256 digest and Gmail copy are checked again.",
+    "es": "Antes de mover correos a la Papelera se comprueban de nuevo el EML local, los metadatos, los enlaces duros, el hash SHA-256 y la copia de Gmail.",
+    "fr": "Avant le déplacement vers la Corbeille, le fichier EML local, les métadonnées, les liens physiques, le condensat SHA-256 et la copie Gmail sont revérifiés."
+  },
+  "Principale": {
+    "en": "Primary",
+    "es": "Principal",
+    "fr": "Principal"
+  },
+  "Protezione dei messaggi": {
+    "en": "Message protection",
+    "es": "Protección de mensajes",
+    "fr": "Protection des messages"
+  },
+  "README del progetto": {
+    "en": "project README",
+    "es": "README del proyecto",
+    "fr": "README du projet"
+  },
+  "RIPRISTINO IN ATTESA": {
+    "en": "RESTORE PENDING",
+    "es": "RESTAURACIÓN PENDIENTE",
+    "fr": "RESTAURATION EN ATTENTE"
+  },
+  "Recupera il codice di primo avvio con": {
+    "en": "Retrieve the initial setup code with",
+    "es": "Recupera el código inicial con",
+    "fr": "Récupérez le code initial avec"
+  },
+  "Regione": {
+    "en": "Region",
+    "es": "Región",
+    "fr": "Région"
+  },
+  "Regole di backup": {
+    "en": "Backup rules",
+    "es": "Reglas de copia",
+    "fr": "Règles de sauvegarde"
+  },
+  "Regole di sincronizzazione": {
+    "en": "Synchronization rules",
+    "es": "Reglas de sincronización",
+    "fr": "Règles de synchronisation"
+  },
+  "Richiesta di sincronizzazione accodata correttamente. Il backup prosegue anche se chiudi questa pagina.": {
+    "en": "Synchronization queued. The backup continues even if you close this page.",
+    "es": "Sincronización en cola. La copia continúa aunque cierres esta página.",
+    "fr": "Synchronisation mise en attente. La sauvegarde continue même si vous fermez cette page."
+  },
+  "Richiesta non autorizzata": {
+    "en": "Unauthorized request",
+    "es": "Solicitud no autorizada",
+    "fr": "Requête non autorisée"
+  },
+  "Riepilogo": {
+    "en": "Summary",
+    "es": "Resumen",
+    "fr": "Résumé"
+  },
+  "Rimuove EML e metadati dall'archivio": {
+    "en": "Removes the EML and metadata from the archive",
+    "es": "Elimina el EML y los metadatos del archivo",
+    "fr": "Supprime le fichier EML et les métadonnées de l’archive"
+  },
+  "Rinnova il consenso per lo stesso account Gmail. Lascia vuoti i campi per utilizzare il client OAuth attuale.": {
+    "en": "Renew consent for the same Gmail account. Leave fields blank to use the current OAuth client.",
+    "es": "Renueva el consentimiento para la misma cuenta Gmail. Deja los campos vacíos para usar el cliente OAuth actual.",
+    "fr": "Renouvelez le consentement pour le même compte Gmail. Laissez les champs vides pour utiliser le client OAuth actuel."
+  },
+  "Ripristina copia locale al prossimo backup completo": {
+    "en": "Restore local copy on next full backup",
+    "es": "Restaurar copia local en la próxima copia completa",
+    "fr": "Restaurer la copie locale à la prochaine sauvegarde complète"
+  },
+  "Ripristina su Gmail": {
+    "en": "Restore to Gmail",
+    "es": "Restaurar en Gmail",
+    "fr": "Restaurer dans Gmail"
+  },
+  "Ripristino": {
+    "en": "Restore",
+    "es": "Restauración",
+    "fr": "Restauration"
+  },
+  "Ripristino Gmail bloccato: la copia EML locale non è disponibile oppure non è verificabile.": {
+    "en": "Gmail restore blocked: the local EML copy is missing or cannot be verified.",
+    "es": "Restauración en Gmail bloqueada: falta la copia EML local o no se puede verificar.",
+    "fr": "Restauration Gmail bloquée : la copie EML locale est absente ou non vérifiable."
+  },
+  "Ripristino in attesa": {
+    "en": "Restore pending",
+    "es": "Restauración pendiente",
+    "fr": "Restauration en attente"
+  },
+  "Ripristino locale richiesto. Il prossimo backup sarà completo e riscaricherà il messaggio se le sue etichette sono abilitate.": {
+    "en": "Local restore requested. The next backup will be full and will retrieve the message if its labels are enabled.",
+    "es": "Restauración local solicitada. La próxima copia será completa y descargará el mensaje si sus etiquetas están activas.",
+    "fr": "Restauration locale demandée. La prochaine sauvegarde sera complète et retéléchargera le message si ses libellés sont actifs."
+  },
+  "Ripristino non disponibile: il messaggio è ancora presente su Gmail.": {
+    "en": "Restore unavailable: the message is still on Gmail.",
+    "es": "Restauración no disponible: el mensaje aún existe en Gmail.",
+    "fr": "Restauration indisponible : le message existe encore sur Gmail."
+  },
+  "Ripristino su Gmail": {
+    "en": "Restore to Gmail",
+    "es": "Restaurer en Gmail",
+    "fr": "Restauration vers Gmail"
+  },
+  "Ripristino su Gmail accodato. Il servizio verificherà nuovamente che il messaggio non esista più su Gmail e, solo in quel caso, ripristinerà il messaggio verificato.": {
+    "en": "Gmail restore queued. The service will recheck that the message is absent from Gmail and restore the verified copy only if it is absent.",
+    "es": "Restauración en Gmail en cola. El servicio volverá a comprobar que el mensaje no existe en Gmail y restaurará la copia verificada solo si está ausente.",
+    "fr": "Restauration Gmail en attente. Le service vérifiera à nouveau l’absence du message sur Gmail et restaurera la copie vérifiée uniquement s’il est absent."
+  },
+  "S3 / compatibile S3": {
+    "en": "S3 / S3-compatible",
+    "es": "S3 / compatible S3",
+    "fr": "S3 / compatible S3"
+  },
+  "S3 bucket, region and credentials required": {
+    "en": "S3 bucket, region and credentials required",
+    "es": "Se requieren bucket, región y credenciales S3",
+    "fr": "Compartiment, région et identifiants S3 requis",
+    "it": "Servono bucket, regione e credenziali S3"
+  },
+  "S3 endpoint must be an HTTPS origin": {
+    "en": "S3 endpoint must be an HTTPS origin",
+    "es": "El endpoint S3 debe ser un origen HTTPS",
+    "fr": "Le point d’accès S3 doit être une origine HTTPS",
+    "it": "L’endpoint S3 deve essere un’origine HTTPS"
+  },
+  "S3 · bucket e credenziali": {
+    "en": "S3 · bucket and credentials",
+    "es": "S3 · bucket y credenciales",
+    "fr": "S3 · compartiment et identifiants"
+  },
+  "SCARICATE": {
+    "en": "DOWNLOADED",
+    "es": "DESCARGADOS",
+    "fr": "TÉLÉCHARGÉS"
+  },
+  "SFTP host key fingerprint mismatch": {
+    "en": "SFTP host key fingerprint mismatch",
+    "es": "La huella de la clave del servidor SFTP no coincide",
+    "fr": "L’empreinte de la clé hôte SFTP ne correspond pas",
+    "it": "Fingerprint della chiave host SFTP non corrispondente"
+  },
+  "SFTP host, user, port and verified SHA256 fingerprint are required": {
+    "en": "SFTP host, user, port and verified SHA256 fingerprint are required",
+    "es": "Se requieren servidor, usuario, puerto y huella SHA256 verificada de SFTP",
+    "fr": "Le serveur, l’utilisateur, le port et l’empreinte SHA256 vérifiée SFTP sont requis",
+    "it": "Servono server, utente, porta e fingerprint SHA256 verificata per SFTP"
+  },
+  "SFTP password or private key required": {
+    "en": "SFTP password or private key required",
+    "es": "Se requiere contraseña o clave privada SFTP",
+    "fr": "Mot de passe ou clé privée SFTP requis",
+    "it": "Serve una password o chiave privata SFTP"
+  },
+  "SFTP · connessione e autenticazione": {
+    "en": "SFTP · connection and authentication",
+    "es": "SFTP · conexión y autenticación",
+    "fr": "SFTP · connexion et authentification"
+  },
+  "SOLO NELL’ARCHIVIO": {
+    "en": "ONLY IN THE ARCHIVE",
+    "es": "SOLO EN EL ARCHIVO",
+    "fr": "UNIQUEMENT DANS L’ARCHIVE"
+  },
+  "Salva e autorizza su Google": {
+    "en": "Save and authorize with Google",
+    "es": "Guardar y autorizar con Google",
+    "fr": "Enregistrer et autoriser avec Google"
+  },
+  "Scansiona il codice QR con l'app di autenticazione, oppure inserisci manualmente la chiave. Completa l'attivazione con un codice valido entro 10 minuti.": {
+    "en": "Scan the QR code with your authenticator app or enter the key manually. Complete enrollment with a valid code within 10 minutes.",
+    "es": "Escanea el código QR con tu aplicación de autenticación o introduce la clave manualmente. Completa la activación con un código válido en 10 minutos.",
+    "fr": "Scannez le code QR avec votre application d’authentification ou saisissez la clé manuellement. Terminez l’activation avec un code valide dans les 10 minutes."
+  },
+  "Scarica": {
+    "en": "Download",
+    "es": "Descargar",
+    "fr": "Télécharger"
+  },
+  "Scarica email originale (.eml)": {
+    "en": "Download original email (.eml)",
+    "es": "Descargar correo original (.eml)",
+    "fr": "Télécharger l’e-mail original (.eml)"
+  },
+  "Scaricate": {
+    "en": "Downloaded",
+    "es": "Descargados",
+    "fr": "Téléchargés"
+  },
+  "Se un messaggio ha anche una sola etichetta disabilitata, non verrà scaricato. Le copie esistenti non vengono eliminate automaticamente in questa build.": {
+    "en": "A message with any disabled label is not downloaded. Existing copies are not automatically deleted in this version.",
+    "es": "No se descarga un mensaje con alguna etiqueta desactivada. Las copias existentes no se eliminan automáticamente en esta versión.",
+    "fr": "Un message portant un libellé désactivé n’est pas téléchargé. Les copies existantes ne sont pas supprimées automatiquement dans cette version."
+  },
+  "Se un messaggio ha anche una sola etichetta esclusa, non viene scaricato. Le copie esistenti restano archiviate; per rimuoverle usa una cancellazione esplicita dalla pagina Messaggi. La cancellazione locale può essere irreversibile se la mail non esiste più su Gmail.": {
+    "en": "A message with any excluded label is not downloaded. Existing copies remain archived; to remove them, explicitly delete them on the Messages page. Local deletion may be irreversible if the email no longer exists on Gmail.",
+    "es": "No se descarga un mensaje con alguna etiqueta excluida. Las copias existentes se conservan; para quitarlas, elimínalas expresamente en Mensajes. La eliminación local puede ser irreversible si el correo ya no existe en Gmail.",
+    "fr": "Un message portant un libellé exclu n’est pas téléchargé. Les copies existantes sont conservées ; supprimez-les explicitement dans Messages. La suppression locale peut être irréversible si l’e-mail n’existe plus sur Gmail."
+  },
+  "Se un messaggio ha più etichette e anche una sola è esclusa, l'intero messaggio viene escluso e la copia locale viene rimossa. Riattivando l’etichetta, un backup completo può riscaricare il messaggio. Le cancellazioni manuali impediscono invece un nuovo download fino alla richiesta di ripristino.": {
+    "en": "If any label on a message is excluded, the entire message is excluded and its local copy removed. Re-enabling a label allows a full backup to download the message again. Manual deletion prevents downloads until a restore is requested.",
+    "es": "Si se excluye alguna etiqueta del mensaje, se excluye todo el mensaje y se elimina su copia local. Al reactivar la etiqueta, una copia completa puede descargarlo de nuevo. La eliminación manual impide nuevas descargas hasta solicitar una restauración.",
+    "fr": "Si un libellé du message est exclu, le message entier est exclu et sa copie locale supprimée. Réactiver le libellé permet à une sauvegarde complète de le retélécharger. Une suppression manuelle empêche le téléchargement jusqu’à une demande de restauration."
+  },
+  "Secret key": {
+    "en": "Secret key",
+    "es": "Clave secreta",
+    "fr": "Clé secrète"
+  },
+  "Select at least one valid label": {
+    "en": "Select at least one valid label",
+    "es": "Selecciona al menos una etiqueta válida",
+    "fr": "Sélectionnez au moins un libellé valide",
+    "it": "Seleziona almeno un’etichetta valida"
+  },
+  "Seleziona": {
+    "en": "Select",
+    "es": "Seleccionar",
+    "fr": "Sélectionner"
+  },
+  "Seleziona fino a 100 messaggi in questa pagina. Gmail non viene modificato.": {
+    "en": "Select up to 100 messages on this page. Gmail is unchanged.",
+    "es": "Selecciona hasta 100 mensajes en esta página. Gmail no cambia.",
+    "fr": "Sélectionnez jusqu’à 100 messages sur cette page. Gmail reste inchangé."
+  },
+  "Selezione non valida o include messaggi non più archiviati localmente.": {
+    "en": "Invalid selection or includes messages no longer archived locally.",
+    "es": "Selección no válida o incluye mensajes que ya no están archivados localmente.",
+    "fr": "Sélection invalide ou contenant des messages qui ne sont plus archivés localement."
+  },
+  "Server": {
+    "en": "Server",
+    "es": "Servidor",
+    "fr": "Serveur"
+  },
+  "Sessione di configurazione scaduta. Ripetere il setup.": {
+    "en": "Setup session expired. Repeat setup.",
+    "es": "Sesión de configuración caducada. Repite la configuración.",
+    "fr": "Session de configuration expirée. Recommencez la configuration."
+  },
+  "Sessione scaduta. Accedi di nuovo per aggiornare i dati.": {
+    "en": "Session expired. Sign in again to update data.",
+    "es": "Sesión caducada. Inicia sesión para actualizar los datos.",
+    "fr": "Session expirée. Reconnectez-vous pour actualiser les données."
+  },
+  "Setup already completed": {
+    "en": "Setup already completed",
+    "es": "Configuración ya completada",
+    "fr": "Configuration déjà terminée",
+    "it": "Configurazione già completata"
+  },
+  "Sicurezza": {
+    "en": "Security",
+    "es": "Seguridad",
+    "fr": "Sécurité"
+  },
+  "Sicurezza e autenticazione a due fattori": {
+    "en": "Security and two-factor authentication",
+    "es": "Seguridad y autenticación de dos factores",
+    "fr": "Sécurité et authentification à deux facteurs"
+  },
+  "Sicurezza · Gmail Backupper": {
+    "en": "Security · Gmail Backupper",
+    "es": "Seguridad · Gmail Backupper",
+    "fr": "Sécurité · Gmail Backupper"
+  },
+  "Sincronizza ora": {
+    "en": "Sync now",
+    "es": "Sincronizar ahora",
+    "fr": "Synchroniser maintenant"
+  },
+  "Sincronizzazione automatica": {
+    "en": "Automatic synchronization",
+    "es": "Sincronización automática",
+    "fr": "Synchronisation automatique"
+  },
+  "Stato": {
+    "en": "Status",
+    "es": "Estado",
+    "fr": "État"
+  },
+  "Stato Gmail non verificabile in questo momento. Il ripristino resta disabilitato per sicurezza.": {
+    "en": "Gmail status cannot be verified right now. Restore remains disabled for safety.",
+    "es": "No se puede verificar ahora el estado de Gmail. La restauración sigue desactivada por seguridad.",
+    "fr": "L’état Gmail n’est pas vérifiable actuellement. La restauration reste désactivée par sécurité."
+  },
+  "Stato del backup per": {
+    "en": "Backup status for",
+    "es": "Estado de copia de",
+    "fr": "État de la sauvegarde pour"
+  },
+  "Stato locale": {
+    "en": "Local status",
+    "es": "Estado local",
+    "fr": "État local"
+  },
+  "Storage mount unavailable or unsafe": {
+    "en": "Storage mount unavailable or unsafe",
+    "es": "Montaje de almacenamiento no disponible o inseguro",
+    "fr": "Montage de stockage indisponible ou non sûr",
+    "it": "Mount dello storage non disponibile o non sicuro"
+  },
+  "Storage overwrite readback failed": {
+    "en": "Storage overwrite readback failed",
+    "es": "Falló la relectura tras sobrescribir",
+    "fr": "Échec de la relecture après remplacement",
+    "it": "Rilettura dopo sovrascrittura fallita"
+  },
+  "Storage probe cleanup failed": {
+    "en": "Storage probe cleanup failed",
+    "es": "Falló la limpieza de la prueba de almacenamiento",
+    "fr": "Échec du nettoyage de la sonde de stockage",
+    "it": "Rimozione del file di prova fallita"
+  },
+  "Storage readback failed": {
+    "en": "Storage readback failed",
+    "es": "Falló la relectura del almacenamiento",
+    "fr": "Échec de la relecture du stockage",
+    "it": "Rilettura dello storage fallita"
+  },
+  "Storico": {
+    "en": "History",
+    "es": "Historial",
+    "fr": "Historique"
+  },
+  "Storico sincronizzazioni": {
+    "en": "Synchronization history",
+    "es": "Historial de sincronización",
+    "fr": "Historique des synchronisations"
+  },
+  "Storico · Gmail Backupper": {
+    "en": "History · Gmail Backupper",
+    "es": "Historial · Gmail Backupper",
+    "fr": "Historique · Gmail Backupper"
+  },
+  "Successiva →": {
+    "en": "Next →",
+    "es": "Siguiente →",
+    "fr": "Suivant →"
+  },
+  "Symlink in archive path": {
+    "en": "Symlink in archive path",
+    "es": "Enlace simbólico en la ruta del archivo",
+    "fr": "Lien symbolique dans le chemin d’archive",
+    "it": "Link simbolico nel percorso archivio"
+  },
+  "The selected NFS volume is not mounted": {
+    "en": "The selected NFS volume is not mounted",
+    "es": "El volumen NFS seleccionado no está montado",
+    "fr": "Le volume NFS sélectionné n’est pas monté",
+    "it": "Il volume NFS selezionato non è montato"
+  },
+  "Tipo di storage": {
+    "en": "Storage type",
+    "es": "Tipo de almacenamiento",
+    "fr": "Type de stockage"
+  },
+  "Torna al login": {
+    "en": "Return to sign in",
+    "es": "Volver al inicio de sesión",
+    "fr": "Retour à la connexion"
+  },
+  "Troppi tentativi. Riprovare tra 15 minuti.": {
+    "en": "Too many attempts. Try again in 15 minutes.",
+    "es": "Demasiados intentos. Inténtalo en 15 minutos.",
+    "fr": "Trop de tentatives. Réessayez dans 15 minutes."
+  },
+  "Tutti": {
+    "en": "All",
+    "es": "Todos",
+    "fr": "Tous"
+  },
+  "Tutto lo storico →": {
+    "en": "All history →",
+    "es": "Todo el historial →",
+    "fr": "Tout l’historique →"
+  },
+  "URI di reindirizzamento OAuth": {
+    "en": "OAuth redirect URI",
+    "es": "URI de redirección OAuth",
+    "fr": "URI de redirection OAuth"
+  },
+  "Ultime anomalie": {
+    "en": "Recent problems",
+    "es": "Problemas recientes",
+    "fr": "Problèmes récents"
+  },
+  "Ultimo aggiornamento:": {
+    "en": "Last updated:",
+    "es": "Última actualización:",
+    "fr": "Dernière actualisation :"
+  },
+  "Ultimo ripristino:": {
+    "en": "Last restore:",
+    "es": "Última restauración:",
+    "fr": "Dernière restauration :"
+  },
+  "Un backup o una verifica è in corso. Riprova al termine.": {
+    "en": "A backup or integrity check is running. Try again when it finishes.",
+    "es": "Hay una copia o verificación en curso. Inténtalo al terminar.",
+    "fr": "Une sauvegarde ou une vérification est en cours. Réessayez à la fin."
+  },
+  "Un'etichetta disabilitata esclude dal backup tutti i messaggi che la possiedono e rimuove dal volume di archivio le copie locali già archiviate. Gmail resta invariato.": {
+    "en": "A disabled label excludes all matching messages from backup and removes their existing local copies. Gmail is unchanged.",
+    "es": "Una etiqueta desactivada excluye todos sus mensajes de la copia y elimina las copias locales existentes. Gmail no cambia.",
+    "fr": "Un libellé désactivé exclut tous les messages correspondants de la sauvegarde et supprime leurs copies locales existantes. Gmail reste inchangé."
+  },
+  "Un'etichetta disabilitata esclude i nuovi download. Le copie già archiviate restano disponibili. Gmail resta invariato.": {
+    "en": "A disabled label excludes new downloads. Existing archived copies remain available. Gmail is unchanged.",
+    "es": "Una etiqueta desactivada excluye nuevas descargas. Las copias archivadas siguen disponibles. Gmail no cambia.",
+    "fr": "Un libellé désactivé exclut les nouveaux téléchargements. Les copies archivées restent disponibles. Gmail reste inchangé."
+  },
+  "Una volta completato il setup, puoi accedere normalmente da questo indirizzo di rete. Usa HTTP soltanto su una rete fidata; password e sessioni non sono cifrate.": {
+    "en": "After setup, you can access the application normally from this network address. Use HTTP only on a trusted network; passwords and sessions are not encrypted.",
+    "es": "Tras la configuración podrás acceder normalmente desde esta dirección de red. Usa HTTP solo en una red de confianza; las contraseñas y sesiones no están cifradas.",
+    "fr": "Après la configuration, vous pourrez accéder normalement depuis cette adresse réseau. Utilisez HTTP uniquement sur un réseau de confiance ; les mots de passe et sessions ne sont pas chiffrés."
+  },
+  "Unknown storage backend": {
+    "en": "Unknown storage backend",
+    "es": "Tipo de almacenamiento desconocido",
+    "fr": "Type de stockage inconnu",
+    "it": "Tipo di storage sconosciuto"
+  },
+  "Unsupported or invalid SFTP private key": {
+    "en": "Unsupported or invalid SFTP private key",
+    "es": "Clave privada SFTP no admitida o no válida",
+    "fr": "Clé privée SFTP non prise en charge ou invalide",
+    "it": "Chiave privata SFTP non supportata o non valida"
+  },
+  "Usa un bucket privato, TLS valido e credenziali con permessi limitati al prefisso. Il backup verifica i file rileggendoli dopo la scrittura.": {
+    "en": "Use a private bucket, valid TLS and credentials restricted to the prefix. Backup verifies files by reading them back after writing.",
+    "es": "Usa un bucket privado, TLS válido y credenciales limitadas al prefijo. La copia verifica los archivos releyéndolos tras escribirlos.",
+    "fr": "Utilisez un compartiment privé, TLS valide et des identifiants limités au préfixe. La sauvegarde vérifie les fichiers par relecture après écriture."
+  },
+  "Usa un nuovo account Gmail. Puoi riutilizzare il client OAuth del primo account lasciando entrambi i campi vuoti (aggiungi il nuovo indirizzo ai test user di Google se necessario). Lo storage deve avere una directory o un prefisso dedicato e inizialmente vuoto. Per SFTP e S3 inserisci le credenziali dello storage.": {
+    "en": "Use a new Gmail account. Leave both OAuth fields empty to reuse the first account's client (add the new address as a Google test user if necessary). Storage must use a dedicated, initially empty directory or prefix. Enter storage credentials for SFTP and S3.",
+    "es": "Usa otra cuenta de Gmail. Deja ambos campos OAuth vacíos para reutilizar el cliente de la primera cuenta (añade la dirección como usuario de prueba de Google si es necesario). El destino debe tener un directorio o prefijo dedicado e inicialmente vacío. Introduce las credenciales de SFTP y S3.",
+    "fr": "Utilisez un nouveau compte Gmail. Laissez les deux champs OAuth vides pour réutiliser le client du premier compte (ajoutez l’adresse aux utilisateurs de test Google si nécessaire). Le stockage doit utiliser un répertoire ou préfixe dédié, initialement vide. Saisissez les identifiants SFTP et S3."
+  },
+  "Usa un'app compatibile con TOTP, ad esempio Google Authenticator o Microsoft Authenticator. Conferma la password per iniziare.": {
+    "en": "Use a TOTP-compatible app such as Google Authenticator or Microsoft Authenticator. Confirm your password to begin.",
+    "es": "Usa una aplicación compatible con TOTP, como Google Authenticator o Microsoft Authenticator. Confirma la contraseña para comenzar.",
+    "fr": "Utilisez une application compatible TOTP, par exemple Google Authenticator ou Microsoft Authenticator. Confirmez votre mot de passe pour commencer."
+  },
+  "Use a dedicated path with letters, numbers, dots, underscores and hyphens": {
+    "en": "Use a dedicated path with letters, numbers, dots, underscores and hyphens",
+    "es": "Usa una ruta dedicada con letras, números, puntos, guiones bajos y guiones",
+    "fr": "Utilisez un chemin dédié avec lettres, chiffres, points, tirets bas et tirets",
+    "it": "Usa un percorso dedicato con lettere, numeri, punti, trattini bassi e trattini"
+  },
+  "Utente": {
+    "en": "Username",
+    "es": "Usuario",
+    "fr": "Identifiant"
+  },
+  "VERIFICATE": {
+    "en": "VERIFIED",
+    "es": "VERIFICADOS",
+    "fr": "VÉRIFIÉS"
+  },
+  "Vedi etichette ed esclusioni": {
+    "en": "View labels and exclusions",
+    "es": "Ver etiquetas y exclusiones",
+    "fr": "Voir les libellés et exclusions"
+  },
+  "Vedi storico ↗": {
+    "en": "View history ↗",
+    "es": "Ver historial ↗",
+    "fr": "Voir l’historique ↗"
+  },
+  "Verifica": {
+    "en": "Verify",
+    "es": "Verificar",
+    "fr": "Vérifier"
+  },
+  "Verifica e salva": {
+    "en": "Verify and save",
+    "es": "Verificar y guardar",
+    "fr": "Vérifier et enregistrer"
+  },
+  "Verifica integrità": {
+    "en": "Verify integrity",
+    "es": "Verificar integridad",
+    "fr": "Vérifier l’intégrité"
+  },
+  "Verifica l'impronta della chiave host tramite un canale fidato. Non vengono accettate automaticamente nuove chiavi.": {
+    "en": "Verify the host key fingerprint through a trusted channel. New keys are not accepted automatically.",
+    "es": "Verifica la huella de la clave del servidor por un canal de confianza. No se aceptan nuevas claves automáticamente.",
+    "fr": "Vérifiez l’empreinte de la clé hôte par un canal de confiance. Les nouvelles clés ne sont pas acceptées automatiquement."
+  },
+  "Verifica storage e completa configurazione": {
+    "en": "Verify storage and finish setup",
+    "es": "Verificar almacenamiento y finalizar configuración",
+    "fr": "Vérifier le stockage et terminer la configuration"
+  },
+  "Verificate": {
+    "en": "Verified",
+    "es": "Verificados",
+    "fr": "Vérifiés"
+  },
+  "Versione": {
+    "en": "Version",
+    "es": "Versión",
+    "fr": "Version"
+  },
+  "[Anteprima HTML troncata]": {
+    "en": "[HTML preview truncated]",
+    "es": "[Vista previa HTML truncada]",
+    "fr": "[Aperçu HTML tronqué]"
+  },
+  "[Anteprima troncata]": {
+    "en": "[Preview truncated]",
+    "es": "[Vista previa truncada]",
+    "fr": "[Aperçu tronqué]"
+  },
+  "di": {
+    "en": "of",
+    "es": "de",
+    "fr": "sur"
+  },
+  "etichette nel catalogo": {
+    "en": "labels in the catalog",
+    "es": "etiquetas en el catálogo",
+    "fr": "libellés dans le catalogue"
+  },
+  "messaggi accodata. Il backup rimuoverà soltanto le copie locali, lasciando Gmail inalterato.": {
+    "en": "messages queued. The backup removes only local copies; Gmail is unchanged.",
+    "es": "mensajes en cola. La copia elimina solo las copias locales; Gmail no cambia.",
+    "fr": "messages en attente. Seules les copies locales seront supprimées ; Gmail reste inchangé."
+  },
+  "messaggi archiviati ·": {
+    "en": "archived messages ·",
+    "es": "mensajes archivados ·",
+    "fr": "messages archivés ·"
+  },
+  "messaggi nella vista corrente · consulta le email e scarica messaggi originali o allegati.": {
+    "en": "messages in this view · browse emails and download originals or attachments.",
+    "es": "mensajes en esta vista · consulta correos y descarga originales o adjuntos.",
+    "fr": "messages dans cette vue · consultez les e-mails et téléchargez les originaux ou pièces jointes."
+  },
+  "nel browser sul server o tramite un tunnel SSH dal tuo computer. In alternativa configura un dominio HTTPS valido con": {
+    "en": "in the browser on the server or via an SSH tunnel from your computer. Alternatively configure a valid HTTPS domain with",
+    "es": "en el navegador del servidor o mediante un túnel SSH desde tu equipo. También puedes configurar un dominio HTTPS válido con",
+    "fr": "dans le navigateur du serveur ou via un tunnel SSH depuis votre ordinateur. Vous pouvez également configurer un domaine HTTPS valide avec"
+  },
+  "nel browser tramite tunnel SSH o l'indirizzo HTTPS configurato.": {
+    "en": "in your browser through an SSH tunnel or the configured HTTPS address.",
+    "es": "en el navegador mediante un túnel SSH o la dirección HTTPS configurada.",
+    "fr": "dans le navigateur via un tunnel SSH ou l’adresse HTTPS configurée."
+  },
+  "oppure dalla console del container app in Portainer. Il codice non compare nei log. Non condividerlo.": {
+    "en": "or from the app container console in Portainer. The code is not in the logs. Do not share it.",
+    "es": "o desde la consola del contenedor app en Portainer. El código no aparece en los registros. No lo compartas.",
+    "fr": "ou depuis la console du conteneur app dans Portainer. Le code n’apparaît pas dans les journaux. Ne le partagez pas."
+  },
+  "tramite localhost/tunnel SSH oppure configura il dominio HTTPS dell'istanza. Google non accetta il callback su IP LAN.": {
+    "en": "via localhost/an SSH tunnel or configure the instance's HTTPS domain. Google does not accept a LAN IP callback.",
+    "es": "mediante localhost/túnel SSH o configura el dominio HTTPS de la instancia. Google no acepta una IP LAN como retorno.",
+    "fr": "via localhost/un tunnel SSH ou configurez le domaine HTTPS de l’instance. Google n’accepte pas les adresses IP LAN comme URL de retour."
+  },
+  "← Messaggi": {
+    "en": "← Messages",
+    "es": "← Mensajes",
+    "fr": "← Messages"
+  },
+  "← Precedente": {
+    "en": "← Previous",
+    "es": "← Anterior",
+    "fr": "← Précédent"
+  },
+  "← STORICO": {
+    "en": "← HISTORY",
+    "es": "← HISTORIAL",
+    "fr": "← HISTORIQUE"
+  }
+}

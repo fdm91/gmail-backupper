@@ -22,6 +22,7 @@ from fastapi import FastAPI, Request
 from fastapi.responses import HTMLResponse, RedirectResponse
 from fastapi.staticfiles import StaticFiles
 from fastapi.templating import Jinja2Templates
+from .i18n import tr, configure_templates, locale_context, locale_cookie
 from starlette.concurrency import run_in_threadpool
 from starlette.middleware.sessions import SessionMiddleware
 
@@ -31,6 +32,7 @@ from .storage import backend, initialize_archive, marker_bytes, normalize_option
 
 BASE = Path(__file__).resolve().parent.parent
 TEMPLATES = Jinja2Templates(directory=str(BASE / 'templates'))
+configure_templates(TEMPLATES)
 AUTH_URL = 'https://accounts.google.com/o/oauth2/v2/auth'
 TOKEN_URL = 'https://oauth2.googleapis.com/token'
 API = 'https://gmail.googleapis.com/gmail/v1/users/me'
@@ -264,7 +266,9 @@ def create_setup_app(path=None, origin=None):
     @app.middleware('http')
     async def headers(request,call_next):
         if path.exists(): return RedirectResponse('/login',status_code=303)
-        response=await call_next(request)
+        with locale_context(request):
+            response=await call_next(request)
+            locale_cookie(request,response,origin.startswith('https://'))
         response.headers.update({'Cache-Control':'no-store','Referrer-Policy':'no-referrer','X-Content-Type-Options':'nosniff',
             'X-Frame-Options':'DENY','Content-Security-Policy':"default-src 'none'; style-src 'self'; img-src 'self'; form-action 'self' https://accounts.google.com; base-uri 'none'; frame-ancestors 'none'"})
         return response
@@ -285,7 +289,7 @@ def create_setup_app(path=None, origin=None):
     @app.post('/setup/unlock')
     async def unlock(request:Request):
         form=await request.form()
-        if not valid(request,form): return HTMLResponse('Richiesta non autorizzata',403)
+        if not valid(request,form): return HTMLResponse(tr('Richiesta non autorizzata'),403)
         attempts[:]=[t for t in attempts if time.time()-t<900]
         if len(attempts)>=10: return render(request,'unlock','Troppi tentativi. Riprovare tra 15 minuti.')
         if not hmac.compare_digest(bootstrap.read_text().strip(),str(form.get('bootstrap',''))):
@@ -295,7 +299,7 @@ def create_setup_app(path=None, origin=None):
     @app.post('/setup/configure')
     async def configure(request:Request):
         form=await request.form()
-        if not allowed(request) or not valid(request,form): return HTMLResponse('Richiesta non autorizzata',403)
+        if not allowed(request) or not valid(request,form): return HTMLResponse(tr('Richiesta non autorizzata'),403)
         def work():
             with exclusive(state_dir/'setup.lock'):
                 if path.exists(): raise ArchiveError('Setup already completed')
@@ -308,12 +312,12 @@ def create_setup_app(path=None, origin=None):
         except (OSError,ValueError,KeyError):return render(request,'configure','Configurazione non valida. Controllare i campi, le credenziali e il fuso orario.')
     @app.get('/setup/oauth/callback')
     def callback(request:Request, state:str='', code:str='', error:str=''):
-        if not allowed(request): return HTMLResponse('Richiesta non autorizzata',403)
+        if not allowed(request): return HTMLResponse(tr('Richiesta non autorizzata'),403)
         try:
             with exclusive(state_dir/'setup.lock'):
                 d=draft_for(request)
                 if not state or not d.get('state') or not hmac.compare_digest(d['state'],state):
-                    return HTMLResponse('OAuth state non valido',403)
+                    return HTMLResponse(tr('OAuth state non valido'),403)
                 d.pop('state',None);save_json(pending,d)
                 if error or not code: raise ArchiveError('OAuth consent not granted')
                 d['authorized'],d['catalog']=exchange_code(d,code)
@@ -323,7 +327,7 @@ def create_setup_app(path=None, origin=None):
     @app.post('/setup/finish')
     async def finish(request:Request):
         form=await request.form()
-        if not allowed(request) or not valid(request,form): return HTMLResponse('Richiesta non autorizzata',403)
+        if not allowed(request) or not valid(request,form): return HTMLResponse(tr('Richiesta non autorizzata'),403)
         def work():
             with exclusive(state_dir/'setup.lock'):
                 if path.exists(): raise ArchiveError('Setup already completed')

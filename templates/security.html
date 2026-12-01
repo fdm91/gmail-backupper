@@ -1,0 +1,22 @@
+{% extends 'base.html' %}
+{% block title %}{{ tr("Sicurezza · Gmail Backupper") }}{% endblock %}
+{% block content %}
+<div class="headline"><div><h1>{{ tr("Sicurezza") }}</h1><p>{{ tr("L'autenticazione a due fattori protegge l'amministratore e tutti gli account Gmail collegati. Non modifica l'autorizzazione Google o le sincronizzazioni.") }}</p></div></div>
+{% if error %}<div class="alert danger" role="alert">{{ error|tr }}</div>{% endif %}
+<section class="panel setup-panel"><h2>{{ tr("Autenticazione a due fattori") }}</h2>
+<p>{% if mfa_enabled %}{{ tr("Attiva") }}{% else %}{{ tr("Disattivata") }}{% endif %}</p>
+{% if recovery_codes %}<div class="alert info"><h3>{{ tr("Codici di recupero") }}</h3><p>{{ tr("Conserva questi codici in un luogo sicuro. Ciascun codice funziona una sola volta e non verrà mostrato nuovamente.") }}</p><ul>{% for code in recovery_codes %}<li><code>{{ code }}</code></li>{% endfor %}</ul></div>{% endif %}
+{% if not safe_origin %}<p>{{ tr("Per modificare l'autenticazione usa l'indirizzo HTTPS configurato oppure localhost tramite un tunnel SSH.") }}</p>
+{% elif not mfa_enabled and pending_secret %}
+<p>{{ tr("Scansiona il codice QR con l'app di autenticazione, oppure inserisci manualmente la chiave. Completa l'attivazione con un codice valido entro 10 minuti.") }}</p>
+<img class="mfa-qr" src="/security/qr" alt="{{ tr("Codice QR di configurazione TOTP") }}" width="240" height="240"><p><code>{{ pending_secret }}</code></p>
+<form class="setup-form" method="post" action="/security"><input type="hidden" name="token" value="{{csrf}}"><input type="hidden" name="action" value="confirm"><label>{{ tr("Codice a 6 cifre") }}<input name="code" required pattern="[0-9]{6}" maxlength="6" inputmode="numeric" autocomplete="one-time-code"></label><button class="btn primary">{{ tr("Attiva autenticazione a due fattori") }}</button></form>
+{% elif not mfa_enabled %}
+<p>{{ tr("Usa un'app compatibile con TOTP, ad esempio Google Authenticator o Microsoft Authenticator. Conferma la password per iniziare.") }}</p>
+<form class="setup-form" method="post" action="/security"><input type="hidden" name="token" value="{{csrf}}"><input type="hidden" name="action" value="enroll"><label>{{ tr("Password amministratore") }}<input name="password" type="password" autocomplete="current-password" required></label><button class="btn primary">{{ tr("Configura autenticazione a due fattori") }}</button></form>
+{% else %}
+<p>{{ tr("Per disattivare la protezione o generare nuovi codici di recupero, conferma password e secondo fattore. Le altre sessioni verranno revocate. I nuovi codici sostituiscono tutti i precedenti.") }}</p>
+<form class="setup-form" method="post" action="/security"><input type="hidden" name="token" value="{{csrf}}"><label>{{ tr("Password amministratore") }}<input name="password" type="password" autocomplete="current-password" required></label><label>{{ tr("Codice di verifica o di recupero") }}<input name="code" required maxlength="40" autocomplete="one-time-code"></label><button class="btn secondary" name="action" value="regenerate">{{ tr("Genera nuovi codici di recupero") }}</button><button class="btn danger" name="action" value="disable">{{ tr("Disattiva autenticazione a due fattori") }}</button></form>
+{% endif %}
+</section>
+{% endblock %}

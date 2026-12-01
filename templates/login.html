@@ -1,15 +1,15 @@
 {% extends "base.html" %}
-{% block title %}Accesso · Gmail Backupper{% endblock %}
+{% block title %}{{ tr("Accesso · Gmail Backupper") }}{% endblock %}
 {% block content %}
 <section class="login-wrapper"><div class="panel login-panel">
-<h1>Accedi a Gmail Backupper</h1>
-<p>Inserisci le credenziali di amministrazione.</p>
-{% if error %}<div class="alert danger">{{ error }}</div>{% endif %}
+<h1>{{ tr("Accedi a Gmail Backupper") }}</h1>
+<p>{{ tr("Inserisci le credenziali di amministrazione.") }}</p>
+{% if error %}<div class="alert danger">{{ error|tr }}</div>{% endif %}
 <form action="/login" method="post" class="login-form">
 <input type="hidden" name="token" value="{{ csrf }}">
-<label>Utente <input type="text" name="username" autocomplete="username" required autofocus></label>
-<label>Password <input type="password" name="password" autocomplete="current-password" required></label>
-<button type="submit" class="btn primary">Accedi</button></form>
-<div class="fineprint">Accesso HTTP solo su una rete fidata: password e sessioni non sono cifrate. HTTPS o tunnel SSH raccomandati.</div>
+<label>{{ tr("Utente") }} <input type="text" name="username" autocomplete="username" required autofocus></label>
+<label>{{ tr("Password") }} <input type="password" name="password" autocomplete="current-password" required></label>
+<button type="submit" class="btn primary">{{ tr("Accedi") }}</button></form>
+<div class="fineprint">{{ tr("Accesso HTTP solo su una rete fidata: password e sessioni non sono cifrate. HTTPS o tunnel SSH raccomandati.") }}</div>
 </div></section>
 {% endblock %}

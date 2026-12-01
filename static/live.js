@@ -4,6 +4,7 @@
   const page = document.querySelector('[data-live-page]');
   const status = document.querySelector('[data-live-status]');
   if (!page || !status) return;
+  const strings = status.dataset;
   const interval = 4000;
   let busy = false, stopped = false, timer;
   const schedule = () => {
@@ -16,10 +17,10 @@
     const controller = new AbortController();
     const timeout = setTimeout(() => controller.abort(), 12000);
     try {
-      const response = await fetch(window.location.href, {credentials: 'same-origin', cache: 'no-store', headers: {'X-GB-Live': '1'}, signal: controller.signal, redirect: 'manual'});
+      const response = await fetch(window.location.href, {credentials: 'same-origin', cache: 'no-store', headers: {'X-GB-Live': '1', 'X-GB-Language': strings.lang}, signal: controller.signal, redirect: 'manual'});
       if (response.type === 'opaqueredirect' || response.status === 401 || response.status === 403) {
         stopped = true;
-        status.textContent = 'Sessione scaduta. Accedi di nuovo per aggiornare i dati.';
+        status.textContent = strings.expired;
         return;
       }
       if (!response.ok) throw new Error('HTTP');
@@ -33,9 +34,9 @@
         if (!incoming) throw new Error('Missing region');
         if (current.innerHTML !== incoming.innerHTML) current.replaceChildren(...Array.from(incoming.childNodes).map(node => document.importNode(node, true)));
       }
-      status.textContent = 'Ultimo aggiornamento: ' + new Date().toLocaleTimeString('it-IT');
+      status.textContent = strings.updated + ' ' + new Date().toLocaleTimeString(strings.lang);
     } catch (_) {
-      status.textContent = 'Aggiornamento non disponibile. Nuovo tentativo automatico…';
+      status.textContent = strings.unavailable;
     } finally {
       clearTimeout(timeout);
       busy = false;
@@ -50,6 +51,6 @@
   document.addEventListener('submit', () => { stopped = true; clearTimeout(timer); });
   window.addEventListener('pagehide', () => { stopped = true; clearTimeout(timer); });
   window.addEventListener('pageshow', event => { if (event.persisted) { stopped = false; schedule(); } });
-  status.textContent = 'Aggiornamento automatico attivo (ogni 4 secondi).';
+  status.textContent = strings.active;
   schedule();
 })();

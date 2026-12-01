@@ -39,6 +39,8 @@ from .core import (
     request_local_restore,
     set_label_enabled,
 )
+from .mfa import AuthStore, uri as mfa_uri
+from .i18n import tr, configure_templates, locale_context, locale_cookie
 from .worker import request_gmail_restore, request_label_cleanup, request_local_delete_batch, request_sync
 
 INITIAL_CFG = load_config()
@@ -50,12 +52,13 @@ CFG = _ConfigProxy() if INITIAL_CFG.storage is not None else INITIAL_CFG
 init_db(INITIAL_CFG)
 BASE = Path(__file__).resolve().parent.parent
 TEMPLATES = Jinja2Templates(directory=str(BASE / 'templates'))
+configure_templates(TEMPLATES)
 TEMPLATES.env.filters['fmtdate'] = lambda n: datetime.fromtimestamp(int(n), ZoneInfo(CFG.timezone)).strftime('%d/%m/%Y %H:%M:%S') if n else '—'
 TEMPLATES.env.filters.update(
-    mode_label=lambda s: {'FULL':'Completo','INCREMENTAL':'Incrementale','AUDIT':'Verifica integrità','RESTORE':'Ripristino'}.get(s,s),
-    state_label=lambda s: {'SUCCESS':'Completato','FAILED':'Fallito','RUNNING':'In esecuzione','QUEUED':'In coda','DONE':'Completato','SUCCESS_WARN':'Completato con avvisi'}.get(s,s),
-    origin_label=lambda s: {'manual-web':'Manuale','manual-web-full':'Manuale','manual-audit':'Manuale','scheduled':'Pianificato','manual':'Manuale'}.get(s,s),
-    level_label=lambda s: {'INFO':'Informazione','WARNING':'Avviso','ERROR':'Errore'}.get(s,s),
+    mode_label=lambda s: tr({'FULL':'Completo','INCREMENTAL':'Incrementale','AUDIT':'Verifica integrità','RESTORE':'Ripristino'}.get(s,s)),
+    state_label=lambda s: tr({'SUCCESS':'Completato','FAILED':'Fallito','RUNNING':'In esecuzione','QUEUED':'In coda','DONE':'Completato','SUCCESS_WARN':'Completato con avvisi'}.get(s,s)),
+    origin_label=lambda s: tr({'manual-web':'Manuale','manual-web-full':'Manuale','manual-audit':'Manuale','scheduled':'Pianificato','manual':'Manuale'}.get(s,s)),
+    level_label=lambda s: tr({'INFO':'Informazione','WARNING':'Avviso','ERROR':'Errore'}.get(s,s)),
 )
 app = FastAPI(title='Gmail Backupper', docs_url=None, redoc_url=None, openapi_url=None)
 secret = CFG.session_secret.read_text(encoding='utf-8').strip()
@@ -65,6 +68,7 @@ app.add_middleware(SessionMiddleware, secret_key=secret, session_cookie='gmail_a
                    same_site='lax' if INITIAL_CFG.storage is not None else 'strict', https_only=CFG.secure_cookie, max_age=8 * 3600)
 app.mount('/static', StaticFiles(directory=str(BASE / 'static')), name='static')
 FAILED_LOGINS: dict[str, list[int]] = {}
+AUTH = AuthStore(INITIAL_CFG.config_source.parent/'web-auth.sqlite3') if INITIAL_CFG.storage is not None else None
 
 
 class _EmailHTMLSanitizer(HTMLParser):
@@ -205,9 +209,11 @@ async def security_headers(request: Request, call_next):
         try:
             config_token = _cfg_context.set(account_config(INITIAL_CFG.config_source, request.scope.get('gb_account_id', '')))
         except (ArchiveError, OSError, ValueError, KeyError):
-            return HTMLResponse('Account non disponibile. Controllare la configurazione.', status_code=503, headers={'Cache-Control': 'no-store'})
+            return HTMLResponse(tr('Account non disponibile. Controllare la configurazione.'), status_code=503, headers={'Cache-Control': 'no-store'})
     try:
-        response = await call_next(request)
+        with locale_context(request):
+            response = await call_next(request)
+            locale_cookie(request, response, INITIAL_CFG.secure_cookie)
     finally:
         if config_token is not None:
             _cfg_context.reset(config_token)
@@ -256,6 +262,8 @@ def scoped_csrf(request: Request) -> str:
 
 
 def authorized(request: Request) -> bool:
+    if AUTH is not None:
+        return AUTH.authorized(request.session)
     return request.session.get('authenticated') is True
 
 
@@ -268,7 +276,7 @@ def page(request: Request, template: str, **items):
     key = request.scope.get('gb_account_id', '')
     return TEMPLATES.TemplateResponse(request, template, {'csrf': csrf(request), 'account': CFG.account,
         'account_prefix': '/a/' + key if key else '', 'root_csrf': request.session['csrf'], 'managed': INITIAL_CFG.storage is not None,
-        'version': __version__, **items})
+        'version': __version__, 'is_authenticated': authorized(request), **items})
 
 
 def login_redirect():
@@ -276,7 +284,7 @@ def login_redirect():
 
 
 def bad_request():
-    return HTMLResponse('Richiesta non autorizzata', status_code=403)
+    return HTMLResponse(tr('Richiesta non autorizzata'), status_code=403)
 
 
 def _catalog(db: sqlite3.Connection) -> dict:
@@ -296,7 +304,7 @@ def _gmail_remote_presence(source_msg_id: str, restored_ids: list[str] | tuple[s
         api = GmailAPI(CFG)
         profile = api.profile()
         if profile.get('emailAddress', '').lower() != CFG.account.lower():
-            return {'state': 'unknown', 'detail': 'Account OAuth diverso da quello configurato'}
+            return {'state': 'unknown', 'detail': tr('Account OAuth diverso da quello configurato')}
         for candidate in candidates:
             try:
                 doc = api.get(candidate, 'metadata')
@@ -305,8 +313,8 @@ def _gmail_remote_presence(source_msg_id: str, restored_ids: list[str] | tuple[s
             except ArchiveError as e:
                 return {'state': 'unknown', 'detail': str(e)[:180]}
             labels = set(doc.get('labelIds', []))
-            return {'state': 'present', 'gmail_id': candidate, 'trashed': 'TRASH' in labels, 'detail': 'Messaggio presente su Gmail'}
-        return {'state': 'missing', 'detail': 'Messaggio assente da Gmail'}
+            return {'state': 'present', 'gmail_id': candidate, 'trashed': 'TRASH' in labels, 'detail': tr('Messaggio presente su Gmail')}
+        return {'state': 'missing', 'detail': tr('Messaggio assente da Gmail')}
     except ArchiveError as e:
         return {'state': 'unknown', 'detail': str(e)[:180]}
 
@@ -393,18 +401,18 @@ def _email_preview_document(row: sqlite3.Row) -> str:
     if html_parts:
         source = '\n'.join(html_parts)
         if len(source) > 1000000:
-            source = source[:1000000] + '<p>[Anteprima HTML troncata]</p>'
+            source = source[:1000000] + '<p>'+html.escape(tr('[Anteprima HTML troncata]'))+'</p>'
         parser = _EmailHTMLSanitizer(cid_map)
         parser.feed(source)
         content = parser.document()
         visible = html.unescape(re.sub(r'(?is)<[^>]+>', ' ', content)).strip()
         if not visible and '<img' not in content.lower():
-            fallback = plain or '(Il corpo HTML non contiene elementi visualizzabili dopo la sanitizzazione)'
+            fallback = plain or tr('(Il corpo HTML non contiene elementi visualizzabili dopo la sanitizzazione)')
             content = '<pre class="plain-fallback">' + html.escape(fallback) + '</pre>'
     else:
-        fallback = plain or '(Nessun corpo visualizzabile)'
+        fallback = plain or tr('(Nessun corpo visualizzabile)')
         if len(fallback) > 500000:
-            fallback = fallback[:500000] + '\n\n[Anteprima troncata]'
+            fallback = fallback[:500000] + '\n\n'+tr('[Anteprima troncata]')
         content = '<pre class="plain-fallback">' + html.escape(fallback) + '</pre>'
 
     return """<!doctype html><html><head><meta charset=\"utf-8\"><meta name=\"color-scheme\" content=\"light\"><style>
@@ -416,6 +424,8 @@ html,body{color-scheme:light!important;background:#fff!important;color:#111!impo
 def login_page(request: Request):
     if authorized(request):
         return RedirectResponse('/', status_code=303)
+    if AUTH is not None and request.session.get('mfa_challenge'):
+        return RedirectResponse('/login/mfa',303)
     return page(request, 'login.html', error='')
 
 
@@ -427,22 +437,137 @@ def login(request: Request, username: str = Form(...), password: str = Form(...)
     attempts = [t for t in FAILED_LOGINS.get(client_ip, []) if time.time() - t < 900]
     if len(attempts) >= 8:
         return page(request, 'login.html', error='Troppi tentativi. Riprovare tra 15 minuti.')
-    user_ok = hmac.compare_digest(username, CFG.web_username)
-    password_ok = check_password(password, CFG.web_password_hash)
+    user_ok = hmac.compare_digest(username.encode(), INITIAL_CFG.web_username.encode())
+    password_ok = check_password(password, INITIAL_CFG.web_password_hash)
     if not (user_ok and password_ok):
         FAILED_LOGINS[client_ip] = (attempts + [int(time.time())])[-8:]
         return page(request, 'login.html', error='Credenziali non valide.')
     FAILED_LOGINS.pop(client_ip, None)
-    request.session.clear()
-    request.session['authenticated'] = True
-    request.session['csrf'] = secrets.token_urlsafe(32)
+    if AUTH is not None:
+        AUTH.revoke_session(request.session.get('auth_session'))
+        epoch, challenge = AUTH.begin_login()
+        request.session.clear()
+        request.session['csrf'] = secrets.token_urlsafe(32)
+        if challenge == '':
+            return page(request, 'login.html', error='Troppi tentativi. Riprovare tra 15 minuti.')
+        if challenge is not None:
+            request.session.update(mfa_challenge=challenge, auth_epoch=epoch, mfa_until=int(time.time())+300)
+            return RedirectResponse('/login/mfa',303)
+        if not establish_session(request,epoch,False):return login_redirect()
+    else:
+        establish_session(request,0,False)
     return RedirectResponse('/', status_code=303)
+
+
+def establish_session(request, epoch, verified):
+    request.session.clear()
+    token=AUTH.new_session(epoch,verified) if AUTH is not None else None
+    if AUTH is not None and not token:return False
+    request.session.update(authenticated=True, auth_epoch=epoch, csrf=secrets.token_urlsafe(32))
+    if token:request.session['auth_session']=token
+    return True
+
+
+def pending_login(request):
+    return AUTH is not None and not request.session.get('authenticated') and bool(request.session.get('mfa_challenge')) and int(request.session.get('mfa_until',0))>int(time.time())
+
+
+@app.get('/login/mfa', response_class=HTMLResponse)
+def mfa_login_page(request: Request):
+    if authorized(request):return RedirectResponse('/',303)
+    if not pending_login(request):
+        request.session.clear()
+        return login_redirect()
+    return page(request,'mfa_login.html',error='')
+
+
+@app.post('/login/mfa')
+def mfa_login(request:Request, token:str=Form(...), code:str=Form(...)):
+    if not validate_csrf(request,token):return bad_request()
+    if not pending_login(request):
+        request.session.clear()
+        return login_redirect()
+    epoch=request.session['auth_epoch']
+    if not AUTH.finish_login(request.session['mfa_challenge'],epoch,code):
+        return page(request,'mfa_login.html',error='Codice non valido, già usato o troppi tentativi. Riprova o accedi nuovamente.')
+    if not establish_session(request,epoch,True):return login_redirect()
+    return RedirectResponse('/',303)
+
+
+@app.post('/login/cancel')
+def cancel_login(request:Request, token:str=Form(...)):
+    if not validate_csrf(request,token):return bad_request()
+    if AUTH is not None and request.session.get('mfa_challenge'):
+        AUTH.cancel_login(request.session['mfa_challenge'])
+    request.session.clear()
+    return login_redirect()
+
+
+def security_origin(request):
+    from .setup import public_origin
+    origin=urlsplit(public_origin())
+    return request.headers.get('host','').lower()==origin.netloc.lower() and ((origin.scheme=='https' and INITIAL_CFG.secure_cookie) or (origin.scheme=='http' and origin.hostname in ('localhost','127.0.0.1','::1')))
+
+
+def security_page_response(request,error='',codes=None):
+    enabled,epoch=AUTH.status()
+    pending=AUTH.pending(csrf(request),request.session.get('auth_epoch',0)) if not enabled else None
+    return page(request,'security.html',mfa_enabled=enabled,pending_secret=pending,recovery_codes=codes or [],safe_origin=security_origin(request),error=error)
+
+
+@app.get('/security', response_class=HTMLResponse)
+def security_page(request:Request):
+    if not authorized(request):return login_redirect()
+    if AUTH is None:return bad_request()
+    return security_page_response(request)
+
+
+@app.get('/security/qr')
+def security_qr(request:Request):
+    if not authorized(request) or AUTH is None or not security_origin(request):return bad_request()
+    secret=AUTH.pending(csrf(request),request.session.get('auth_epoch',0))
+    if not secret:return bad_request()
+    import io,qrcode
+    from qrcode.image.svg import SvgPathImage
+    image=qrcode.make(mfa_uri(secret,INITIAL_CFG.web_username),image_factory=SvgPathImage)
+    output=io.BytesIO();image.save(output)
+    return Response(output.getvalue(),media_type='image/svg+xml')
+
+
+@app.post('/security')
+def security_save(request:Request, token:str=Form(...), action:str=Form(...), password:str=Form(''), code:str=Form('')):
+    if not authorized(request) or AUTH is None or not security_origin(request) or not validate_csrf(request,token):return bad_request()
+    epoch=request.session.get('auth_epoch',0)
+    owner=csrf(request)
+    if action=='confirm':
+        result=AUTH.confirm(owner,epoch,code)
+    elif action in ('enroll','disable','regenerate'):
+        # Reauthentication uses the same primary administrator, not a selected Gmail account.
+        ip=request.client.host if request.client else 'unknown'
+        attempts=[t for t in FAILED_LOGINS.get(ip,[]) if time.time()-t<900]
+        if len(attempts)>=8:return security_page_response(request,'Troppi tentativi. Riprovare tra 15 minuti.')
+        if not check_password(password,INITIAL_CFG.web_password_hash):
+            FAILED_LOGINS[ip]=(attempts+[int(time.time())])[-8:]
+            return security_page_response(request,'Credenziali non valide.')
+        FAILED_LOGINS.pop(ip,None)
+        if action=='enroll':
+            if AUTH.enroll(owner,epoch):return RedirectResponse('/security',303)
+            return security_page_response(request,'Operazione non disponibile. Riprova più tardi.')
+        result=AUTH.change(epoch,code,disable=action=='disable')
+    else:return bad_request()
+    if result is None:
+        return security_page_response(request,'Codice non valido, già usato o troppi tentativi. Riprova o accedi nuovamente.')
+    new_epoch,codes=result
+    if not establish_session(request,new_epoch,action!='disable'):return login_redirect()
+    if codes:return security_page_response(request,codes=codes)
+    return RedirectResponse('/security',303)
 
 
 @app.post('/logout')
 def logout(request: Request, token: str = Form(...)):
     if not authorized(request) or not validate_csrf(request, token):
         return bad_request()
+    if AUTH is not None:AUTH.revoke_session(request.session.get('auth_session'))
     request.session.clear()
     return RedirectResponse('/login', status_code=303)
 
@@ -534,7 +659,7 @@ def run_detail(request: Request, run_id: int, p: int = 1):
     with contextlib.closing(connection(CFG)) as db:
         run = db.execute('SELECT * FROM runs WHERE id=?', (run_id,)).fetchone()
         if run is None:
-            return HTMLResponse('Esecuzione non presente o oltre la retention di 15 giorni', status_code=404)
+            return HTMLResponse(tr('Esecuzione non presente o oltre la retention di 15 giorni'), status_code=404)
         events = db.execute('SELECT * FROM events WHERE run_id=? ORDER BY id DESC LIMIT 200 OFFSET ?',
                             (run_id, (page_num - 1) * 200)).fetchall()
         count = db.execute('SELECT count(*) FROM events WHERE run_id=?', (run_id,)).fetchone()[0]
@@ -601,15 +726,15 @@ def message_preview(request: Request, msg_id: str):
     try:
         Storage(CFG).object_path(msg_id)
     except ArchiveError:
-        return HTMLResponse('ID messaggio non valido', status_code=404)
+        return HTMLResponse(tr('ID messaggio non valido'), status_code=404)
     with contextlib.closing(connection(CFG)) as db:
         row = db.execute('SELECT * FROM messages WHERE gmail_id=?', (msg_id,)).fetchone()
     if row is None or int(row['local_deleted']) != 0 or int(row['sync_excluded']) != 0:
-        return HTMLResponse('Anteprima locale non disponibile', status_code=404)
+        return HTMLResponse(tr('Anteprima locale non disponibile'), status_code=404)
     try:
         document = _email_preview_document(row)
     except (ArchiveError, OSError, ValueError, email.errors.MessageError):
-        return HTMLResponse('Anteprima EML non disponibile', status_code=422)
+        return HTMLResponse(tr('Anteprima EML non disponibile'), status_code=422)
     return HTMLResponse(document)
 
 
@@ -618,22 +743,22 @@ def download_attachment(request: Request, msg_id: str, attachment_index: int):
     if not authorized(request):
         return login_redirect()
     if attachment_index < 0 or attachment_index > 999:
-        return HTMLResponse('Allegato non valido', status_code=404)
+        return HTMLResponse(tr('Allegato non valido'), status_code=404)
     try:
         Storage(CFG).object_path(msg_id)
     except ArchiveError:
-        return HTMLResponse('ID messaggio non valido', status_code=404)
+        return HTMLResponse(tr('ID messaggio non valido'), status_code=404)
     with contextlib.closing(connection(CFG)) as db:
         row = db.execute('SELECT * FROM messages WHERE gmail_id=?', (msg_id,)).fetchone()
     if row is None or int(row['local_deleted']) != 0 or int(row['sync_excluded']) != 0:
-        return HTMLResponse('EML locale non disponibile', status_code=404)
+        return HTMLResponse(tr('EML locale non disponibile'), status_code=404)
     try:
         message = _read_message(row)
         attachments = _downloadable_parts(message)
     except (ArchiveError, OSError, ValueError, email.errors.MessageError):
-        return HTMLResponse('EML locale non disponibile', status_code=404)
+        return HTMLResponse(tr('EML locale non disponibile'), status_code=404)
     if attachment_index >= len(attachments):
-        return HTMLResponse('Allegato non presente', status_code=404)
+        return HTMLResponse(tr('Allegato non presente'), status_code=404)
     _part, payload, name, _content_type = attachments[attachment_index]
     fallback = re.sub(r'[^A-Za-z0-9._-]+', '_', name).strip('._')[:120] or f'allegato-{attachment_index+1}.bin'
     disposition = f"attachment; filename=\"{fallback}\"; filename*=UTF-8''{quote(name, safe='')}"
@@ -647,7 +772,7 @@ def message_detail(request: Request, msg_id: str):
     try:
         Storage(CFG).object_path(msg_id)
     except ArchiveError:
-        return HTMLResponse('ID messaggio non valido', status_code=404)
+        return HTMLResponse(tr('ID messaggio non valido'), status_code=404)
     with contextlib.closing(connection(CFG)) as db:
         row = db.execute('SELECT * FROM messages WHERE gmail_id=?', (msg_id,)).fetchone()
         catalog = _catalog(db)
@@ -655,7 +780,7 @@ def message_detail(request: Request, msg_id: str):
         restore_rows = db.execute('''SELECT restored_gmail_id,restored_at,method,detail
             FROM gmail_restores WHERE source_gmail_id=? ORDER BY id DESC''', (msg_id,)).fetchall()
     if row is None:
-        return HTMLResponse('Messaggio non presente', status_code=404)
+        return HTMLResponse(tr('Messaggio non presente'), status_code=404)
     try:
         content = _message_content(row)
     except (ArchiveError, OSError, ValueError, email.errors.MessageError):
@@ -684,15 +809,15 @@ def download_message(request: Request, msg_id: str):
         store = Storage(CFG)
         store.object_path(msg_id)
     except ArchiveError:
-        return HTMLResponse('ID messaggio non valido', status_code=404)
+        return HTMLResponse(tr('ID messaggio non valido'), status_code=404)
     with contextlib.closing(connection(CFG)) as db:
         row = db.execute('SELECT * FROM messages WHERE gmail_id=?', (msg_id,)).fetchone()
     if row is None or int(row['local_deleted']) != 0 or int(row['sync_excluded']) != 0:
-        return HTMLResponse('EML locale non disponibile', status_code=404)
+        return HTMLResponse(tr('EML locale non disponibile'), status_code=404)
     try:
         raw = store.read_verified(row, read_only=True)
     except (ArchiveError,OSError,ValueError,TypeError):
-        return HTMLResponse('Integrit\u00e0 EML locale non verificata',status_code=409)
+        return HTMLResponse(tr('Integrit\u00e0 EML locale non verificata'),status_code=409)
     return Response(raw,media_type='message/rfc822',headers={'Content-Disposition':f'attachment; filename="{msg_id}.eml"'})
 
 
@@ -762,7 +887,7 @@ def restore_message_local(request: Request, msg_id: str, token: str = Form(...))
 @app.get('/settings',response_class=HTMLResponse)
 def settings_page(request:Request):
     if not authorized(request):return login_redirect()
-    if INITIAL_CFG.storage is None:return HTMLResponse('Configurazione non gestita dalla GUI',404)
+    if INITIAL_CFG.storage is None:return HTMLResponse(tr('Configurazione non gestita dalla GUI'),404)
     from .setup import storage_public, public_origin
     oauth_origin=public_origin()
     return page(request,'settings.html',oauth_origin=oauth_origin,oauth_available=request.headers.get('host','').lower()==urlsplit(oauth_origin).netloc.lower(),storage=storage_public(CFG.storage),auth='key' if CFG.storage.get('private_key') else 'password',
@@ -872,7 +997,7 @@ def accounts_page(request: Request):
     if not authorized(request):
         return login_redirect()
     if INITIAL_CFG.storage is None:
-        return HTMLResponse('Configurazione non gestita dalla GUI',404)
+        return HTMLResponse(tr('Configurazione non gestita dalla GUI'),404)
     from .accounts import account_list, suggested_storage
     from .setup import public_origin, storage_public
     origin=public_origin()

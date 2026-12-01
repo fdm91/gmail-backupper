@@ -1,5 +1,5 @@
 <!doctype html>
-<html lang="it">
+<html lang="{{ language() }}">
 <head>
   <meta charset="utf-8"><meta name="viewport" content="width=device-width,initial-scale=1">
   <meta name="color-scheme" content="dark"><title>{% block title %}Gmail Backupper{% endblock %}</title>
@@ -10,20 +10,21 @@
   <div class="shell">
     <aside class="sidebar">
       <div class="branding"><img class="brand-icon" src="/static/favicon.svg" alt="" width="42" height="42"><strong>Gmail Backupper</strong></div>
-      {% if request.session.get('authenticated') %}
+      {% if is_authenticated|default(false) %}
 
-      <nav><a href="{{ account_prefix|default('') }}/" class="{% if request.url.path == '/' %}active{% endif %}">◫ <span>Panoramica</span></a>
-      <a href="{{ account_prefix|default('') }}/messages" class="{% if request.url.path.startswith('/messages') %}active{% endif %}">≡ <span>Messaggi</span></a>
-      <a href="{{ account_prefix|default('') }}/labels" class="{% if request.url.path == '/labels' %}active{% endif %}">⌁ <span>Etichette</span></a>
-      <a href="{{ account_prefix|default('') }}/runs" class="{% if request.url.path.startswith('/runs') %}active{% endif %}">◷ <span>Storico</span></a>{% if managed %}<a href="{{ account_prefix|default('') }}/settings" class="{% if request.url.path == '/settings' %}active{% endif %}">&#9881; <span>Impostazioni</span></a><a href="/accounts" class="{% if request.url.path == '/accounts' %}active{% endif %}">◎ <span>Account Gmail</span></a>{% endif %}</nav>
-      <div class="side-bottom"><div class="side-label">Account corrente</div><div class="email-name">{{ account }}</div>{% if managed %}<a class="account-switch" href="/accounts">Cambia account</a>{% endif %}
-        <form method="post" action="/logout"><input type="hidden" name="token" value="{{ root_csrf|default(csrf) }}"><button class="signout" type="submit">Esci ↗</button></form>
+      <nav><a href="{{ account_prefix|default('') }}/" class="{% if request.url.path == '/' %}active{% endif %}">◫ <span>{{ tr("Panoramica") }}</span></a>
+      <a href="{{ account_prefix|default('') }}/messages" class="{% if request.url.path.startswith('/messages') %}active{% endif %}">≡ <span>{{ tr("Messaggi") }}</span></a>
+      <a href="{{ account_prefix|default('') }}/labels" class="{% if request.url.path == '/labels' %}active{% endif %}">⌁ <span>{{ tr("Etichette") }}</span></a>
+      <a href="{{ account_prefix|default('') }}/runs" class="{% if request.url.path.startswith('/runs') %}active{% endif %}">◷ <span>{{ tr("Storico") }}</span></a>{% if managed %}<a href="{{ account_prefix|default('') }}/settings" class="{% if request.url.path == '/settings' %}active{% endif %}">&#9881; <span>{{ tr("Impostazioni") }}</span></a><a href="/accounts" class="{% if request.url.path == '/accounts' %}active{% endif %}">◎ <span>{{ tr("Account Gmail") }}</span></a><a href="/security" class="{% if request.url.path == '/security' %}active{% endif %}">⚿ <span>{{ tr("Sicurezza") }}</span></a>{% endif %}</nav>
+      <div class="side-bottom"><div class="side-label">{{ tr("Account corrente") }}</div><div class="email-name">{{ account }}</div>{% if managed %}<a class="account-switch" href="/accounts">{{ tr("Cambia account") }}</a>{% endif %}
+        <form method="post" action="/logout"><input type="hidden" name="token" value="{{ root_csrf|default(csrf) }}"><button class="signout" type="submit">{{ tr("Esci ↗") }}</button></form>
       </div>
       {% endif %}
     </aside>
     <main>
+      <nav class="language-picker" aria-label="{{ tr("Language") }}">{% for code,name in [('en','English'),('es','Español'),('fr','Français'),('it','Italiano')] %}<a href="{{ language_url(request,code) }}" {% if language()==code %}aria-current="true"{% endif %}>{{ name }}</a>{% endfor %}</nav>
       {% block content %}{% endblock %}
-      {% if version %}<footer>Versione {{ version }}</footer>{% endif %}
+      {% if version %}<footer>{{ tr("Versione") }} {{ version }}</footer>{% endif %}
     </main>
   </div>
 </body>

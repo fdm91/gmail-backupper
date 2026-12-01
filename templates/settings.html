@@ -1,33 +1,33 @@
 {% extends 'base.html' %}
 {% from 'storage_fields.html' import storage_fields,schedule_fields %}
-{% block title %}Impostazioni &middot; Gmail Backupper{% endblock %}
+{% block title %}{{ tr("Impostazioni · Gmail Backupper") }}{% endblock %}
 {% block content %}
-<div class="headline"><div><h1>Impostazioni</h1><p>La modifica dei parametri viene verificata prima del salvataggio. Le credenziali salvate non vengono visualizzate.</p></div></div>
-{% if request.query_params.get('added') == '1' %}<div class="alert success">Account aggiunto. Controlla le etichette e avvia il primo backup completo.</div>{% endif %}
-{% if error %}<div class="alert danger">{{error}}</div>{% endif %}
-{% if request.query_params.get('oauth') == 'ok' %}<div class="alert success">Autorizzazione Google rinnovata.</div>{% elif request.query_params.get('oauth') == 'failed' %}<div class="alert danger">Autorizzazione non rinnovata. Verifica le credenziali e attendi la fine di eventuali processi attivi.</div>{% endif %}
-{% if saved %}<div class="alert success">Configurazione verificata e salvata. Le modifiche valgono dalla prossima operazione.</div>{% endif %}
-<section class="panel setup-panel">
-  <p>Account: <strong>{{account}}</strong></p><p class="muted">La destinazione è modificabile solo prima del primo backup o della prima verifica. In seguito puoi aggiornare le credenziali per lo stesso archivio; per spostare i dati occorre una migrazione esplicita, non ancora disponibile. Lascia vuoti i campi delle credenziali che vuoi mantenere.</p>
+<div class="headline"><div><h1>{{ tr("Impostazioni") }}</h1><p>{{ tr("La modifica dei parametri viene verificata prima del salvataggio. Le credenziali salvate non vengono visualizzate.") }}</p></div></div>
+{% if request.query_params.get('added') == '1' %}<div class="alert success">{{ tr("Account aggiunto. Controlla le etichette e avvia il primo backup completo.") }}</div>{% endif %}
+{% if error %}<div class="alert danger">{{error|tr}}</div>{% endif %}
+{% if request.query_params.get('oauth') == 'ok' %}<div class="alert success">{{ tr("Autorizzazione Google rinnovata.") }}</div>{% elif request.query_params.get('oauth') == 'failed' %}<div class="alert danger">{{ tr("Autorizzazione non rinnovata. Verifica le credenziali e attendi la fine di eventuali processi attivi.") }}</div>{% endif %}
+{% if saved %}<div class="alert success">{{ tr("Configurazione verificata e salvata. Le modifiche valgono dalla prossima operazione.") }}</div>{% endif %}
+<section class="panel setup-panel"><p><a href="/security">{{ tr("Sicurezza e autenticazione a due fattori") }}</a></p>
+  <p>{{ tr("Account:") }} <strong>{{account}}</strong></p><p class="muted">{{ tr("La destinazione è modificabile solo prima del primo backup o della prima verifica. In seguito puoi aggiornare le credenziali per lo stesso archivio; per spostare i dati occorre una migrazione esplicita, non ancora disponibile. Lascia vuoti i campi delle credenziali che vuoi mantenere.") }}</p>
   <form class="setup-form" method="post" action="{{ account_prefix|default('') }}/settings">
     <input type="hidden" name="token" value="{{csrf}}">
     {{storage_fields(storage,auth)}}
     {{schedule_fields(run_at,timezone,schedule_enabled)}}
-    <fieldset class="setup-fields"><legend>Cancellazione automatica da Gmail</legend><p>Disattivata in questa versione.</p></fieldset>
-    <button class="btn primary">Verifica e salva</button>
+    <fieldset class="setup-fields"><legend>{{ tr("Cancellazione automatica da Gmail") }}</legend><p>{{ tr("Disattivata in questa versione.") }}</p></fieldset>
+    <button class="btn primary">{{ tr("Verifica e salva") }}</button>
   </form>
 </section>
 <section class="panel setup-panel">
-  <h2>Autorizzazione Google</h2><p>Rinnova il consenso per lo stesso account Gmail. Lascia vuoti i campi per utilizzare il client OAuth attuale.</p>
+  <h2>{{ tr("Autorizzazione Google") }}</h2><p>{{ tr("Rinnova il consenso per lo stesso account Gmail. Lascia vuoti i campi per utilizzare il client OAuth attuale.") }}</p>
   {% if oauth_available %}
   <form class="setup-form" method="post" action="{{ account_prefix|default('') }}/settings/oauth/start">
     <input type="hidden" name="token" value="{{csrf}}">
-    <label>Nuovo Client ID (facoltativo)<input name="client_id" autocomplete="off"></label>
-    <label>Nuovo Client secret (facoltativo)<input name="client_secret" type="password" autocomplete="new-password"></label>
-    <button class="btn primary">Autorizza di nuovo su Google</button>
+    <label>{{ tr("Nuovo Client ID (facoltativo)") }}<input name="client_id" autocomplete="off"></label>
+    <label>{{ tr("Nuovo Client secret (facoltativo)") }}<input name="client_secret" type="password" autocomplete="new-password"></label>
+    <button class="btn primary">{{ tr("Autorizza di nuovo su Google") }}</button>
   </form>
   {% else %}
-  <p>Per rinnovare il consenso apri <code>{{oauth_origin}}</code> tramite localhost/tunnel SSH oppure configura il dominio HTTPS dell'istanza. Google non accetta il callback su IP LAN.</p>
+  <p>{{ tr("Per rinnovare il consenso apri") }} <code>{{oauth_origin}}</code> {{ tr("tramite localhost/tunnel SSH oppure configura il dominio HTTPS dell'istanza. Google non accetta il callback su IP LAN.") }}</p>
   {% endif %}
 </section>
 {% endblock %}

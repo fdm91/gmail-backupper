@@ -9,7 +9,7 @@ const path = require('node:path');
   let sequence = 0, calls = 0, value = '8', responseType = 'basic';
   const current = {dataset:{live:'metrics'},innerHTML:'0',replaceChildren(...nodes){this.innerHTML=nodes.join('');}};
   const page = {dataset:{livePage:'dashboard/a/'+'a'.repeat(32)},querySelectorAll:()=>[current]};
-  const status = {textContent:''};
+  const status = {textContent:'',dataset:{lang:'it',expired:'Sessione scaduta',updated:'Ultimo aggiornamento:',unavailable:'Aggiornamento non disponibile',active:'Aggiornamento automatico attivo'}};
   const document = {hidden:false,querySelector:s=>s==='[data-live-page]'?page:status,importNode:x=>x,
     addEventListener:(name,fn)=>listeners[name]=fn};
   const window = {location:{href:'https://backup.example.net/a/'+'a'.repeat(32)+'/'},addEventListener:(name,fn)=>windowListeners[name]=fn};

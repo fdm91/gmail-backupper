@@ -1,7 +1,7 @@
 x-service: &service
   build:
     context: .
-  image: gmail-backupper:1.0.0
+  image: gmail-backupper:1.1.0
   restart: unless-stopped
   init: true
   read_only: true
@@ -13,6 +13,7 @@ x-service: &service
   environment:
     GB_PUBLIC_URL: ${GB_PUBLIC_URL:-}
     GB_PORT: ${GB_PORT:-8766}
+    GB_DEFAULT_LANGUAGE: ${GB_DEFAULT_LANGUAGE:-en}
   volumes:
     - state:/data
     - archive:/storage/local

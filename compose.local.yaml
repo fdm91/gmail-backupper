@@ -1,0 +1,17 @@
+# Optional bind mount: apply before initial setup. Never creates a host directory.
+# Retain the state volume and all existing archive data when upgrading.
+services:
+  app:
+    volumes:
+      - type: bind
+        source: ${GB_ARCHIVE_PATH:?Set GB_ARCHIVE_PATH to an existing absolute host directory}
+        target: /storage/local
+        bind:
+          create_host_path: false
+  worker:
+    volumes:
+      - type: bind
+        source: ${GB_ARCHIVE_PATH:?Set GB_ARCHIVE_PATH to an existing absolute host directory}
+        target: /storage/local
+        bind:
+          create_host_path: false

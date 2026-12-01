@@ -1,0 +1,10 @@
+{% extends 'base.html' %}
+{% block title %}{{ tr("Autenticazione a due fattori · Gmail Backupper") }}{% endblock %}
+{% block content %}
+<section class="login-wrapper"><div class="panel login-panel">
+<h1>{{ tr("Autenticazione a due fattori") }}</h1><p>{{ tr("Inserisci il codice dell'app di autenticazione oppure un codice di recupero inutilizzato.") }}</p>
+{% if error %}<div class="alert danger" role="alert">{{ error|tr }}</div>{% endif %}
+<form action="/login/mfa" method="post" class="login-form"><input type="hidden" name="token" value="{{ csrf }}"><label>{{ tr("Codice di verifica o di recupero") }}<input name="code" required maxlength="40" autocomplete="one-time-code" autofocus></label><button class="btn primary" type="submit">{{ tr("Verifica") }}</button></form>
+<form method="post" action="/login/cancel"><input type="hidden" name="token" value="{{ csrf }}"><button class="btn secondary" type="submit">{{ tr("Torna al login") }}</button></form>
+</div></section>
+{% endblock %}
