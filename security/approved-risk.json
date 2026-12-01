@@ -1,0 +1,1472 @@
+{
+  "approval": "maintainer-approved-2026-12-01",
+  "approved_on": "2026-12-01",
+  "conditions": [
+    "Only the documented non-root, read-only, cap-drop ALL, no-new-privileges Compose deployment; default seccomp and supported host confinement.",
+    "Private trusted database/state, no untrusted database replacement or extension loading; restricted network and HTTPS.",
+    "No host namespace/device or daemon socket sharing, no privileged overrides.",
+    "Do not suppress raw results. Revoke exceptions on a vendor fix, changed severity, new reachability evidence, changed package/source scope, missing controls or expiry.",
+    "No host-runtime assurance; maintain a separate libseccomp/runtime review.",
+    "Absence-based decisions require final image verification; publish image-digest-specific VEX only after final registry identity is known."
+  ],
+  "exceptions": [
+    {
+      "decision": "accepted-residual",
+      "key": [
+        "os-pkgs",
+        "debian",
+        "CVE-2026-76642",
+        "bsdutils",
+        "1:2.41.5-0+deb13u1",
+        "HIGH",
+        ""
+      ],
+      "reason": "No in-container mount operation, UID 10001, all capability sets zero, no-new-privileges, no relevant fstab entries. SUID mount remains present; custom privileged deployments invalidate this assessment.",
+      "vendor_status": "affected"
+    },
+    {
+      "decision": "accepted-residual",
+      "key": [
+        "os-pkgs",
+        "debian",
+        "CVE-2026-78408",
+        "bsdutils",
+        "1:2.41.5-0+deb13u1",
+        "HIGH",
+        ""
+      ],
+      "reason": "nsenter exists but is not called by app; no capabilities or host namespace sharing in supplied Compose. Privileged host operations outside scope.",
+      "vendor_status": "affected"
+    },
+    {
+      "decision": "accepted-residual",
+      "key": [
+        "os-pkgs",
+        "debian",
+        "CVE-2026-78409",
+        "bsdutils",
+        "1:2.41.5-0+deb13u1",
+        "HIGH",
+        ""
+      ],
+      "reason": "No authorized fstab entries or mount privilege; host/operator mounts outside scope.",
+      "vendor_status": "affected"
+    },
+    {
+      "decision": "accepted-residual",
+      "key": [
+        "os-pkgs",
+        "debian",
+        "CVE-2026-78410",
+        "bsdutils",
+        "1:2.41.5-0+deb13u1",
+        "HIGH",
+        ""
+      ],
+      "reason": "No authorized fstab bind entries or privileged app mount calls; host-managed mounts outside scope.",
+      "vendor_status": "affected"
+    },
+    {
+      "absent_component": "dpkg-source",
+      "decision": "proposed-not-affected",
+      "key": [
+        "os-pkgs",
+        "debian",
+        "CVE-2026-91094",
+        "dpkg",
+        "1.22.22",
+        "UNKNOWN",
+        ""
+      ],
+      "reason": "dpkg-source: binary and Dpkg/Source directory absent, no source package extraction path in application.",
+      "vendor_status": "affected"
+    },
+    {
+      "decision": "accepted-residual",
+      "key": [
+        "os-pkgs",
+        "debian",
+        "CVE-2026-54369",
+        "libacl1",
+        "2.3.2-2+b1",
+        "HIGH",
+        ""
+      ],
+      "reason": "No ACL CLI tools on PATH, app not privileged and no reviewed ACL caller; chmod/fchmod and SFTP chmod not the vulnerable ACL API. Maintain trusted mount ownership; no claim libacl code absent.",
+      "vendor_status": "affected"
+    },
+    {
+      "decision": "accepted-residual",
+      "key": [
+        "os-pkgs",
+        "debian",
+        "CVE-2026-76642",
+        "libblkid1",
+        "2.41.5-0+deb13u1",
+        "HIGH",
+        ""
+      ],
+      "reason": "No in-container mount operation, UID 10001, all capability sets zero, no-new-privileges, no relevant fstab entries. SUID mount remains present; custom privileged deployments invalidate this assessment.",
+      "vendor_status": "affected"
+    },
+    {
+      "decision": "accepted-residual",
+      "key": [
+        "os-pkgs",
+        "debian",
+        "CVE-2026-78408",
+        "libblkid1",
+        "2.41.5-0+deb13u1",
+        "HIGH",
+        ""
+      ],
+      "reason": "nsenter exists but is not called by app; no capabilities or host namespace sharing in supplied Compose. Privileged host operations outside scope.",
+      "vendor_status": "affected"
+    },
+    {
+      "decision": "accepted-residual",
+      "key": [
+        "os-pkgs",
+        "debian",
+        "CVE-2026-78409",
+        "libblkid1",
+        "2.41.5-0+deb13u1",
+        "HIGH",
+        ""
+      ],
+      "reason": "No authorized fstab entries or mount privilege; host/operator mounts outside scope.",
+      "vendor_status": "affected"
+    },
+    {
+      "decision": "accepted-residual",
+      "key": [
+        "os-pkgs",
+        "debian",
+        "CVE-2026-78410",
+        "libblkid1",
+        "2.41.5-0+deb13u1",
+        "HIGH",
+        ""
+      ],
+      "reason": "No authorized fstab bind entries or privileged app mount calls; host-managed mounts outside scope.",
+      "vendor_status": "affected"
+    },
+    {
+      "decision": "accepted-residual",
+      "key": [
+        "os-pkgs",
+        "debian",
+        "CVE-2026-76642",
+        "liblastlog2-2",
+        "2.41.5-0+deb13u1",
+        "HIGH",
+        ""
+      ],
+      "reason": "No in-container mount operation, UID 10001, all capability sets zero, no-new-privileges, no relevant fstab entries. SUID mount remains present; custom privileged deployments invalidate this assessment.",
+      "vendor_status": "affected"
+    },
+    {
+      "decision": "accepted-residual",
+      "key": [
+        "os-pkgs",
+        "debian",
+        "CVE-2026-78408",
+        "liblastlog2-2",
+        "2.41.5-0+deb13u1",
+        "HIGH",
+        ""
+      ],
+      "reason": "nsenter exists but is not called by app; no capabilities or host namespace sharing in supplied Compose. Privileged host operations outside scope.",
+      "vendor_status": "affected"
+    },
+    {
+      "decision": "accepted-residual",
+      "key": [
+        "os-pkgs",
+        "debian",
+        "CVE-2026-78409",
+        "liblastlog2-2",
+        "2.41.5-0+deb13u1",
+        "HIGH",
+        ""
+      ],
+      "reason": "No authorized fstab entries or mount privilege; host/operator mounts outside scope.",
+      "vendor_status": "affected"
+    },
+    {
+      "decision": "accepted-residual",
+      "key": [
+        "os-pkgs",
+        "debian",
+        "CVE-2026-78410",
+        "liblastlog2-2",
+        "2.41.5-0+deb13u1",
+        "HIGH",
+        ""
+      ],
+      "reason": "No authorized fstab bind entries or privileged app mount calls; host-managed mounts outside scope.",
+      "vendor_status": "affected"
+    },
+    {
+      "decision": "accepted-residual",
+      "key": [
+        "os-pkgs",
+        "debian",
+        "CVE-2026-76642",
+        "libmount1",
+        "2.41.5-0+deb13u1",
+        "HIGH",
+        ""
+      ],
+      "reason": "No in-container mount operation, UID 10001, all capability sets zero, no-new-privileges, no relevant fstab entries. SUID mount remains present; custom privileged deployments invalidate this assessment.",
+      "vendor_status": "affected"
+    },
+    {
+      "decision": "accepted-residual",
+      "key": [
+        "os-pkgs",
+        "debian",
+        "CVE-2026-78408",
+        "libmount1",
+        "2.41.5-0+deb13u1",
+        "HIGH",
+        ""
+      ],
+      "reason": "nsenter exists but is not called by app; no capabilities or host namespace sharing in supplied Compose. Privileged host operations outside scope.",
+      "vendor_status": "affected"
+    },
+    {
+      "decision": "accepted-residual",
+      "key": [
+        "os-pkgs",
+        "debian",
+        "CVE-2026-78409",
+        "libmount1",
+        "2.41.5-0+deb13u1",
+        "HIGH",
+        ""
+      ],
+      "reason": "No authorized fstab entries or mount privilege; host/operator mounts outside scope.",
+      "vendor_status": "affected"
+    },
+    {
+      "decision": "accepted-residual",
+      "key": [
+        "os-pkgs",
+        "debian",
+        "CVE-2026-78410",
+        "libmount1",
+        "2.41.5-0+deb13u1",
+        "HIGH",
+        ""
+      ],
+      "reason": "No authorized fstab bind entries or privileged app mount calls; host-managed mounts outside scope.",
+      "vendor_status": "affected"
+    },
+    {
+      "decision": "accepted-residual",
+      "key": [
+        "os-pkgs",
+        "debian",
+        "CVE-2025-69720",
+        "libncursesw6",
+        "6.5+20250216-2",
+        "HIGH",
+        ""
+      ],
+      "reason": "infocmp present but no normal invocation or untrusted terminfo input path identified. Do not expose shell/CLI to untrusted users.",
+      "vendor_status": "affected"
+    },
+    {
+      "decision": "accepted-residual",
+      "key": [
+        "os-pkgs",
+        "debian",
+        "TEMP-0000000-402D17",
+        "libseccomp2",
+        "2.6.0-2",
+        "UNKNOWN",
+        ""
+      ],
+      "reason": "GHSA-4q85-33p6-j5g6, upstream fix 2.6.1. Image libseccomp2 is installed; no application filter construction identified. Host runtime generates the filter and is outside this image assessment; do not rely on loaded-filter mode as proof of correctness.",
+      "vendor_status": "affected"
+    },
+    {
+      "decision": "accepted-residual",
+      "key": [
+        "os-pkgs",
+        "debian",
+        "TEMP-0000000-414660",
+        "libseccomp2",
+        "2.6.0-2",
+        "UNKNOWN",
+        ""
+      ],
+      "reason": "GHSA-35x7-vh54-jvqf, upstream fix 2.6.2. Image libseccomp2 is installed; no application filter construction identified. Host runtime generates the filter and is outside this image assessment; do not rely on loaded-filter mode as proof of correctness.",
+      "vendor_status": "affected"
+    },
+    {
+      "decision": "accepted-residual",
+      "key": [
+        "os-pkgs",
+        "debian",
+        "TEMP-0000000-43231F",
+        "libseccomp2",
+        "2.6.0-2",
+        "UNKNOWN",
+        ""
+      ],
+      "reason": "GHSA-2hqh-5c36-grrm, upstream fix 2.6.1. Image libseccomp2 is installed; no application filter construction identified. Host runtime generates the filter and is outside this image assessment; do not rely on loaded-filter mode as proof of correctness.",
+      "vendor_status": "affected"
+    },
+    {
+      "decision": "accepted-residual",
+      "key": [
+        "os-pkgs",
+        "debian",
+        "TEMP-0000000-AE2C66",
+        "libseccomp2",
+        "2.6.0-2",
+        "UNKNOWN",
+        ""
+      ],
+      "reason": "GHSA-84vx-jqqr-h4f2, upstream fix 2.6.2. Image libseccomp2 is installed; no application filter construction identified. Host runtime generates the filter and is outside this image assessment; do not rely on loaded-filter mode as proof of correctness.",
+      "vendor_status": "affected"
+    },
+    {
+      "decision": "accepted-residual",
+      "key": [
+        "os-pkgs",
+        "debian",
+        "TEMP-0000000-ED49F3",
+        "libseccomp2",
+        "2.6.0-2",
+        "UNKNOWN",
+        ""
+      ],
+      "reason": "GHSA-q75f-27j4-2h7j, upstream fix 2.6.2. Image libseccomp2 is installed; no application filter construction identified. Host runtime generates the filter and is outside this image assessment; do not rely on loaded-filter mode as proof of correctness.",
+      "vendor_status": "affected"
+    },
+    {
+      "decision": "accepted-residual",
+      "key": [
+        "os-pkgs",
+        "debian",
+        "TEMP-0000000-F88C7E",
+        "libseccomp2",
+        "2.6.0-2",
+        "UNKNOWN",
+        ""
+      ],
+      "reason": "GHSA-qxh5-4cq9-6mjx, upstream fix 2.6.2. Image libseccomp2 is installed; no application filter construction identified. Host runtime generates the filter and is outside this image assessment; do not rely on loaded-filter mode as proof of correctness.",
+      "vendor_status": "affected"
+    },
+    {
+      "decision": "accepted-residual",
+      "key": [
+        "os-pkgs",
+        "debian",
+        "TEMP-0000000-FCA4C0",
+        "libseccomp2",
+        "2.6.0-2",
+        "UNKNOWN",
+        ""
+      ],
+      "reason": "GHSA-46fr-jh49-xvhx, upstream fix 2.6.1. Image libseccomp2 is installed; no application filter construction identified. Host runtime generates the filter and is outside this image assessment; do not rely on loaded-filter mode as proof of correctness.",
+      "vendor_status": "affected"
+    },
+    {
+      "decision": "accepted-residual",
+      "key": [
+        "os-pkgs",
+        "debian",
+        "CVE-2026-76642",
+        "libsmartcols1",
+        "2.41.5-0+deb13u1",
+        "HIGH",
+        ""
+      ],
+      "reason": "No in-container mount operation, UID 10001, all capability sets zero, no-new-privileges, no relevant fstab entries. SUID mount remains present; custom privileged deployments invalidate this assessment.",
+      "vendor_status": "affected"
+    },
+    {
+      "decision": "accepted-residual",
+      "key": [
+        "os-pkgs",
+        "debian",
+        "CVE-2026-78408",
+        "libsmartcols1",
+        "2.41.5-0+deb13u1",
+        "HIGH",
+        ""
+      ],
+      "reason": "nsenter exists but is not called by app; no capabilities or host namespace sharing in supplied Compose. Privileged host operations outside scope.",
+      "vendor_status": "affected"
+    },
+    {
+      "decision": "accepted-residual",
+      "key": [
+        "os-pkgs",
+        "debian",
+        "CVE-2026-78409",
+        "libsmartcols1",
+        "2.41.5-0+deb13u1",
+        "HIGH",
+        ""
+      ],
+      "reason": "No authorized fstab entries or mount privilege; host/operator mounts outside scope.",
+      "vendor_status": "affected"
+    },
+    {
+      "decision": "accepted-residual",
+      "key": [
+        "os-pkgs",
+        "debian",
+        "CVE-2026-78410",
+        "libsmartcols1",
+        "2.41.5-0+deb13u1",
+        "HIGH",
+        ""
+      ],
+      "reason": "No authorized fstab bind entries or privileged app mount calls; host-managed mounts outside scope.",
+      "vendor_status": "affected"
+    },
+    {
+      "decision": "accepted-residual",
+      "key": [
+        "os-pkgs",
+        "debian",
+        "CVE-2026-119373",
+        "libsqlite3-0",
+        "3.46.1-7+deb13u2",
+        "HIGH",
+        ""
+      ],
+      "reason": "FTS5 enabled and registered in actual runtime; normal schema uses no FTS table; search uses bound LIKE, not MATCH. Library remains affected; no arbitrary SQL/DB input, preserve trusted state.",
+      "vendor_status": "affected"
+    },
+    {
+      "decision": "accepted-residual",
+      "key": [
+        "os-pkgs",
+        "debian",
+        "CVE-2026-119374",
+        "libsqlite3-0",
+        "3.46.1-7+deb13u2",
+        "HIGH",
+        ""
+      ],
+      "reason": "FTS5 enabled; no normal FTS index or database import. Untrusted/corrupt replacement of database invalidates assessment; use trusted backups only.",
+      "vendor_status": "affected"
+    },
+    {
+      "decision": "accepted-residual",
+      "key": [
+        "os-pkgs",
+        "debian",
+        "CVE-2026-119379",
+        "libsqlite3-0",
+        "3.46.1-7+deb13u2",
+        "HIGH",
+        ""
+      ],
+      "reason": "ENABLE_SESSION compiled, Python changeset API not exposed, no changeset consumer found. ENABLE_LOAD_EXTENSION compiled too; no explicit load_extension found in reviewed source; do not allow arbitrary extension loading.",
+      "vendor_status": "affected"
+    },
+    {
+      "decision": "accepted-residual",
+      "key": [
+        "os-pkgs",
+        "debian",
+        "CVE-2026-107494",
+        "libssl3t64",
+        "3.5.9-1~deb13u1",
+        "HIGH",
+        ""
+      ],
+      "reason": "QUIC-specific; no QUIC package in inventory and normal app transports are TCP HTTP(S)/SSH. OpenSSL remains mapped; reverse proxy outside scope.",
+      "vendor_status": "fix_deferred"
+    },
+    {
+      "decision": "accepted-residual",
+      "key": [
+        "os-pkgs",
+        "debian",
+        "CVE-2026-124709",
+        "libssl3t64",
+        "3.5.9-1~deb13u1",
+        "HIGH",
+        ""
+      ],
+      "reason": "QUIC server-specific; no QUIC listener/implementation in reviewed app; proxy outside scope.",
+      "vendor_status": "fix_deferred"
+    },
+    {
+      "absent_component": "systemd-homed",
+      "decision": "proposed-not-affected",
+      "key": [
+        "os-pkgs",
+        "debian",
+        "CVE-2026-16742",
+        "libsystemd0",
+        "257.13-1~deb13u1",
+        "HIGH",
+        ""
+      ],
+      "reason": "systemd-homed: executable absent at both tested locations, absent from installed-file inventory; no service in application.",
+      "vendor_status": "affected"
+    },
+    {
+      "decision": "accepted-residual",
+      "key": [
+        "os-pkgs",
+        "debian",
+        "CVE-2025-69720",
+        "libtinfo6",
+        "6.5+20250216-2",
+        "HIGH",
+        ""
+      ],
+      "reason": "infocmp present but no normal invocation or untrusted terminfo input path identified. Do not expose shell/CLI to untrusted users.",
+      "vendor_status": "affected"
+    },
+    {
+      "absent_component": "systemd-homed",
+      "decision": "proposed-not-affected",
+      "key": [
+        "os-pkgs",
+        "debian",
+        "CVE-2026-16742",
+        "libudev1",
+        "257.13-1~deb13u1",
+        "HIGH",
+        ""
+      ],
+      "reason": "systemd-homed: executable absent at both tested locations, absent from installed-file inventory; no service in application.",
+      "vendor_status": "affected"
+    },
+    {
+      "decision": "accepted-residual",
+      "key": [
+        "os-pkgs",
+        "debian",
+        "CVE-2026-76642",
+        "libuuid1",
+        "2.41.5-0+deb13u1",
+        "HIGH",
+        ""
+      ],
+      "reason": "No in-container mount operation, UID 10001, all capability sets zero, no-new-privileges, no relevant fstab entries. SUID mount remains present; custom privileged deployments invalidate this assessment.",
+      "vendor_status": "affected"
+    },
+    {
+      "decision": "accepted-residual",
+      "key": [
+        "os-pkgs",
+        "debian",
+        "CVE-2026-78408",
+        "libuuid1",
+        "2.41.5-0+deb13u1",
+        "HIGH",
+        ""
+      ],
+      "reason": "nsenter exists but is not called by app; no capabilities or host namespace sharing in supplied Compose. Privileged host operations outside scope.",
+      "vendor_status": "affected"
+    },
+    {
+      "decision": "accepted-residual",
+      "key": [
+        "os-pkgs",
+        "debian",
+        "CVE-2026-78409",
+        "libuuid1",
+        "2.41.5-0+deb13u1",
+        "HIGH",
+        ""
+      ],
+      "reason": "No authorized fstab entries or mount privilege; host/operator mounts outside scope.",
+      "vendor_status": "affected"
+    },
+    {
+      "decision": "accepted-residual",
+      "key": [
+        "os-pkgs",
+        "debian",
+        "CVE-2026-78410",
+        "libuuid1",
+        "2.41.5-0+deb13u1",
+        "HIGH",
+        ""
+      ],
+      "reason": "No authorized fstab bind entries or privileged app mount calls; host-managed mounts outside scope.",
+      "vendor_status": "affected"
+    },
+    {
+      "decision": "accepted-residual",
+      "key": [
+        "os-pkgs",
+        "debian",
+        "CVE-2026-76642",
+        "login",
+        "1:4.16.0-2+really2.41.5-0+deb13u1",
+        "HIGH",
+        ""
+      ],
+      "reason": "No in-container mount operation, UID 10001, all capability sets zero, no-new-privileges, no relevant fstab entries. SUID mount remains present; custom privileged deployments invalidate this assessment.",
+      "vendor_status": "affected"
+    },
+    {
+      "decision": "accepted-residual",
+      "key": [
+        "os-pkgs",
+        "debian",
+        "CVE-2026-78408",
+        "login",
+        "1:4.16.0-2+really2.41.5-0+deb13u1",
+        "HIGH",
+        ""
+      ],
+      "reason": "nsenter exists but is not called by app; no capabilities or host namespace sharing in supplied Compose. Privileged host operations outside scope.",
+      "vendor_status": "affected"
+    },
+    {
+      "decision": "accepted-residual",
+      "key": [
+        "os-pkgs",
+        "debian",
+        "CVE-2026-78409",
+        "login",
+        "1:4.16.0-2+really2.41.5-0+deb13u1",
+        "HIGH",
+        ""
+      ],
+      "reason": "No authorized fstab entries or mount privilege; host/operator mounts outside scope.",
+      "vendor_status": "affected"
+    },
+    {
+      "decision": "accepted-residual",
+      "key": [
+        "os-pkgs",
+        "debian",
+        "CVE-2026-78410",
+        "login",
+        "1:4.16.0-2+really2.41.5-0+deb13u1",
+        "HIGH",
+        ""
+      ],
+      "reason": "No authorized fstab bind entries or privileged app mount calls; host-managed mounts outside scope.",
+      "vendor_status": "affected"
+    },
+    {
+      "decision": "accepted-residual",
+      "key": [
+        "os-pkgs",
+        "debian",
+        "CVE-2026-76642",
+        "mount",
+        "2.41.5-0+deb13u1",
+        "HIGH",
+        ""
+      ],
+      "reason": "No in-container mount operation, UID 10001, all capability sets zero, no-new-privileges, no relevant fstab entries. SUID mount remains present; custom privileged deployments invalidate this assessment.",
+      "vendor_status": "affected"
+    },
+    {
+      "decision": "accepted-residual",
+      "key": [
+        "os-pkgs",
+        "debian",
+        "CVE-2026-78408",
+        "mount",
+        "2.41.5-0+deb13u1",
+        "HIGH",
+        ""
+      ],
+      "reason": "nsenter exists but is not called by app; no capabilities or host namespace sharing in supplied Compose. Privileged host operations outside scope.",
+      "vendor_status": "affected"
+    },
+    {
+      "decision": "accepted-residual",
+      "key": [
+        "os-pkgs",
+        "debian",
+        "CVE-2026-78409",
+        "mount",
+        "2.41.5-0+deb13u1",
+        "HIGH",
+        ""
+      ],
+      "reason": "No authorized fstab entries or mount privilege; host/operator mounts outside scope.",
+      "vendor_status": "affected"
+    },
+    {
+      "decision": "accepted-residual",
+      "key": [
+        "os-pkgs",
+        "debian",
+        "CVE-2026-78410",
+        "mount",
+        "2.41.5-0+deb13u1",
+        "HIGH",
+        ""
+      ],
+      "reason": "No authorized fstab bind entries or privileged app mount calls; host-managed mounts outside scope.",
+      "vendor_status": "affected"
+    },
+    {
+      "decision": "accepted-residual",
+      "key": [
+        "os-pkgs",
+        "debian",
+        "CVE-2025-69720",
+        "ncurses-base",
+        "6.5+20250216-2",
+        "HIGH",
+        ""
+      ],
+      "reason": "infocmp present but no normal invocation or untrusted terminfo input path identified. Do not expose shell/CLI to untrusted users.",
+      "vendor_status": "affected"
+    },
+    {
+      "decision": "accepted-residual",
+      "key": [
+        "os-pkgs",
+        "debian",
+        "CVE-2025-69720",
+        "ncurses-bin",
+        "6.5+20250216-2",
+        "HIGH",
+        ""
+      ],
+      "reason": "infocmp present but no normal invocation or untrusted terminfo input path identified. Do not expose shell/CLI to untrusted users.",
+      "vendor_status": "affected"
+    },
+    {
+      "decision": "accepted-residual",
+      "key": [
+        "os-pkgs",
+        "debian",
+        "CVE-2026-107494",
+        "openssl",
+        "3.5.9-1~deb13u1",
+        "HIGH",
+        ""
+      ],
+      "reason": "QUIC-specific; no QUIC package in inventory and normal app transports are TCP HTTP(S)/SSH. OpenSSL remains mapped; reverse proxy outside scope.",
+      "vendor_status": "fix_deferred"
+    },
+    {
+      "decision": "accepted-residual",
+      "key": [
+        "os-pkgs",
+        "debian",
+        "CVE-2026-124709",
+        "openssl",
+        "3.5.9-1~deb13u1",
+        "HIGH",
+        ""
+      ],
+      "reason": "QUIC server-specific; no QUIC listener/implementation in reviewed app; proxy outside scope.",
+      "vendor_status": "fix_deferred"
+    },
+    {
+      "decision": "accepted-residual",
+      "key": [
+        "os-pkgs",
+        "debian",
+        "CVE-2026-107494",
+        "openssl-provider-legacy",
+        "3.5.9-1~deb13u1",
+        "HIGH",
+        ""
+      ],
+      "reason": "QUIC-specific; no QUIC package in inventory and normal app transports are TCP HTTP(S)/SSH. OpenSSL remains mapped; reverse proxy outside scope.",
+      "vendor_status": "fix_deferred"
+    },
+    {
+      "decision": "accepted-residual",
+      "key": [
+        "os-pkgs",
+        "debian",
+        "CVE-2026-124709",
+        "openssl-provider-legacy",
+        "3.5.9-1~deb13u1",
+        "HIGH",
+        ""
+      ],
+      "reason": "QUIC server-specific; no QUIC listener/implementation in reviewed app; proxy outside scope.",
+      "vendor_status": "fix_deferred"
+    },
+    {
+      "absent_component": "Archive::Tar",
+      "decision": "proposed-not-affected",
+      "key": [
+        "os-pkgs",
+        "debian",
+        "CVE-2026-9538",
+        "perl-base",
+        "5.40.1-6+deb13u1",
+        "HIGH",
+        ""
+      ],
+      "reason": "Archive::Tar: module absent from Perl @INC and installed-file inventory; no Perl tar processing in application.",
+      "vendor_status": "fix_deferred"
+    },
+    {
+      "absent_component": "Net::FTP",
+      "decision": "proposed-not-affected",
+      "key": [
+        "os-pkgs",
+        "debian",
+        "CVE-2026-40558",
+        "perl-base",
+        "5.40.1-6+deb13u1",
+        "UNKNOWN",
+        ""
+      ],
+      "reason": "Net::FTP: module absent from Perl @INC and installed-file inventory; app SFTP uses Paramiko.",
+      "vendor_status": "affected"
+    },
+    {
+      "decision": "accepted-residual",
+      "key": [
+        "os-pkgs",
+        "debian",
+        "CVE-2026-76642",
+        "util-linux",
+        "2.41.5-0+deb13u1",
+        "HIGH",
+        ""
+      ],
+      "reason": "No in-container mount operation, UID 10001, all capability sets zero, no-new-privileges, no relevant fstab entries. SUID mount remains present; custom privileged deployments invalidate this assessment.",
+      "vendor_status": "affected"
+    },
+    {
+      "decision": "accepted-residual",
+      "key": [
+        "os-pkgs",
+        "debian",
+        "CVE-2026-78408",
+        "util-linux",
+        "2.41.5-0+deb13u1",
+        "HIGH",
+        ""
+      ],
+      "reason": "nsenter exists but is not called by app; no capabilities or host namespace sharing in supplied Compose. Privileged host operations outside scope.",
+      "vendor_status": "affected"
+    },
+    {
+      "decision": "accepted-residual",
+      "key": [
+        "os-pkgs",
+        "debian",
+        "CVE-2026-78409",
+        "util-linux",
+        "2.41.5-0+deb13u1",
+        "HIGH",
+        ""
+      ],
+      "reason": "No authorized fstab entries or mount privilege; host/operator mounts outside scope.",
+      "vendor_status": "affected"
+    },
+    {
+      "decision": "accepted-residual",
+      "key": [
+        "os-pkgs",
+        "debian",
+        "CVE-2026-78410",
+        "util-linux",
+        "2.41.5-0+deb13u1",
+        "HIGH",
+        ""
+      ],
+      "reason": "No authorized fstab bind entries or privileged app mount calls; host-managed mounts outside scope.",
+      "vendor_status": "affected"
+    }
+  ],
+  "expires_at": "2026-12-31T12:20:00Z",
+  "inventory": {
+    "debian": [
+      [
+        "adduser",
+        "3.152"
+      ],
+      [
+        "apt",
+        "3.0.4"
+      ],
+      [
+        "base-files",
+        "13.8+deb13u8"
+      ],
+      [
+        "base-passwd",
+        "3.6.7"
+      ],
+      [
+        "bash",
+        "5.2.37-2+b10"
+      ],
+      [
+        "bsdutils",
+        "1:2.41.5-0+deb13u1"
+      ],
+      [
+        "ca-certificates",
+        "20250419+deb13u1"
+      ],
+      [
+        "coreutils",
+        "9.7-3"
+      ],
+      [
+        "dash",
+        "0.5.12-12"
+      ],
+      [
+        "debconf",
+        "1.5.91"
+      ],
+      [
+        "debian-archive-keyring",
+        "2025.1"
+      ],
+      [
+        "debianutils",
+        "5.23.2"
+      ],
+      [
+        "diffutils",
+        "1:3.10-4"
+      ],
+      [
+        "dpkg",
+        "1.22.22"
+      ],
+      [
+        "findutils",
+        "4.10.0-3"
+      ],
+      [
+        "gcc-14-base",
+        "14.2.0-19"
+      ],
+      [
+        "grep",
+        "3.11-4"
+      ],
+      [
+        "gzip",
+        "1.13-1+deb13u1"
+      ],
+      [
+        "hostname",
+        "3.25"
+      ],
+      [
+        "init-system-helpers",
+        "1.69~deb13u1"
+      ],
+      [
+        "libacl1",
+        "2.3.2-2+b1"
+      ],
+      [
+        "libapt-pkg7.0",
+        "3.0.4"
+      ],
+      [
+        "libattr1",
+        "1:2.5.2-3"
+      ],
+      [
+        "libaudit-common",
+        "1:4.0.2-2+deb13u1"
+      ],
+      [
+        "libaudit1",
+        "1:4.0.2-2+deb13u1"
+      ],
+      [
+        "libblkid1",
+        "2.41.5-0+deb13u1"
+      ],
+      [
+        "libbsd0",
+        "0.12.2-2"
+      ],
+      [
+        "libbz2-1.0",
+        "1.0.8-6"
+      ],
+      [
+        "libc-bin",
+        "2.41-12+deb13u5"
+      ],
+      [
+        "libc6",
+        "2.41-12+deb13u5"
+      ],
+      [
+        "libcap-ng0",
+        "0.8.5-4+b1"
+      ],
+      [
+        "libcap2",
+        "1:2.75-10+deb13u1+b3"
+      ],
+      [
+        "libcrypt1",
+        "1:4.4.38-1"
+      ],
+      [
+        "libdb5.3t64",
+        "5.3.28+dfsg2-9"
+      ],
+      [
+        "libdebconfclient0",
+        "0.280"
+      ],
+      [
+        "libffi8",
+        "3.4.8-2"
+      ],
+      [
+        "libgcc-s1",
+        "14.2.0-19"
+      ],
+      [
+        "libgdbm6t64",
+        "1.24-2"
+      ],
+      [
+        "libgmp10",
+        "2:6.3.0+dfsg-3"
+      ],
+      [
+        "libhogweed6t64",
+        "3.10.1-1"
+      ],
+      [
+        "liblastlog2-2",
+        "2.41.5-0+deb13u1"
+      ],
+      [
+        "liblz4-1",
+        "1.10.0-4"
+      ],
+      [
+        "liblzma5",
+        "5.8.1-1+deb13u2"
+      ],
+      [
+        "libmd0",
+        "1.1.0-2+b1"
+      ],
+      [
+        "libmount1",
+        "2.41.5-0+deb13u1"
+      ],
+      [
+        "libncursesw6",
+        "6.5+20250216-2"
+      ],
+      [
+        "libnettle8t64",
+        "3.10.1-1"
+      ],
+      [
+        "libpam-modules",
+        "1.7.0-5"
+      ],
+      [
+        "libpam-modules-bin",
+        "1.7.0-5"
+      ],
+      [
+        "libpam-runtime",
+        "1.7.0-5"
+      ],
+      [
+        "libpam0g",
+        "1.7.0-5"
+      ],
+      [
+        "libpcre2-8-0",
+        "10.46-1~deb13u3"
+      ],
+      [
+        "libreadline8t64",
+        "8.2-6"
+      ],
+      [
+        "libseccomp2",
+        "2.6.0-2"
+      ],
+      [
+        "libselinux1",
+        "3.8.1-1"
+      ],
+      [
+        "libsemanage-common",
+        "3.8.1-1"
+      ],
+      [
+        "libsemanage2",
+        "3.8.1-1"
+      ],
+      [
+        "libsepol2",
+        "3.8.1-1"
+      ],
+      [
+        "libsmartcols1",
+        "2.41.5-0+deb13u1"
+      ],
+      [
+        "libsqlite3-0",
+        "3.46.1-7+deb13u2"
+      ],
+      [
+        "libssl3t64",
+        "3.5.9-1~deb13u1"
+      ],
+      [
+        "libstdc++6",
+        "14.2.0-19"
+      ],
+      [
+        "libsystemd0",
+        "257.13-1~deb13u1"
+      ],
+      [
+        "libtinfo6",
+        "6.5+20250216-2"
+      ],
+      [
+        "libudev1",
+        "257.13-1~deb13u1"
+      ],
+      [
+        "libuuid1",
+        "2.41.5-0+deb13u1"
+      ],
+      [
+        "libxxhash0",
+        "0.8.3-2"
+      ],
+      [
+        "libzstd1",
+        "1.5.7+dfsg-1+deb13u1"
+      ],
+      [
+        "login",
+        "1:4.16.0-2+really2.41.5-0+deb13u1"
+      ],
+      [
+        "login.defs",
+        "1:4.17.4-2+deb13u1"
+      ],
+      [
+        "mawk",
+        "1.3.4.20250131-1"
+      ],
+      [
+        "mount",
+        "2.41.5-0+deb13u1"
+      ],
+      [
+        "ncurses-base",
+        "6.5+20250216-2"
+      ],
+      [
+        "ncurses-bin",
+        "6.5+20250216-2"
+      ],
+      [
+        "netbase",
+        "6.5"
+      ],
+      [
+        "openssl",
+        "3.5.9-1~deb13u1"
+      ],
+      [
+        "openssl-provider-legacy",
+        "3.5.9-1~deb13u1"
+      ],
+      [
+        "passwd",
+        "1:4.17.4-2+deb13u1"
+      ],
+      [
+        "perl-base",
+        "5.40.1-6+deb13u1"
+      ],
+      [
+        "readline-common",
+        "8.2-6"
+      ],
+      [
+        "sed",
+        "4.9-2+deb13u1"
+      ],
+      [
+        "sqv",
+        "1.3.0-3+b2"
+      ],
+      [
+        "sysvinit-utils",
+        "3.14-4"
+      ],
+      [
+        "tar",
+        "1.35+dfsg-3.1"
+      ],
+      [
+        "tzdata",
+        "2026f-0+deb13u1"
+      ],
+      [
+        "util-linux",
+        "2.41.5-0+deb13u1"
+      ],
+      [
+        "zlib1g",
+        "1:1.3.dfsg+really1.3.1-1+deb13u1"
+      ]
+    ],
+    "python-pkg": [
+      [
+        "annotated-doc",
+        "0.0.7"
+      ],
+      [
+        "annotated-types",
+        "0.8.0"
+      ],
+      [
+        "anyio",
+        "4.16.0"
+      ],
+      [
+        "bcrypt",
+        "5.0.0"
+      ],
+      [
+        "boto3",
+        "1.44.16"
+      ],
+      [
+        "botocore",
+        "1.44.16"
+      ],
+      [
+        "certifi",
+        "2026.11.20"
+      ],
+      [
+        "cffi",
+        "2.1.1"
+      ],
+      [
+        "charset-normalizer",
+        "3.5.3"
+      ],
+      [
+        "click",
+        "8.5.1"
+      ],
+      [
+        "cryptography",
+        "50.0.2"
+      ],
+      [
+        "fastapi",
+        "0.165.0"
+      ],
+      [
+        "google-auth",
+        "2.63.1"
+      ],
+      [
+        "google-auth-oauthlib",
+        "1.5.0"
+      ],
+      [
+        "h11",
+        "0.16.0"
+      ],
+      [
+        "idna",
+        "3.20"
+      ],
+      [
+        "invoke",
+        "3.0.3"
+      ],
+      [
+        "itsdangerous",
+        "2.2.0"
+      ],
+      [
+        "jinja2",
+        "3.1.6"
+      ],
+      [
+        "jmespath",
+        "1.1.0"
+      ],
+      [
+        "markupsafe",
+        "3.0.4"
+      ],
+      [
+        "oauthlib",
+        "4.0.1"
+      ],
+      [
+        "opentelemetry-api",
+        "1.45.3"
+      ],
+      [
+        "paramiko",
+        "4.0.0"
+      ],
+      [
+        "pyasn1",
+        "0.6.5"
+      ],
+      [
+        "pyasn1-modules",
+        "0.4.2"
+      ],
+      [
+        "pycparser",
+        "3.12"
+      ],
+      [
+        "pydantic",
+        "2.14.4"
+      ],
+      [
+        "pydantic-core",
+        "2.50.5"
+      ],
+      [
+        "pynacl",
+        "1.6.2"
+      ],
+      [
+        "python-dateutil",
+        "2.9.0.post0"
+      ],
+      [
+        "python-multipart",
+        "0.0.34"
+      ],
+      [
+        "qrcode",
+        "8.2"
+      ],
+      [
+        "requests",
+        "2.34.2"
+      ],
+      [
+        "requests-oauthlib",
+        "2.0.0"
+      ],
+      [
+        "s3transfer",
+        "0.19.3"
+      ],
+      [
+        "six",
+        "1.17.0"
+      ],
+      [
+        "starlette",
+        "1.10.0"
+      ],
+      [
+        "typing-extensions",
+        "4.16.0"
+      ],
+      [
+        "typing-inspection",
+        "0.4.5"
+      ],
+      [
+        "urllib3",
+        "2.8.0"
+      ],
+      [
+        "uvicorn",
+        "0.55.0"
+      ]
+    ]
+  },
+  "openssl_version": "OpenSSL 3.5.9 29 Sep 2026",
+  "os_version": "13.8",
+  "reviewed_rc1_config_digest": "sha256:cd1a9370bb13e5bd964003e728ec71517e3ee30daf6cf984bf1f39c407ba74a8",
+  "reviewed_rc1_revision": "f72eb0ba1c3b2668741447b0ba780c3cad5dbe81",
+  "scanner_version": "0.76.2",
+  "schema": 1,
+  "source_scope": {
+    ".dockerignore": "ad9fff9d2eb7933a07aeb44244a329a11dde181aaf1fe76c0462ea033373e0a1",
+    "Dockerfile": "301cf4eab99328ec1b71e97db57b292322c2bea2022572da107b2a07c11d3371",
+    "compose.local.yaml": "409f08c797a6d0a7fa6736f3cc94811e0a01494134822ab61b05b73fc8568bda",
+    "compose.nfs.yaml": "538f89a75cf1c104a463a2255b6b797215404278e8256a953b21f377c3b98a6c",
+    "compose.portainer.yaml": "5996395c4a9be7e66822cd354db145c6199c3cd997fc9e6a5860d5495bb2e12c",
+    "compose.yaml": "6529f4e55b7bd7a85507397edad1274ecc5ead46d643e5b6c95defa812623c43",
+    "gmail_archive/__init__.py": "9dd8ffc669a5f983322c7af0eb16b86db0dae17d623422307d692ec834ce231a",
+    "gmail_archive/__main__.py": "32ebe528b78cb42766ea5017269892c6a09f2268f9d14841cca9d6f5141e7832",
+    "gmail_archive/accounts.py": "875690cc7bc48619cd46d5dff971484e9b58a5f4b31445b14706102b3f4e4b37",
+    "gmail_archive/cli.py": "d6328decb4143c595a8710a897ee9886591438d137712e4b2cd3cae16cd440c7",
+    "gmail_archive/core.py": "675a87fa8125070ba12712f1dd4fdc154e2ef58f8f3097c7b2fc0d9fdeb52687",
+    "gmail_archive/i18n.py": "aa0213a7ad5ae2d631e32e91a59cf2c5e8b072c55d1507bbd714a1495f110f02",
+    "gmail_archive/mfa.py": "c1b5f237b7b28b151d21ebcec971eab4dacd77a9b0e3ebe118fefac2d7d198c8",
+    "gmail_archive/runtime.py": "7f2bdbf5463102b08a30171bc5dd36f346cb1ad4ef8af1ffc8631f7451145df5",
+    "gmail_archive/setup.py": "f059042a89e68dc1e3e46feaef0e1511b60e7dd540defb8adc27eb7b48a6c7b0",
+    "gmail_archive/storage.py": "0c6383a299af1deda1c0ac424754d31b4ebedd4046557734a678251e37874bc3",
+    "gmail_archive/translations.json": "64786b8ca8730f87d5c63591278f0b8d29ed939930ceb2feb8ef92792732faa0",
+    "gmail_archive/web.py": "8bd532bf23da22c066138180e9aecf34aa5103be4862c9d4b1d36ec93ad2e772",
+    "gmail_archive/worker.py": "c43f88d0c27c59e79eba7700643a6ab72cbe5e57fa62d8c048f3ca3e7972081a",
+    "requirements-dev.txt": "c23feb58b6f9cab899b3e457b6cad56158f5315b366cd0f7a210feef72af395b",
+    "requirements-runtime.lock": "1e35ad44ea130a9137aa8a7d1ae3d7de3259ae8679eeb309fb515a1e24ca8bcc",
+    "requirements.txt": "c831f8b7faa9b080afe4e982b863a518707b0b4f7a44f7d032e0f6ee578a47e2",
+    "security/RELEASE-GATE.md": "8a2871c4a96109e555608da53b88d9b4844cf9320ffc69c0142ca2f2eaae841d",
+    "security/audit-release.sh": "ed4ac7386afc6f2173bc97b524d35c20afe92c9a062f9533679b60d9c2e1d41c",
+    "security/release_gate.py": "3cc2bbaee5819e020c54c17af9bd7758d4030b5ce5c10a6d06e20d584ca433da",
+    "security/runtime_evidence.py": "96bbfb0851465a0ee1b895a1cc7d0c318ae48c269540296320d69065d0994bff",
+    "static/app.css": "42bafdc5a4503a0fba117875334709f31cf10969aa4fbba26098da2ae6182a39",
+    "static/favicon.svg": "a83763e2b60a804d9dea00640388b99fec2cd4897884b46ffaad4f4638ef9aa9",
+    "static/live.js": "9dc61a756a1f8d21cb93eefd723a35be3bc7dcb605bd615923a809784ee027e3",
+    "templates/accounts.html": "16e736dfdc10462b0ee0d1529ba407c23f5b9627347c94cdbdd46889873d0528",
+    "templates/base.html": "2d31213b6235641ffe9080ebc39c642b2b2fe605f007fa2ff5b540458a789b15",
+    "templates/dashboard.html": "950a43f8406086e6f61874931a438b2208b8c73ed0b30766018ae421445f7d0b",
+    "templates/labels.html": "c6eee634f977b6d4548acd3862442c6bd7dd165b2a7b2acfb8d0c68b7722114d",
+    "templates/login.html": "67a9b00e2fe68ba1e267d901382c44e932e676818a95b413c6cbf2412d9c3106",
+    "templates/message_detail.html": "58b98000c671b7f949027fd6ea5e1652b0a026fecac31ada7d9be102f0a5fcd8",
+    "templates/messages.html": "bdfc8980872e8ae8155aa1eb8a87fc07059321ae4bed5e4176a64958b522c6b3",
+    "templates/mfa_login.html": "61f16864f9033317c6467999d17b40c5f7f92068b1176963c2be8a5408378f29",
+    "templates/run_detail.html": "196417032814e42f06b4113b25ac48856357c2a6a37f20257387cba6b50a9e82",
+    "templates/runs.html": "b3b032ee81a6173612a70ccacba224137c0f33075beaed4b52dacbc50c121603",
+    "templates/security.html": "a0403dbe78e85e7b2d407562b71852643b07d30feeeb21e3c71c28d5f8fc3417",
+    "templates/settings.html": "7a6f150a285e4835e3ad868822485f5cb39aefaf5b0f1d7f15a08a74d2d8ed26",
+    "templates/setup.html": "5163f99829c57b9a9145b20689c61751fb99fdb3bc268221e2813d0f89c3401b",
+    "templates/storage_fields.html": "afa166ba0a2c6b28996bfdf998fa851575dbd4df214f304f07fa93cee94d5212",
+    "tests/conftest.py": "38fa878251e770c7b70269074639cf66b767addcc0a0d9f44c869681879f1f24",
+    "tests/live.test.js": "c3e4bc93450a2c580339edf85f8bffadef7c2225c28bfbf610b14aa8ea9616ca",
+    "tests/test_accounts_live.py": "d8d6261c5f156352e21d5ff7659dbc32b2dda9d3b971d1841a13f4cde75eec3d",
+    "tests/test_archive.py": "f306804864fbcb7715e92d25b68dd34fe0f11a53592f0e8bccaaee052d016683",
+    "tests/test_mfa_i18n.py": "46d1b355712a18a3ba341fd0149b72ee8f5d9e180263347e695f45e3fd798bdd",
+    "tests/test_portable.py": "0d3d0e80bfb54e44ba81c37efdd0a50b4394c1aa288ecd7dc80cb623ca4b7709",
+    "tests/test_release_gate.py": "ea15f06450e7e2870398bf3b0e7c078e1eb87df1e682fcba8e2d709ddff4c783",
+    "tests/test_web.py": "dc37ed69411880aa152ba03697407d192190c5ba99eb4a5447b3316daf83d21e"
+  },
+  "sqlite_version": "3.46.1",
+  "valid_from": "2026-12-01T12:20:00Z",
+  "version": "1.1.2"
+}

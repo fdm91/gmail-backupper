@@ -1,5 +1,5 @@
 # Use the same supported Debian/Python base for dependencies and runtime.
-ARG PYTHON_IMAGE=python:3.13-slim-trixie
+ARG PYTHON_IMAGE=python:3.13-slim-trixie@sha256:168d3a5d10f2152f8e8d77b6843ac82c22a846cfefeef7afdf9aa630404e82a7
 FROM ${PYTHON_IMAGE} AS base
 ENV PYTHONUNBUFFERED=1 PYTHONDONTWRITEBYTECODE=1
 # Install available stable/security updates at image build time, never on the host.
@@ -9,11 +9,19 @@ RUN apt-get update && \
 
 FROM base AS dependencies
 WORKDIR /build
-COPY requirements.txt ./
+COPY requirements.txt requirements-runtime.lock ./
 # The target venv has no pip; use the builder's installer to populate it.
 RUN python -m venv --without-pip /opt/venv && \
-    python -m pip --python /opt/venv install --no-cache-dir -r requirements.txt && \
+    python -m pip --python /opt/venv install --no-cache-dir -c requirements-runtime.lock -r requirements.txt && \
     python -m pip --python /opt/venv check
+
+# Test-only target, excluded from the final runtime image.
+FROM dependencies AS regression
+COPY requirements-dev.txt ./
+RUN python -m pip --python /opt/venv install --no-cache-dir -c requirements-runtime.lock -r requirements-dev.txt && \
+    python -m pip --python /opt/venv check
+ENV PATH="/opt/venv/bin:${PATH}"
+WORKDIR /app
 
 FROM base AS runtime
 ENV GMAIL_ARCHIVE_CONFIG=/data/config.json GB_LOCAL_ROOT=/storage/local GB_NFS_ROOT=/storage/nfs
