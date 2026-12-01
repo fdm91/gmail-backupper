@@ -4,7 +4,7 @@ Self-hosted Gmail backup for personal use. Keep complete RFC 822 messages and at
 
 [![Sponsor on GitHub](https://img.shields.io/badge/Sponsor%20on%20GitHub-%E2%9D%A4-ea4aaa?style=flat-square&logo=github)](https://github.com/sponsors/fdm91github)
 
-**Status: development snapshot `0.1.0.dev4`.** The portable setup and storage adapters are implemented and covered by local regression tests. Development CI (Python tests and clean Docker Compose smoke test) passed for the DEV4 code commit. A maintainer installation has completed the web wizard with Google authorization and an NFS destination; this is not yet a complete backup/restore or provider compatibility validation. There is no supported stable release or published registry image yet. Use a disposable Gmail test account and a new archive, not your only copy of important mail.
+**Status: development snapshot `0.1.0.dev5`.** The portable setup and storage adapters are implemented and covered by local regression tests. Development CI (Python tests and clean Docker Compose smoke test) passed for the DEV4 code commit. DEV5 adds independent Gmail accounts and live status updates. DEV5 has passed 63 local tests; its CI and real-browser/provider validation are release gates. A maintainer installation has completed the web wizard with Google authorization and an NFS destination; this is not yet a complete backup/restore or provider compatibility validation. There is no supported stable release or published registry image yet. Use a disposable Gmail test account and a new archive, not your only copy of important mail.
 
 ## Setup guide
 
@@ -20,6 +20,7 @@ Choose your access method and archive destination **before** the first backup. Y
 - [SFTP](#option-c--sftp)
 - [S3-compatible storage](#option-d--s3--s3-compatible-storage)
 - [Settings and changing destination](#change-configuration)
+- [Multiple Gmail accounts](#multiple-gmail-accounts)
 - [HTTPS reverse proxy](#https--reverse-proxy)
 - [First backup, daily sync and troubleshooting](#daily-use)
 
@@ -362,14 +363,30 @@ In Google Cloud add `https://backup.example.net/setup/oauth/callback`, then visi
 
 The default LAN mode uses a loopback OAuth URL and accepts private IPs for ordinary use. To keep the service loopback-only, set `GB_BIND=127.0.0.1`. To use a controlled HTTPS reverse proxy, set `GB_PUBLIC_URL` to the exact HTTPS origin before setup (e.g. `https://backup.example.net`), preserve that Host header, and keep the backend reachable only from the proxy. Explicit `GB_PUBLIC_URL` retains strict Host validation (automatic LAN mode is disabled). Set `GB_BIND=127.0.0.1` for a proxy running directly on the Docker host, or use a restricted backend network for a containerized proxy. Register the corresponding `/setup/oauth/callback` URI in Google Cloud. If you need a different published port in automatic LAN mode, set `GB_PORT`; the default localhost OAuth URL uses that port. With an explicit origin, set the exact public URL separately. Set `GB_BIND` only if you understand the network exposure; never expose the raw HTTP port publicly. Secure session cookies are enabled for an HTTPS instance. Do not change the instance origin on an already configured test installation without reviewing its OAuth and cookie settings.
 
+## Multiple Gmail accounts
+
+DEV5 allows one installation to back up multiple Gmail accounts under a **single trusted web administrator**. This is not a multi-user or multi-tenant service: that administrator can view every connected account.
+
+1. Complete initial setup for the first account. Existing DEV4 installations retain their original config, SQLite, OAuth token and archive; no data migration or reset is required.
+2. Open **Account Gmail** in the sidebar, then **Aggiungi account** (Add account).
+3. Enter the new Gmail address. Leave both OAuth credential fields blank to reuse the first account's Web OAuth client, or enter a separate Client ID and secret. When reusing a client in Testing mode, add the new Gmail address as a test user in the same Google Cloud project. The callback remains the instance's exact `/setup/oauth/callback`; no new redirect URI is required for each account.
+4. Choose Local, NFS, SFTP or S3 and a fresh, separate directory or prefix. The form suggests a sibling destination. Replace it with a meaningful unused name if desired. For SFTP/S3 enter storage credentials again and ensure they authorize that destination; do not assume permissions limited to the first account's prefix apply to the second. Nested or overlapping destinations on the same recognized backend are refused, and the archive identity marker protects against adopting another archive.
+5. Choose the new account's schedule and timezone. Keep automatic sync disabled initially. Select **Aggiungi e autorizza su Google**, consent using the new account, and return to Gmail Backupper. The app checks account identity, probes storage and publishes the new configuration only after successful initialization.
+6. Review **Etichette** for the selected account. Spam, Trash and Draft are excluded initially. Start **Backup completo**, verify the result and run **Verifica integrità** before enabling its daily schedule.
+7. Use **Account Gmail** or **Cambia account** to open each archive. The selected account is explicit in the URL; separate browser tabs remain scoped to their respective accounts. Dashboard, messages, labels, history, downloads, restore and settings all operate on that account. Reauthorization uses the same canonical callback and updates only that account's token.
+
+Each account has independent state, database, OAuth credentials, archive identity, label filters, history cursor, job queue and schedule. The first account stays in the original `/data` paths; additional accounts are stored under `/data/accounts/<account-id>/`. Back up the entire state volume and every configured archive destination consistently. Do not copy one account's SQLite or token into another.
+
+The worker processes jobs sequentially across accounts; overlapping schedule times may cause jobs to wait. An unavailable hard-mounted NFS export can delay the shared worker. To stop automated backups for an account, disable its schedule in Settings. Account removal and automatic archive migration are not implemented. Do not delete account directories by hand.
+
 ## Daily use
 
 ### First backup checklist
 
 - Check the web and worker containers are running, the wizard is finished, the intended backend is shown, and retention is disabled.
 - Confirm the destination has capacity and a verified independent recovery plan. Do not initialize a new instance on an existing legacy archive. If you are replacing another backup installation, preserve its database, EML and credentials privately, suspend any legacy retention during the transition, and keep the old archive until migration and restore are verified. No legacy importer is included.
-- Select **Full Gmail** to request the initial complete inventory. It enumerates Gmail messages and applies the configured label policy; it cannot recover mail that was already permanently removed from Gmail. **Avvia sincronizzazione** (Start synchronization) also falls back to FULL when there is no usable baseline.
-- Open **Storico sync** (Sync history), monitor progress and wait for SUCCESS with no errors. Check the archive count, download representative EMLs and run **Verifica SHA-256**. An empty archive cannot pass a meaningful audit.
+- Select **Backup completo** (Full backup) to request the initial complete inventory. It enumerates Gmail messages and applies the configured label policy; it cannot recover mail that was already permanently removed from Gmail. **Sincronizza ora** (Sync now) also falls back to FULL when there is no usable baseline.
+- Open **Storico** (Sync history), monitor progress and wait for SUCCESS with no errors. Check the archive count, download representative EMLs and run **Verifica integrità** (Verify integrity). An empty archive cannot pass a meaningful audit.
 - After a successful backup and integrity check, enable the daily schedule in **Impostazioni** (Settings). The configured time is local to the selected IANA timezone. The worker can queue that day's job after the chosen time if the service starts late; enabling scheduling after the time can therefore cause a run immediately. No overlapping sync jobs are intended.
 - Protect `/data` and the archive together in a consistent independent backup, and test recovery using a disposable account/instance. The primary archive alone is not a disaster recovery plan.
 
@@ -387,7 +404,10 @@ After the first successful FULL, ordinary sync uses Gmail's history cursor to re
 
 A Gmail message can disappear between list/history and GET; a historical event can be processed many hours after it happened. Gmail's own Trash/Spam expiration, another authorized client or a previously executed retention action may be involved. A 404 is not proof of a person deleting a message at the scheduled hour. Never blanket-ignore missing messages or manually advance the cursor. If a repeat failure occurs, inspect the event code, local copy integrity and Gmail API response; preserve the archive. The verified-copy race/replay and missing/corrupt-copy cases have regression tests in `tests/test_archive.py`. A real mailbox can still produce errors.
 
-### Dashboard and recovery
+### Live status and recovery
+
+The overview (**Panoramica**), history (**Storico**) and operation detail update automatically every four seconds while the page is visible. Only the server-rendered status regions change; no page navigation or Gmail API request is needed. The data comes from the local catalog and shows committed progress, not an estimated percentage. If the connection fails, the page keeps the last displayed values and retries; if the session expires, sign in again. JavaScript is restricted to the same origin on these pages; email previews still block scripts and remote resources.
+
 
 - **Panoramica:** start a manual sync, a Full Gmail inventory, or an archive SHA-256 audit; monitor the worker's results.
 - **Messaggi:** browse/search archived mail; view sanitized HTML, download the verified original EML or individual attachments. Remote images and scripts are blocked in previews. Restore a verified EML to Gmail only if the original and known restored IDs no longer exist there (a message in Gmail Trash still exists). Restoring inserts into your mailbox; it does not send mail. An ambiguous INSERT blocks retries until manually reconciled.
@@ -403,7 +423,7 @@ If the first-run form or Google reauthorization returns a 303 redirect but Chrom
 
 Keep both volumes: `state` contains SQLite, credentials and settings; archive storage holds one EML plus JSON metadata per message. Labels are logical catalog views in the portable format; no hardlinks are required. Back up the entire state and archive consistently while the worker is stopped, with restricted access and an independent restore test. Credentials are stored in the private state volume (0600 files), not encrypted by the app; protect it with host/storage encryption and permissions as needed. Do not use `docker compose down -v` on an instance containing backups. Do not point a new instance at an existing archive or the legacy filesystem layout. Import/migration is not available in this snapshot.
 
-For a disposable development deployment, after backing up its data and waiting for running jobs to finish:
+For a disposable development deployment, after backing up the complete state volume and all account archives and waiting for every active or queued job to finish:
 
 ```bash
 docker compose down
@@ -424,7 +444,7 @@ python -m pip install -r requirements-dev.txt
 python -m pytest -q
 ```
 
-59 tests passed locally (including OAuth CSP regression checks for localhost and HTTPS): legacy regressions, local filesystem backup/restore, NFS detection with simulated mount, SFTP fake transport, S3 fake service and Botocore request validation, setup/login/reauthorization/settings using simulated Google responses, corruption and identity failures, LAN login and downloads after setup, rejected foreign Host/peer values, custom ports, and strict HTTPS origin handling. A separate local Uvicorn smoke test also reached the service through its non-loopback address. The DEV4 code commit passed Development CI including the Docker build and clean setup smoke test. A maintainer has completed the wizard with Google consent and NFS configuration; the first real full backup, incremental sync, audit/restore and broader provider integration tests are still outstanding. These results are not a certification of a production backup.
+63 tests passed locally (including OAuth CSP regression checks for localhost and HTTPS): legacy regressions, local filesystem backup/restore, NFS detection with simulated mount, SFTP fake transport, S3 fake service and Botocore request validation, setup/login/reauthorization/settings using simulated Google responses, corruption and identity failures, LAN login and downloads after setup, rejected foreign Host/peer values, custom ports, and strict HTTPS origin handling. A separate local Uvicorn smoke test also reached the service through its non-loopback address. The DEV4 code commit passed Development CI including the Docker build and clean setup smoke test. DEV5 regression tests additionally cover account creation on an existing archive, duplicate/overlapping destinations, wrong-account OAuth, independent same-ID messages, scoped CSRF and job queues, reauthorization, live HTTP status and polling behavior in a Node.js DOM/fetch harness. A real Chromium test was blocked by the test environment's browser policy; real browser validation is pending. A maintainer has completed the wizard with Google consent and NFS configuration; the first real full backup, incremental sync, audit/restore and broader provider integration tests are still outstanding. These results are not a certification of a production backup.
 
 ## Releases and license
 

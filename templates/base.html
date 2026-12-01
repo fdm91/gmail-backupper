@@ -3,26 +3,27 @@
 <head>
   <meta charset="utf-8"><meta name="viewport" content="width=device-width,initial-scale=1">
   <meta name="color-scheme" content="dark"><title>{% block title %}Gmail Backupper{% endblock %}</title>
-  <link rel="stylesheet" href="/static/app.css">
+  <link rel="stylesheet" href="/static/app.css"><link rel="icon" type="image/svg+xml" href="/static/favicon.svg">
+  {% block scripts %}{% endblock %}
 </head>
 <body>
   <div class="shell">
     <aside class="sidebar">
-      <div class="branding"><div class="brand-icon">✉</div><div><strong>Gmail Backupper</strong><small>Backup Intelligence</small></div></div>
+      <div class="branding"><img class="brand-icon" src="/static/favicon.svg" alt="" width="42" height="42"><strong>Gmail Backupper</strong></div>
       {% if request.session.get('authenticated') %}
-      <div class="eyebrow">WORKSPACE</div>
-      <nav><a href="/" class="{% if request.url.path == '/' %}active{% endif %}">◫ <span>Panoramica</span></a>
-      <a href="/messages" class="{% if request.url.path.startswith('/messages') %}active{% endif %}">≡ <span>Messaggi</span></a>
-      <a href="/labels" class="{% if request.url.path == '/labels' %}active{% endif %}">⌁ <span>Etichette</span></a>
-      <a href="/runs" class="{% if request.url.path.startswith('/runs') %}active{% endif %}">◷ <span>Storico sync</span></a>{% if managed %}<a href="/settings" class="{% if request.url.path == '/settings' %}active{% endif %}">&#9881; <span>Impostazioni</span></a>{% endif %}</nav>
-      <div class="side-bottom"><div class="side-label">ACCOUNT COLLEGATO</div><div class="email-name">{{ account }}</div>
-        <form method="post" action="/logout"><input type="hidden" name="token" value="{{ csrf }}"><button class="signout" type="submit">Esci ↗</button></form>
+
+      <nav><a href="{{ account_prefix|default('') }}/" class="{% if request.url.path == '/' %}active{% endif %}">◫ <span>Panoramica</span></a>
+      <a href="{{ account_prefix|default('') }}/messages" class="{% if request.url.path.startswith('/messages') %}active{% endif %}">≡ <span>Messaggi</span></a>
+      <a href="{{ account_prefix|default('') }}/labels" class="{% if request.url.path == '/labels' %}active{% endif %}">⌁ <span>Etichette</span></a>
+      <a href="{{ account_prefix|default('') }}/runs" class="{% if request.url.path.startswith('/runs') %}active{% endif %}">◷ <span>Storico</span></a>{% if managed %}<a href="{{ account_prefix|default('') }}/settings" class="{% if request.url.path == '/settings' %}active{% endif %}">&#9881; <span>Impostazioni</span></a><a href="/accounts" class="{% if request.url.path == '/accounts' %}active{% endif %}">◎ <span>Account Gmail</span></a>{% endif %}</nav>
+      <div class="side-bottom"><div class="side-label">Account corrente</div><div class="email-name">{{ account }}</div>{% if managed %}<a class="account-switch" href="/accounts">Cambia account</a>{% endif %}
+        <form method="post" action="/logout"><input type="hidden" name="token" value="{{ root_csrf|default(csrf) }}"><button class="signout" type="submit">Esci ↗</button></form>
       </div>
       {% endif %}
     </aside>
     <main>
       {% block content %}{% endblock %}
-      <footer>Gmail Backupper · SHA-256 · EML RFC822 · Sicurezza fail-closed</footer>
+      {% if version %}<footer>Versione {{ version }}</footer>{% endif %}
     </main>
   </div>
 </body>

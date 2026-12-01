@@ -34,3 +34,11 @@ The first-run wizard, storage adapters, production safety review and clean Docke
 
 - Fix OAuth form redirects blocked by Chromium CSP: allow only the Google authorization origin on setup and OAuth settings routes; keep other dashboard form policies and email preview restrictions unchanged.
 - Extend setup and reauthorization regression tests to cover explicit HTTPS origins, redirect targets, CSP headers and preview restrictions. All 59 local tests passed; live browser/Google and deployment verification are pending.
+
+## Unreleased - 0.1.0.dev5
+
+- Add independent managed Gmail accounts under a single administrator, with account-scoped URLs and CSRF, separate catalog, OAuth, archive identity, storage, queue and schedule. Preserve the existing primary account in place.
+- Process per-account queues sequentially; do not automatically delete or migrate account archives.
+- Refresh overview, history and operation detail every four seconds while visible without navigating the page or querying Gmail. Avoid rewriting session cookies during polls.
+- Simplify Italian interface labels, remove slogans, and add a custom multicolor G/upload SVG icon for the favicon and sidebar.
+- 63 local regression tests passed including the Node.js polling harness. DEV5 CI, real browser and provider tests remain gates.

@@ -1,7 +1,11 @@
 {% extends "base.html" %}
 {% block title %}Storico · Gmail Backupper{% endblock %}
+{% block scripts %}<script defer src="/static/live.js"></script>{% endblock %}
 {% block content %}
-<div class="headline"><div><div class="overline">CONTROLLO / ESECUZIONI</div><h1>Storico <em>sincronizzazioni.</em></h1><p>Log dettagliati conservati automaticamente per 15 giorni.</p></div></div>
-<section class="panel"><div class="table-scroll"><table><thead><tr><th>Job</th><th>Avvio</th><th>Fine</th><th>Origine</th><th>Modalità</th><th>Stato</th><th>Scaricate</th><th>Verificate</th><th>Errori</th><th></th></tr></thead>
-<tbody>{% for r in runs %}<tr><td class="mono">#{{r.id}}</td><td>{{r.started_at|fmtdate}}</td><td>{{r.ended_at|fmtdate}}</td><td>{{r.origin}}</td><td>{{r.mode}}</td><td><span class="state {{r.state|lower}}">● {{r.state}}</span></td><td>{{r.downloaded}}</td><td>{{r.verified}}</td><td>{{r.errors}}</td><td><a href="/runs/{{r.id}}">Apri ↗</a></td></tr>{% else %}<tr><td colspan="10" class="empty">Nessun job nello storico.</td></tr>{% endfor %}</tbody></table></div></section>
+<div data-live-page="runs{{ account_prefix|default('') }}">
+<div class="headline"><div><h1>Storico sincronizzazioni</h1><p>Operazioni per {{ account }}. Lo storico dettagliato viene conservato per 15 giorni.</p></div></div>
+<p class="live-status" data-live-status>Aggiornamento automatico disponibile con JavaScript.</p>
+<section class="panel"><div class="table-scroll"><table><thead><tr><th>ID</th><th>Avvio</th><th>Fine</th><th>Origine</th><th>Modalità</th><th>Stato</th><th>Analizzate</th><th>Scaricate</th><th>Verificate</th><th>Errori</th><th></th></tr></thead>
+<tbody data-live="runs">{% for r in runs %}<tr><td class="mono">#{{r.id}}</td><td>{{r.started_at|fmtdate}}</td><td>{{r.ended_at|fmtdate}}</td><td>{{r.origin|origin_label}}</td><td>{{r.mode|mode_label}}</td><td><span class="state {{r.state|lower}}">● {{r.state|state_label}}</span></td><td>{{r.examined}}</td><td>{{r.downloaded}}</td><td>{{r.verified}}</td><td>{{r.errors}}</td><td><a href="{{ account_prefix|default('') }}/runs/{{r.id}}">Apri ↗</a></td></tr>{% else %}<tr><td colspan="11" class="empty">Nessuna operazione nello storico.</td></tr>{% endfor %}</tbody></table></div></section>
+</div>
 {% endblock %}

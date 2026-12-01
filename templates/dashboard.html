@@ -1,29 +1,32 @@
 {% extends "base.html" %}
 {% block title %}Panoramica · Gmail Backupper{% endblock %}
+{% block scripts %}<script defer src="/static/live.js"></script>{% endblock %}
 {% block content %}
-<div class="headline"><div><div class="overline">PANORAMICA / PROTEZIONE EMAIL</div>
-<h1>La tua posta, <em>al sicuro.</em></h1><p>Stato dell'archivio Gmail sul volume di archivio, con sincronizzazione verificata.</p></div>
-<form method="post" action="/sync"><input type="hidden" name="token" value="{{ csrf }}">
-<button class="btn primary" {% if queued %}disabled{% endif %}>↻ &nbsp;{% if queued %}Sincronizzazione in coda{% else %}Avvia sincronizzazione{% endif %}</button><button class="btn secondary" type="submit" name="full" value="1" {% if queued %}disabled{% endif %}>Full Gmail</button><button class="btn secondary" type="submit" name="full" value="audit" {% if queued %}disabled{% endif %}>Verifica SHA-256</button></form></div>
-{% if request.query_params.get('queued') == 'yes' %}<div class="alert success">Richiesta di sincronizzazione accodata correttamente. Il worker la eseguirà indipendentemente dal browser.</div>{% elif request.query_params.get('queued') == 'existing' %}<div class="alert info">Esiste già una sincronizzazione in attesa o in esecuzione.</div>{% endif %}
-<div class="stats">
-  <div class="stat"><span>EMAIL ARCHIVIATE</span><strong>{{ '{:,}'.format(metrics.n).replace(',', '.') }}</strong><small>EML unici nell'archivio</small></div>
-  <div class="stat"><span>DIMENSIONE LOGICA</span><strong>{{ '%.2f'|format(metrics.bytes / 1073741824) }} <i>GiB</i></strong><small>Allegati inclusi · nessuna duplicazione etichette</small></div>
-  <div class="stat"><span>MESSAGGI SU GMAIL</span><strong>{{ '{:,}'.format(metrics.remote or 0).replace(',', '.') }}</strong><small>Ultimo inventario conosciuto</small></div>
-  <div class="stat"><span>OLTRE I DUE ANNI</span><strong>{{ '{:,}'.format(metrics.pending or 0).replace(',', '.') }}</strong><small>Da valutare con policy di retention</small></div>
+<div data-live-page="dashboard{{ account_prefix|default('') }}">
+<div class="headline"><div><h1>Panoramica</h1><p>Stato del backup per {{ account }}.</p></div>
+<form data-live="actions" method="post" action="{{ account_prefix|default('') }}/sync"><input type="hidden" name="token" value="{{ csrf }}">
+<button class="btn primary" {% if queued %}disabled{% endif %}>↻ &nbsp;{% if queued %}Operazione in corso o in coda{% else %}Sincronizza ora{% endif %}</button><button class="btn secondary" type="submit" name="full" value="1" title="Controlla tutti i messaggi Gmail, riutilizzando le copie esistenti" {% if queued %}disabled{% endif %}>Backup completo</button><button class="btn secondary" type="submit" name="full" value="audit" title="Controlla l’integrità delle email già archiviate" {% if queued %}disabled{% endif %}>Verifica integrità</button></form></div>
+{% if request.query_params.get('queued') == 'yes' %}<div class="alert success">Richiesta di sincronizzazione accodata correttamente. Il backup prosegue anche se chiudi questa pagina.</div>{% elif request.query_params.get('queued') == 'existing' %}<div class="alert info">Esiste già una sincronizzazione in attesa o in esecuzione.</div>{% endif %}
+<p class="live-status" data-live-status>Aggiornamento automatico disponibile con JavaScript.</p>
+<div class="stats" data-live="metrics">
+  <div class="stat"><span>EMAIL ARCHIVIATE</span><strong>{{ '{:,}'.format(metrics.n).replace(',', '.') }}</strong><small>Messaggi salvati, senza duplicati</small></div>
+  <div class="stat"><span>DIMENSIONE ARCHIVIO</span><strong>{{ '%.2f'|format(metrics.bytes / 1073741824) }} <i>GiB</i></strong><small>Allegati inclusi</small></div>
+  <div class="stat"><span>MESSAGGI RILEVATI SU GMAIL</span><strong>{{ '{:,}'.format(metrics.remote or 0).replace(',', '.') }}</strong><small>Messaggi rilevati dal catalogo</small></div>
+  <div class="stat"><span>SOLO NELL’ARCHIVIO</span><strong>{{ '{:,}'.format(metrics.offline or 0).replace(',', '.') }}</strong><small>Non più rilevati su Gmail</small></div>
 </div>
 <div class="grid-two">
-  <section class="panel"><div class="panel-head"><h2>Politica di sicurezza</h2><span class="pill {% if retention %}caution{% else %}green{% endif %}">{% if retention %}RETENTION CONFIGURATA{% else %}RETENTION DISATTIVATA{% endif %}</span></div>
-    <div class="policy-mark">🔒 <div><strong>Nessuna eliminazione permanente</strong><p>{% if managed %}Retention non disponibile nella build di sviluppo. Le copie vengono verificate tramite SHA-256 e metadati; Gmail non viene modificato dalla sincronizzazione.{% else %}Prima dello spostamento nel Cestino ricontrolliamo l'EML locale, i metadati, gli hard link, il digest SHA-256 e la copia Gmail.{% endif %}</p></div></div>
-    <div class="policy-line"><span>Account</span><b>{{ account }}</b></div><div class="policy-line"><span>Destinazione archivio</span><b class="mono">{{ storage }}</b></div><div class="policy-line"><span>Esclusioni</span><b>Bozze, Spam, Cestino, KEEP_FOREVER</b></div>
+  <section class="panel"><div class="panel-head"><h2>Configurazione backup</h2><span class="pill {% if retention %}caution{% else %}green{% endif %}">{% if retention %}CANCELLAZIONE AUTOMATICA CONFIGURATA{% else %}CANCELLAZIONE AUTOMATICA DISATTIVATA{% endif %}</span></div>
+    <div class="policy-mark">🔒 <div><strong>Protezione dei messaggi</strong><p>{% if managed %}La cancellazione automatica da Gmail non è disponibile in questa versione. Il backup conserva le email e verifica l'integrità delle copie.{% else %}Prima dello spostamento nel Cestino ricontrolliamo l'EML locale, i metadati, gli hard link, il digest SHA-256 e la copia Gmail.{% endif %}</p></div></div>
+    <div class="policy-line"><span>Account</span><b>{{ account }}</b></div><div class="policy-line"><span>Destinazione archivio</span><b class="mono">{{ storage }}</b></div><div class="policy-line"><span>Esclusioni</span><b><a href="{{ account_prefix|default('') }}/labels">Vedi etichette ed esclusioni</a></b></div>
   </section>
-  <section class="panel"><div class="panel-head"><h2>Ultime anomalie</h2><a href="/runs">Vedi storico ↗</a></div>
-    {% if errors %}{% for e in errors %}
+  <section class="panel"><div class="panel-head"><h2>Ultime anomalie</h2><a href="{{ account_prefix|default('') }}/runs">Vedi storico ↗</a></div>
+    <div data-live="errors">{% if errors %}{% for e in errors %}
       <div class="error-line"><span class="error-dot"></span><div><strong>{{ e.action }}</strong><small>{{ e.detail }}</small></div><time>{{ e.timestamp | fmtdate }}</time></div>
-    {% endfor %}{% else %}<div class="empty">Nessuna anomalia registrata nello storico disponibile.</div>{% endif %}
+    {% endfor %}{% else %}<div class="empty">Nessuna anomalia registrata nello storico disponibile.</div>{% endif %}</div>
   </section>
 </div>
-<section class="panel recent"><div class="panel-head"><h2>Sincronizzazioni recenti</h2><a href="/runs">Tutto lo storico →</a></div>
+<section class="panel recent"><div class="panel-head"><h2>Operazioni recenti</h2><a href="{{ account_prefix|default('') }}/runs">Tutto lo storico →</a></div>
 <div class="table-scroll"><table><thead><tr><th>ID</th><th>Avvio</th><th>Modalità</th><th>Esito</th><th>Analizzate</th><th>Scaricate</th><th>Errori</th><th></th></tr></thead>
-<tbody>{% for r in recent %}<tr><td class="mono">#{{ r.id }}</td><td>{{ r.started_at|fmtdate }}</td><td><span class="tag">{{ r.mode }}</span></td><td><span class="state {{ r.state|lower }}">● {{ r.state }}</span></td><td>{{ r.examined }}</td><td>{{ r.downloaded }}</td><td>{{ r.errors }}</td><td><a href="/runs/{{r.id}}">Dettagli ↗</a></td></tr>{% else %}<tr><td colspan="8" class="empty">Nessun job ancora eseguito.</td></tr>{% endfor %}</tbody></table></div></section>
+<tbody data-live="runs">{% for r in recent %}<tr><td class="mono">#{{ r.id }}</td><td>{{ r.started_at|fmtdate }}</td><td><span class="tag">{{ r.mode|mode_label }}</span></td><td><span class="state {{ r.state|lower }}">● {{ r.state|state_label }}</span></td><td>{{ r.examined }}</td><td>{{ r.downloaded }}</td><td>{{ r.errors }}</td><td><a href="{{ account_prefix|default('') }}/runs/{{r.id}}">Dettagli ↗</a></td></tr>{% else %}<tr><td colspan="8" class="empty">Nessuna operazione eseguita.</td></tr>{% endfor %}</tbody></table></div></section>
+</div>
 {% endblock %}

@@ -1,0 +1,185 @@
+"""Managed multi-account upgrade and live dashboard regression tests (synthetic data)."""
+import contextlib
+import json
+import re
+import sys
+from urllib.parse import parse_qs, urlsplit
+
+import pytest
+from fastapi.testclient import TestClient
+
+from gmail_archive import core, setup, storage, worker
+from gmail_archive.accounts import account_config, account_ids
+from test_archive import FakeGmail
+from test_portable import csrf, setup_form
+
+
+@pytest.fixture
+def instance(tmp_path, monkeypatch):
+    from gmail_archive.runtime import create_app
+    root = tmp_path / 'local'
+    root.mkdir()
+    state = tmp_path / 'state'
+    path = state / 'config.json'
+    monkeypatch.setenv('GMAIL_ARCHIVE_CONFIG', str(path))
+    monkeypatch.setenv('GB_LOCAL_ROOT', str(root))
+    monkeypatch.setenv('GB_PUBLIC_URL', 'https://backup.example.net')
+    monkeypatch.delitem(sys.modules, 'gmail_archive.web', raising=False)
+    exchanged = []
+    def exchange(draft, code):
+        exchanged.append((draft['conf']['account'], code))
+        if code == 'wrong-account':
+            raise core.ArchiveError('Authorized account differs')
+        return {'token': 'synthetic-' + code, 'refresh_token': 'synthetic-refresh-' + code,
+                'client_id': draft['client_id'], 'client_secret': draft['client_secret']}, FakeGmail().labels()
+    monkeypatch.setattr(setup, 'exchange_code', exchange)
+    with TestClient(create_app(), base_url='https://backup.example.net', client=('127.0.0.1',50000)) as client:
+        initial = client.get('/setup')
+        unlocked = client.post('/setup/unlock', data={'token':csrf(initial), 'bootstrap':(state/'bootstrap-token').read_text().strip()})
+        auth = client.post('/setup/configure', data=setup_form(csrf(unlocked)), follow_redirects=False)
+        client.get('/setup/oauth/callback', params={'state':parse_qs(urlsplit(auth.headers['location']).query)['state'][0], 'code':'primary'})
+        finished = client.post('/setup/finish', data={'token':csrf(client.get('/setup')), 'label':['INBOX','Label_1','Label_2']},follow_redirects=False)
+        assert finished.status_code == 303
+        login = client.get('/login')
+        result = client.post('/login', data={'username':'admin','password':'strong-test-password','token':csrf(login)})
+        assert result.status_code == 200
+        yield client, path, root, exchanged
+
+
+def add_form(client, *, email='second@example.net', target='second'):
+    return {'token':csrf(client.get('/accounts')), 'account':email, 'storage_kind':'local', 'storage_path':target,
+            'timezone':'Europe/Rome', 'run_at':'03:45'}
+
+
+def add_account(client, path):
+    start = client.post('/accounts/add', data=add_form(client), follow_redirects=False)
+    assert start.status_code == 303 and start.headers['location'].startswith(setup.AUTH_URL)
+    params = parse_qs(urlsplit(start.headers['location']).query)
+    assert params['redirect_uri'] == ['https://backup.example.net/setup/oauth/callback']
+    assert params['code_challenge_method'] == ['S256']
+    assert not list(account_ids(path))
+    denied = client.get('/setup/oauth/callback', params={'state':'invalid', 'code':'wrong'}, follow_redirects=False)
+    assert denied.headers['location'] == '/accounts?error=add'
+    assert not list(account_ids(path))
+    result = client.get('/setup/oauth/callback', params={'state':params['state'][0], 'code':'secondary'}, follow_redirects=False)
+    key, = account_ids(path)
+    assert result.headers['location'] == '/a/' + key + '/settings?added=1'
+    return key
+
+
+class SecondGmail(FakeGmail):
+    def profile(self):
+        return {'emailAddress':'second@example.net', 'historyId':'4000'}
+
+
+def test_add_account_preserves_existing_and_isolates_jobs(instance, monkeypatch):
+    client, path, root, exchanged = instance
+    original_config = path.read_bytes()
+    primary = account_config(path)
+    original_token = primary.oauth_token.read_bytes()
+    first = FakeGmail()
+    second = SecondGmail(payload=b'From: another@example.net\r\nSubject: Second account only\r\n\r\nSecond payload\r\n')
+    # The first account may already contain mail when upgrading DEV4.
+    assert core.do_sync(primary, api_override=first, force_full=True) == 0
+    before_marker = (root/'mail'/storage.MARKER).read_bytes()
+    assert client.post('/accounts/add', data={**add_form(client),'token':'bad'}, follow_redirects=False).status_code == 403
+    for form in (add_form(client,email=primary.account), add_form(client,target='mail'), add_form(client,target='mail/nested')):
+        denied=client.post('/accounts/add',data=form,follow_redirects=False)
+        assert denied.headers['location']=='/accounts?error=config'
+    assert not list(account_ids(path))
+    key=add_account(client,path)
+    prefix='/a/'+key
+    other=account_config(path,key)
+    assert original_config == path.read_bytes() and original_token == primary.oauth_token.read_bytes()
+    assert (root/'mail'/storage.MARKER).read_bytes() == before_marker
+    assert other.db_path != primary.db_path and other.oauth_token != primary.oauth_token
+    assert other.archive_id != primary.archive_id and other.storage['path']=='second'
+    assert not other.schedule_enabled and other.timezone=='Europe/Rome' and not other.enable_retention
+    assert (root/'second'/storage.MARKER).read_bytes()!=before_marker
+    assert exchanged == [('example@gmail.com','primary'),('second@example.net','secondary')]
+    # Both archives can contain the same Gmail ID without sharing objects or catalog rows.
+    home=client.get('/')
+    page=client.get(prefix+'/')
+    assert 'second@example.net' in page.text and 'example@gmail.com' not in page.text
+    assert 'action="'+prefix+'/sync"' in page.text and 'href="'+prefix+'/messages"' in page.text
+    assert 'action="/sync"' in home.text
+    main_csrf=re.search(r'action="/sync"><input[^>]*value="([^"]+)"',home.text).group(1)
+    other_csrf=re.search(r'action="'+prefix+r'/sync"><input[^>]*value="([^"]+)"',page.text).group(1)
+    assert main_csrf != other_csrf
+    assert client.post(prefix+'/sync',data={'token':main_csrf,'full':'1'},follow_redirects=False).status_code==403
+    assert client.post('/sync',data={'token':other_csrf,'full':'1'},follow_redirects=False).status_code==403
+    assert client.get('/a/'+'f'*32+'/').status_code==503
+    queued=client.post(prefix+'/sync',data={'token':other_csrf,'full':'1'},follow_redirects=False)
+    assert queued.headers['location'].startswith(prefix+'/?queued=yes')
+    with contextlib.closing(core.connection(primary)) as db:
+        assert db.execute('SELECT count(*) FROM requests').fetchone()[0]==0
+    with contextlib.closing(core.connection(other)) as db:
+        assert db.execute("SELECT reason FROM requests WHERE state='QUEUED'").fetchone()[0]=='manual-web-full'
+    monkeypatch.setattr(core,'GmailAPI',lambda cfg: second if cfg.account==other.account else first)
+    assert worker.process_one(other)
+    assert client.get('/messages/'+first.id+'/download').content==first.raw
+    assert client.get(prefix+'/messages/'+second.id+'/download').content==second.raw
+    assert first.raw != second.raw
+    with contextlib.closing(core.connection(other)) as db:
+        assert db.execute('SELECT state FROM requests').fetchone()[0]=='DONE'
+        assert core.get_state(db,'history_id')=='4000'
+    with contextlib.closing(core.connection(primary)) as db:
+        assert core.get_state(db,'history_id')=='1000'
+    # Renew the second account with the same registered callback, not the primary token.
+    settings=client.get(prefix+'/settings')
+    token=re.search(r'action="'+prefix+r'/settings">\s*<input[^>]*value="([^"]+)"',settings.text).group(1)
+    start=client.post(prefix+'/settings/oauth/start',data={'token':token},follow_redirects=False)
+    state=parse_qs(urlsplit(start.headers['location']).query)['state'][0]
+    renewed=client.get('/setup/oauth/callback',params={'state':state,'code':'second-renew'},follow_redirects=False)
+    assert renewed.headers['location']==prefix+'/settings?oauth=ok'
+    assert b'second-renew' in other.oauth_token.read_bytes() and original_token==primary.oauth_token.read_bytes()
+    # Root form token still logs out from any account page.
+    assert client.post('/logout',data={'token':main_csrf},follow_redirects=False).status_code==303
+    assert client.get(prefix+'/',follow_redirects=False).headers['location']=='/login'
+
+
+def test_live_regions_and_session_cookie_isolation(instance):
+    client,path,root,exchanged=instance
+    cfg=account_config(path)
+    before=client.get('/',headers={'X-GB-Live':'1'})
+    assert 'data-live="metrics"' in before.text and 'Backup completo' in before.text
+    assert 'set-cookie' not in before.headers and 'no-store'==before.headers['cache-control']
+    csp=before.headers['content-security-policy']
+    assert "script-src 'self'" in csp and "connect-src 'self'" in csp and "'unsafe-inline'" not in csp
+    with contextlib.closing(core.connection(cfg)) as db:
+        run=core.start_run(db,'manual-web-full','FULL')
+        core.increment(db,run,examined=17,downloaded=8,verified=8)
+    for url,marker in (('/', 'dashboard'),('/runs','runs'),('/runs/'+str(run),'run-'+str(run))):
+        response=client.get(url,headers={'X-GB-Live':'1'})
+        assert response.status_code==200 and 'data-live-page="'+marker+'"' in response.text
+        assert 'In esecuzione' in response.text and '17' in response.text and '8' in response.text
+        assert 'set-cookie' not in response.headers
+    with contextlib.closing(core.connection(cfg)) as db:
+        core.finish_run(db,run,'SUCCESS','test complete')
+    assert 'Completato' in client.get('/runs/'+str(run),headers={'X-GB-Live':'1'}).text
+    assert 'script-src' not in client.get('/settings').headers['content-security-policy']
+    assert client.get('/static/favicon.svg').status_code==200
+    assert client.get('/static/live.js').status_code==200
+
+
+def test_live_javascript_harness():
+    import shutil
+    import subprocess
+    from pathlib import Path
+    node=shutil.which('node')
+    if not node:
+        pytest.skip('Node.js unavailable')
+    subprocess.run([node, str(Path(__file__).with_name('live.test.js'))],check=True,timeout=10)
+
+
+def test_failed_new_account_oauth_never_registers(instance):
+    client,path,root,exchanged=instance
+    primary=path.read_bytes()
+    marker=(root/'mail'/storage.MARKER).read_bytes()
+    r=client.post('/accounts/add',data=add_form(client),follow_redirects=False)
+    state=parse_qs(urlsplit(r.headers['location']).query)['state'][0]
+    r=client.get('/setup/oauth/callback',params={'state':state,'code':'wrong-account'},follow_redirects=False)
+    assert r.headers['location']=='/accounts?error=add'
+    assert not list(account_ids(path)) and not (root/'second').exists()
+    assert path.read_bytes()==primary and (root/'mail'/storage.MARKER).read_bytes()==marker
+    assert not (path.parent/'account-add.pending.json').exists()
