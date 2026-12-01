@@ -1,5 +1,9 @@
 # Changelog
 
+## Unreleased — 1.1.2 candidate
+
+- Separate Python dependency installation from runtime; remove pip and ensurepip from the final filesystem, constrain urllib3 and apply available Debian stable updates. Pending exact-image vulnerability scan and validation (#16). No publication yet.
+
 ## 1.1.1 — 2026-12-01
 
 - Fix the vertical language picker using a compact upper-right dropdown with the current language visible, keyboard activation and no content shift.

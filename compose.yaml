@@ -1,7 +1,7 @@
 x-service: &service
   build:
     context: .
-  image: gmail-backupper:1.1.1
+  image: gmail-backupper:1.1.2-rc1
   restart: unless-stopped
   init: true
   read_only: true

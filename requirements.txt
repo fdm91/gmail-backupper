@@ -9,3 +9,5 @@ itsdangerous>=2.2,<3
 paramiko>=3.5,<5
 boto3>=1.36,<2
 qrcode>=8,<9
+# Security floor for the runtime HTTP client; tracked in #16.
+urllib3>=2.8.0,<3

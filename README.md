@@ -1,3 +1,5 @@
+> **Development branch notice / Avviso ramo di sviluppo:** 1.1.2rc1 is an unapproved security candidate. The published stable source remains v1.1.1; the guides below describe that stable tag. Do not deploy this branch before the image scan passes. / 1.1.2rc1 è una candidata di sicurezza non approvata. La versione stabile pubblicata resta v1.1.1; le guide sottostanti si riferiscono a quel tag. Non distribuire questo ramo prima del superamento della scansione dell'immagine.
+
 # Gmail Backupper
 
 [English guide](#english-guide) · [Guida italiana](#guida-italiana)

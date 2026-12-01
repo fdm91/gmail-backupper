@@ -1,9 +1,8 @@
-# Gmail Backupper 1.1.1
+# Gmail Backupper 1.1.2 candidate (not released)
 
-- Replace the vertical language links with a compact native dropdown in the upper right on all screens. The selected language is visible and the menu does not push the page down.
-- Scope sidebar navigation styles to the sidebar and use a shared viewport-anchored dark background. Keep login and MFA panels visible on smaller windows.
-- Version the stylesheet URL to avoid using a cached 1.1.0 stylesheet. Update both README guides.
+- Apply available security updates within Debian Trixie at build time.
+- Install dependencies in a dedicated pip-free virtual environment using a separate build stage.
+- Remove pip and the ensurepip bootstrap bundle from the final filesystem; require urllib3 >= 2.8.0.
+- Preserve the existing application logic, user, storage mounts and persistent state.
 
-## Upgrade
-
-This is a presentation-only patch to 1.1.0. No changes to authentication, data formats, Gmail backup logic or storage. Wait for active/queued jobs, pause schedules, take a consistent state/archive backup and rebuild both services from v1.1.1, preserving the existing Compose project, environment and mounts. Check login, MFA if enabled, language preference, NFS and backup history. Keep v1.1.0 for rollback. See README for the full procedure.
+The candidate is not yet a release. Exact image scan, tests and review of residual OS and Python findings are mandatory before promotion or registry publication. Do not deploy to production based on these notes. No existing Git tags are changed.
