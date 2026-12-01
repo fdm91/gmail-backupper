@@ -2,9 +2,7 @@
 
 Self-hosted Gmail backup for personal use. Keep complete RFC 822 messages and attachments in storage that you control, browse them in a private web interface and recover mail that is no longer on Gmail.
 
-[![Sponsor on GitHub](https://img.shields.io/badge/Sponsor%20on%20GitHub-%E2%9D%A4-ea4aaa?style=flat-square&logo=github)](https://github.com/sponsors/fdm91github)
-
-**Status: development snapshot `0.1.0.dev5`.** The portable setup and storage adapters are implemented and covered by local regression tests. Development CI (Python tests and clean Docker Compose smoke test) passed for the DEV4 code commit. DEV5 adds independent Gmail accounts and live status updates. DEV5 has passed 63 local tests; its CI and real-browser/provider validation are release gates. A maintainer installation has completed the web wizard with Google authorization and an NFS destination; this is not yet a complete backup/restore or provider compatibility validation. There is no supported stable release or published registry image yet. Use a disposable Gmail test account and a new archive, not your only copy of important mail.
+**Version: `1.0.0`.** First stable source release, based on the maintainer-approved DEV5 implementation. Includes Google OAuth setup, four archive backends, independent Gmail accounts, live backup progress and verified EML backup/restore. The DEV5 commit passed 63 local tests and CI including the Docker Compose smoke test. Real Google authorization and NFS setup were completed on the maintainer installation; broader SFTP/S3 provider testing and independent real-mailbox recovery validation remain recommended. Managed automatic Gmail deletion is disabled; legacy archive import is not included. No registry image is published yet; build the containers on your Docker host. Never rely on this archive as your only recovery copy.
 
 ## Setup guide
 
@@ -29,7 +27,7 @@ Choose your access method and archive destination **before** the first backup. Y
 Requirements: Docker Engine with Docker Compose v2, internet access to Google and a supported storage destination. The container runs as UID/GID `10001`, without root privileges or access to the Docker socket. Use a 64-bit Linux Docker host with sufficient space and memory for complete EML messages (up to 150 MiB per EML).
 
 ```bash
-git clone https://github.com/fdm91github/gmail-backupper.git
+git clone --branch v1.0.0 https://github.com/fdm91github/gmail-backupper.git
 cd gmail-backupper
 docker compose up -d --build
 ```
@@ -57,9 +55,9 @@ If you already started the stack, apply changed environment settings with `docke
 | `GB_BIND` | `0.0.0.0` | Host interface for Docker's published port, not the container's internal bind. |
 | `GB_PORT` | `8766` | Host port and automatic localhost OAuth port; container HTTP port remains 8766. |
 | `GB_PUBLIC_URL` | unset | Canonical origin, no path or query; explicit mode validates Host strictly. |
-| `GB_IMAGE` | `gmail-backupper:dev` | Image-only Compose variant only; supply an image you built/trust. |
+| `GB_IMAGE` | `gmail-backupper:1.0.0` | Image-only Compose variant only; supply an image you built/trust. |
 
-Open **http://DOCKER-HOST-PRIVATE-IP:8766** from your local network, or **http://localhost:8766** on the Docker host. Starting with development snapshot `0.1.0.dev3`, the default port publication is `0.0.0.0:8766`; automatic LAN mode accepts literal private-network IPs and localhost on the published port, and checks the direct peer address. It does not accept arbitrary DNS Host headers. These application checks are defense in depth, not a substitute for a firewall. Restrict access to your trusted LAN/VPN using a Docker-aware host firewall, or set `GB_BIND` to the host's LAN IP. Never forward the unencrypted port to the Internet. HTTP exposes passwords and session cookies to network observers; prefer HTTPS.
+Open **http://DOCKER-HOST-PRIVATE-IP:8766** from your local network, or **http://localhost:8766** on the Docker host. The default port publication is `0.0.0.0:8766`; automatic LAN mode accepts literal private-network IPs and localhost on the published port, and checks the direct peer address. It does not accept arbitrary DNS Host headers. These application checks are defense in depth, not a substitute for a firewall. Restrict access to your trusted LAN/VPN using a Docker-aware host firewall, or set `GB_BIND` to the host's LAN IP. Never forward the unencrypted port to the Internet. HTTP exposes passwords and session cookies to network observers; prefer HTTPS.
 
 **Initial Google authorization:** Google Web OAuth does not accept raw non-loopback IP addresses in redirect URIs, even over HTTPS. The LAN landing page explains how to open the setup wizard at the canonical OAuth origin. With the default configuration, authorize from `http://localhost:8766` on the Docker host or through an SSH tunnel from your computer. Once setup is complete, the normal dashboard and backup settings work directly on the LAN IP. The same canonical origin is needed for Google reauthorization. Alternatively use a valid HTTPS domain with a trusted reverse proxy.
 
@@ -82,12 +80,12 @@ Use a Docker Standalone environment. Under **Stacks -> Add stack -> Git reposito
 | Field | Value |
 | --- | --- |
 | Repository URL | `https://github.com/fdm91github/gmail-backupper.git` |
-| Repository reference | `refs/heads/main` (development testing only) |
+| Repository reference | `refs/tags/v1.0.0` (recommended stable source) |
 | Compose path | `compose.yaml` |
 
 Choose a stack name you will keep for upgrades, because the default named volumes are scoped to that Compose project. Enter any required environment variables in the stack's Environment variables area. For NFS select `compose.yaml` as the primary Compose file and `compose.nfs.yaml` as an additional Compose path if supported; set the NFS variables described below before deploying. For a manually pasted stack, add the NFS mounts to both service definitions instead.
 
-Deploy the stack where build-from-Git is supported. If your Portainer endpoint cannot execute `build:`, build the image on the target Docker host using `docker compose build app worker`, then use `compose.portainer.yaml` instead, with `GB_IMAGE=gmail-backupper:dev`. You can also use a prebuilt image that you control. No GHCR release image is available yet. Do not use a remote build path that Portainer cannot access. Use [Portainer's stack documentation](https://docs.portainer.io/user/docker/stacks/add) and [remote build limitation](https://docs.portainer.io/faqs/known-issues/docker-compose-files-including-build-steps-fail) as needed.
+Deploy the stack where build-from-Git is supported. If your Portainer endpoint cannot execute `build:`, build the image on the target Docker host using `docker compose build app worker`, then use `compose.portainer.yaml` instead, with `GB_IMAGE=gmail-backupper:1.0.0`. You can also use a prebuilt image that you control. No GHCR release image is available yet. Do not use a remote build path that Portainer cannot access. Use [Portainer's stack documentation](https://docs.portainer.io/user/docker/stacks/add) and [remote build limitation](https://docs.portainer.io/faqs/known-issues/docker-compose-files-including-build-steps-fail) as needed.
 
 If an earlier development snapshot failed to build with exit code 9 during `groupadd` or `useradd`, retry deployment from the updated `main` branch (or pull the latest Git revision for an existing stack and rebuild). Debian already has a system account named `backup`; the corrected image uses `gmailbackupper` and keeps UID/GID `10001:10001`. Do not delete persistent volumes or change host permissions to resolve this build error. A fresh Compose smoke test is covered by CI; verify your own Portainer endpoint's build/redeploy behavior.
 
@@ -108,7 +106,7 @@ Each installation uses its owner's OAuth credentials. There is no shared OAuth c
 1. Sign in to [Google Cloud Console](https://console.cloud.google.com/) and create or select a project dedicated to your backup application.
 2. Open [API Library](https://console.cloud.google.com/apis/library/gmail.googleapis.com), select the correct project and enable **Gmail API**.
 3. Open [Google Auth Platform](https://console.cloud.google.com/auth/overview). If it is not configured, start configuration. Under **Branding**, enter an application name and support/contact email that you control. Under **Audience**, choose External for a personal Gmail account; Internal is only available to eligible Workspace organizations. In Testing mode add the Gmail account you will actually authorize as a test user.
-4. Under **Data Access**, configure the Gmail scope `https://www.googleapis.com/auth/gmail.modify`. It is a restricted scope; it supports message retrieval and restore. Managed development retention is disabled even though the OAuth scope permits modification. Follow Google's consent, verification and Workspace administrator policies for your use case.
+4. Under **Data Access**, configure the Gmail scope `https://www.googleapis.com/auth/gmail.modify`. It is a restricted scope; it supports message retrieval and restore. Managed automatic Gmail deletion is disabled even though the OAuth scope permits modification. Follow Google's consent, verification and Workspace administrator policies for your use case.
 5. Under [Clients](https://console.cloud.google.com/auth/clients), create an OAuth client of type **Web application**, not Desktop app. Enter an application name, then add the exact **Authorized redirect URI** shown in the Gmail Backupper wizard. This is a server-side flow, so no Authorized JavaScript origins are required for Gmail Backupper.
 
    | Deployment | Authorized redirect URI example |
@@ -365,7 +363,7 @@ The default LAN mode uses a loopback OAuth URL and accepts private IPs for ordin
 
 ## Multiple Gmail accounts
 
-DEV5 allows one installation to back up multiple Gmail accounts under a **single trusted web administrator**. This is not a multi-user or multi-tenant service: that administrator can view every connected account.
+Version 1.0.0 allows one installation to back up multiple Gmail accounts under a **single trusted web administrator**. This is not a multi-user or multi-tenant service: that administrator can view every connected account.
 
 1. Complete initial setup for the first account. Existing DEV4 installations retain their original config, SQLite, OAuth token and archive; no data migration or reset is required.
 2. Open **Account Gmail** in the sidebar, then **Aggiungi account** (Add account).
@@ -394,7 +392,7 @@ The worker processes jobs sequentially across accounts; overlapping schedule tim
 
 After the first successful FULL, ordinary sync uses Gmail's history cursor to read changes since the last completed run, not only changes during the current job. A FULL is also selected for stale/missing cursor, a changed label policy/catalog, or a full scan older than the default seven-day interval. See [Google's Gmail synchronization guide](https://developers.google.com/workspace/gmail/api/guides/sync).
 
-| Event | Behavior in DEV4 |
+| Event | Behavior in 1.0.0 |
 | --- | --- |
 | `messagesDeleted` history record | Mark an existing catalog entry as no longer remote; preserve the archived EML. |
 | `messages.get` returns HTTP 404 for an expected archived, non-draft, non-excluded message with intact EML and metadata | Log `REMOTE_REMOVED`, keep the copy and allow the run to continue. |
@@ -409,29 +407,30 @@ A Gmail message can disappear between list/history and GET; a historical event c
 The overview (**Panoramica**), history (**Storico**) and operation detail update automatically every four seconds while the page is visible. Only the server-rendered status regions change; no page navigation or Gmail API request is needed. The data comes from the local catalog and shows committed progress, not an estimated percentage. If the connection fails, the page keeps the last displayed values and retries; if the session expires, sign in again. JavaScript is restricted to the same origin on these pages; email previews still block scripts and remote resources.
 
 
-- **Panoramica:** start a manual sync, a Full Gmail inventory, or an archive SHA-256 audit; monitor the worker's results.
+- **Panoramica:** start a manual sync (Sincronizza ora), a full backup (Backup completo), or an integrity check (Verifica integrità); monitor the worker's results.
 - **Messaggi:** browse/search archived mail; view sanitized HTML, download the verified original EML or individual attachments. Remote images and scripts are blocked in previews. Restore a verified EML to Gmail only if the original and known restored IDs no longer exist there (a message in Gmail Trash still exists). Restoring inserts into your mailbox; it does not send mail. An ambiguous INSERT blocks retries until manually reconciled.
-- **Etichette:** toggle filters. A disabled label excludes a new download even if other labels are enabled. In this development build existing archived copies are retained when a label is turned off; explicit local deletion remains available. This is intentionally non-destructive pending cleanup safety tests.
-- **Storico sync:** check run status/errors and event history. Local batch deletion is limited to 100 selections per request. A confirmed local deletion can be irreversible if Gmail no longer has the message.
+- **Etichette:** toggle filters. A disabled label excludes a new download even if other labels are enabled. Existing archived copies are retained when a label is turned off; explicit local deletion remains available. This is intentionally non-destructive.
+- **Storico:** check run status/errors and event history. Local batch deletion is limited to 100 selections per request. A confirmed local deletion can be irreversible if Gmail no longer has the message.
 - **Impostazioni:** test/update storage, schedule and renew Google authorization.
 
-For this development snapshot, Gmail retention is disabled in managed installations; no automatic Gmail trash is permitted. A stable release requires validated independent backup and recovery gates. A local deletion is different from deletion in Gmail.
+Gmail retention is disabled in managed installations in 1.0.0; no automatic Gmail trash is permitted. Validate independent backup and recovery before relying on the installation. A local deletion is different from deletion in Gmail.
 
 ## Persistence, updates and troubleshooting
 
-If the first-run form or Google reauthorization returns a 303 redirect but Chromium blocks navigation because of `form-action 'self'`, update to DEV4 and rebuild the existing containers without deleting volumes. The OAuth setup and settings pages allow the exact Google authorization origin `https://accounts.google.com`; other dashboard forms retain same-origin restrictions. A maintainer has completed the wizard using HTTPS; live reauthorization and additional browser/provider combinations still require validation.
+If the first-run form or Google reauthorization returns a 303 redirect but Chromium blocks navigation because of `form-action 'self'`, update to version 1.0.0 or later and rebuild the existing containers without deleting volumes. The OAuth setup and settings pages allow the exact Google authorization origin `https://accounts.google.com`; other dashboard forms retain same-origin restrictions. A maintainer has completed the wizard using HTTPS; live reauthorization and additional browser/provider combinations still require validation.
 
-Keep both volumes: `state` contains SQLite, credentials and settings; archive storage holds one EML plus JSON metadata per message. Labels are logical catalog views in the portable format; no hardlinks are required. Back up the entire state and archive consistently while the worker is stopped, with restricted access and an independent restore test. Credentials are stored in the private state volume (0600 files), not encrypted by the app; protect it with host/storage encryption and permissions as needed. Do not use `docker compose down -v` on an instance containing backups. Do not point a new instance at an existing archive or the legacy filesystem layout. Import/migration is not available in this snapshot.
+Keep both volumes: `state` contains SQLite, credentials and settings; archive storage holds one EML plus JSON metadata per message. Labels are logical catalog views in the portable format; no hardlinks are required. Back up the entire state and archive consistently while the worker is stopped, with restricted access and an independent restore test. Credentials are stored in the private state volume (0600 files), not encrypted by the app; protect it with host/storage encryption and permissions as needed. Do not use `docker compose down -v` on an instance containing backups. Do not point a new instance at an existing archive or the legacy filesystem layout. Legacy import/migration is not available in 1.0.0.
 
-For a disposable development deployment, after backing up the complete state volume and all account archives and waiting for every active or queued job to finish:
+For an existing deployment, after disabling automatic schedules, backing up the complete state volume and all account archives and waiting for every active or queued job to finish:
 
 ```bash
 docker compose down
-git pull --ff-only
+git fetch --tags origin
+git checkout --detach v1.0.0
 docker compose up -d --build
 ```
 
-When stable releases are published, pin a version tag instead of tracking `main` and follow that release's upgrade notes. Check status and logs with `docker compose ps` and `docker compose logs app worker`. Do not post private email data, credentials, bootstrap codes or OAuth callback URLs to public issues. If a setup probe fails, check server reachability, credentials, certificate/host-key trust, archive identity and permissions. Do not bypass identity or integrity checks. An interrupted write of EML + metadata can leave an inconsistent pair; audit fails closed, and a later full sync may repair a copy if Gmail still has it. Do not delete the archive or reset the database to fix this.
+Pin the desired stable version tag instead of tracking `main` and follow that release's upgrade notes. For upgrades from DEV4/DEV5 keep the same Compose project, state volume, all archive mounts and environment settings. No wizard or catalog reset is required. Re-enable schedules after checking both services' versions, the dashboard and archive integrity. Preserve the previous commit/image and consistent state/archive backup for rollback. Check status and logs with `docker compose ps` and `docker compose logs app worker`. Do not post private email data, credentials, bootstrap codes or OAuth callback URLs to public issues. If a setup probe fails, check server reachability, credentials, certificate/host-key trust, archive identity and permissions. Do not bypass identity or integrity checks. An interrupted write of EML + metadata can leave an inconsistent pair; audit fails closed, and a later full sync may repair a copy if Gmail still has it. Do not delete the archive or reset the database to fix this.
 
 ## Developer tests
 
@@ -444,12 +443,12 @@ python -m pip install -r requirements-dev.txt
 python -m pytest -q
 ```
 
-63 tests passed locally (including OAuth CSP regression checks for localhost and HTTPS): legacy regressions, local filesystem backup/restore, NFS detection with simulated mount, SFTP fake transport, S3 fake service and Botocore request validation, setup/login/reauthorization/settings using simulated Google responses, corruption and identity failures, LAN login and downloads after setup, rejected foreign Host/peer values, custom ports, and strict HTTPS origin handling. A separate local Uvicorn smoke test also reached the service through its non-loopback address. The DEV4 code commit passed Development CI including the Docker build and clean setup smoke test. DEV5 regression tests additionally cover account creation on an existing archive, duplicate/overlapping destinations, wrong-account OAuth, independent same-ID messages, scoped CSRF and job queues, reauthorization, live HTTP status and polling behavior in a Node.js DOM/fetch harness. A real Chromium test was blocked by the test environment's browser policy; real browser validation is pending. A maintainer has completed the wizard with Google consent and NFS configuration; the first real full backup, incremental sync, audit/restore and broader provider integration tests are still outstanding. These results are not a certification of a production backup.
+63 tests passed locally (including OAuth CSP regression checks for localhost and HTTPS): legacy regressions, local filesystem backup/restore, NFS detection with simulated mount, SFTP fake transport, S3 fake service and Botocore request validation, setup/login/reauthorization/settings using simulated Google responses, corruption and identity failures, LAN login and downloads after setup, rejected foreign Host/peer values, custom ports, and strict HTTPS origin handling. A separate local Uvicorn smoke test also reached the service through its non-loopback address. The DEV4 code commit passed Development CI including the Docker build and clean setup smoke test. DEV5 regression tests additionally cover account creation on an existing archive, duplicate/overlapping destinations, wrong-account OAuth, independent same-ID messages, scoped CSRF and job queues, reauthorization, live HTTP status and polling behavior in a Node.js DOM/fetch harness. A local automated Chromium test was blocked by the environment's browser policy; the maintainer completed Google consent/NFS setup and accepted the DEV5 validation and production promotion. DEV5 CI and post-merge CI passed. Real provider compatibility, individual full/incremental/audit/restore results, and independent recovery on each deployment are not certified by these tests.
 
 ## Releases and license
 
-Use [GitHub Releases](https://github.com/fdm91github/gmail-backupper/releases) for versioned downloads once available. The first release is planned as `v0.1.0`. Immutable SemVer tags identify releases; prereleases use e.g. `v0.1.0-beta.1` and `v0.1.0-rc.1`. Moving `stable` and `latest` tags advance only for approved stable releases; `beta` and `release-candidate` identify validated prereleases. Every published version will have release notes, README/changelog updates and verified tests. No license grant has been published yet; a license is pending maintainer confirmation.
+Use [GitHub Releases](https://github.com/fdm91github/gmail-backupper/releases) for versioned source downloads. The first stable release is `v1.0.0`. Version tags must not be moved or overwritten; use a new SemVer version for corrections. Prereleases use e.g. `v1.1.0-beta.1` and `v1.1.0-rc.1`. Prefer an exact version tag in production. Docker Hub distribution is planned; no prebuilt registry image is published yet. No license grant has been published yet; a license remains pending maintainer confirmation.
 
 ## Support and development
 
-If you find Gmail Backupper useful, you can [sponsor the maintainer on GitHub](https://github.com/sponsors/fdm91github). Support is entirely optional. See [CHANGELOG.md](CHANGELOG.md), [SECURITY.md](SECURITY.md) and [issues](https://github.com/fdm91github/gmail-backupper/issues). Update this README and the changelog with functional changes. Close issues only when their acceptance criteria have been verified.
+See [CHANGELOG.md](CHANGELOG.md), [SECURITY.md](SECURITY.md) and [issues](https://github.com/fdm91github/gmail-backupper/issues). Update this README and the changelog with functional changes. Close issues only when their acceptance criteria have been verified.
