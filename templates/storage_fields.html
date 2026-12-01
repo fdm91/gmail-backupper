@@ -12,7 +12,7 @@
   <label>Directory (Locale, NFS, SFTP)
     <input name="storage_path" value="{{storage.get('path','gmail-backup')}}" placeholder="gmail-backup" maxlength="512">
   </label>
-  <p class="muted">Locale e NFS: percorso relativo al volume dedicato. SFTP: directory assoluta sul server (ad esempio /backups/gmail). Non vengono montati filesystem dal processo web.</p>
+  <p class="muted">Locale e NFS: percorso relativo al volume dedicato. SFTP: directory assoluta sul server (ad esempio /backups/gmail). Il volume NFS va montato prima in Docker o sul server.</p>
   <details {% if storage.get('kind') == 'sftp' %}open{% endif %}>
     <summary>SFTP &middot; connessione e autenticazione</summary>
     <div class="setup-grid">
@@ -37,7 +37,7 @@
       <label>Access key<input name="storage_access_key" type="password" autocomplete="new-password"></label>
     </div>
     <label>Secret key<input name="storage_secret_key" type="password" autocomplete="new-password"></label>
-    <p class="muted">Usa un bucket privato, TLS valido e credenziali con permessi limitati al prefisso. Il checksum viene verificato rileggendo l'oggetto.</p>
+    <p class="muted">Usa un bucket privato, TLS valido e credenziali con permessi limitati al prefisso. Il backup verifica i file rileggendoli dopo la scrittura.</p>
   </details>
 </fieldset>
 {% endmacro %}

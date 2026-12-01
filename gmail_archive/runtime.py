@@ -78,7 +78,18 @@ def create_app():
             return await PlainTextResponse('Use the configured instance URL',400)(scope,receive,send)
         # Do not let a LAN-IP request initiate OAuth with a localhost callback.
         # Both the bootstrap and OAuth cookies are host-bound.
-        if not canonical and (scope['path'] in ('/setup/oauth/callback','/settings/oauth/start') or
+        # Account paths carry the account identity, never a mutable session selection.
+        prefix = ''
+        if scope['path'].startswith('/a/'):
+            match = re.fullmatch(r'/a/([0-9a-f]{32})(/.*)', scope['path'])
+            if not match or not path.exists():
+                return await PlainTextResponse('Account non disponibile',404)(scope,receive,send)
+            account_id, logical = match.groups()
+            if not (logical == '/' or logical == '/sync' or logical == '/settings' or logical == '/settings/oauth/start' or logical == '/messages' or logical.startswith('/messages/') or logical == '/labels' or logical.startswith('/labels/') or logical == '/runs' or logical.startswith('/runs/')):
+                return await PlainTextResponse('Pagina non disponibile',404)(scope,receive,send)
+            prefix = '/a/' + account_id
+            scope = {**scope, 'path': logical, 'raw_path': logical.encode('utf-8'), 'gb_account_id': account_id}
+        if not canonical and (scope['path'] in ('/setup/oauth/callback','/settings/oauth/start','/accounts/add') or
                               (not path.exists() and scope['method'] not in ('GET','HEAD'))):
             return await PlainTextResponse('Complete Google authorization using the configured OAuth URL: '+origin,403)(scope,receive,send)
         if scope['method']=='POST':
@@ -103,7 +114,16 @@ def create_app():
                 dashboard=importlib.import_module('gmail_archive.web').app
             except Exception:
                 return await PlainTextResponse('Invalid configuration; restore the state volume',503)(scope,receive,send)
-        return await dashboard(scope,receive,send)
+        async def account_send(message):
+            if prefix and message['type'] == 'http.response.start':
+                updated = []
+                for name, value in message['headers']:
+                    if name.lower() == b'location' and value.startswith(b'/') and not value.startswith(b'//') and value.split(b'?', 1)[0] not in (b'/login', b'/logout', b'/accounts'):
+                        value = prefix.encode() + value
+                    updated.append((name, value))
+                message = {**message, 'headers': updated}
+            await send(message)
+        return await dashboard(scope,receive,account_send)
     return app
 
 

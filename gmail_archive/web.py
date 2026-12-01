@@ -33,7 +33,6 @@ from .core import (
     GmailMissing,
     Storage,
     connection,
-    cutoff_ms,
     init_db,
     load_config,
     refresh_label_preferences,
@@ -52,6 +51,12 @@ init_db(INITIAL_CFG)
 BASE = Path(__file__).resolve().parent.parent
 TEMPLATES = Jinja2Templates(directory=str(BASE / 'templates'))
 TEMPLATES.env.filters['fmtdate'] = lambda n: datetime.fromtimestamp(int(n), ZoneInfo(CFG.timezone)).strftime('%d/%m/%Y %H:%M:%S') if n else '—'
+TEMPLATES.env.filters.update(
+    mode_label=lambda s: {'FULL':'Completo','INCREMENTAL':'Incrementale','AUDIT':'Verifica integrità','RESTORE':'Ripristino'}.get(s,s),
+    state_label=lambda s: {'SUCCESS':'Completato','FAILED':'Fallito','RUNNING':'In esecuzione','QUEUED':'In coda','DONE':'Completato','SUCCESS_WARN':'Completato con avvisi'}.get(s,s),
+    origin_label=lambda s: {'manual-web':'Manuale','manual-web-full':'Manuale','manual-audit':'Manuale','scheduled':'Pianificato','manual':'Manuale'}.get(s,s),
+    level_label=lambda s: {'INFO':'Informazione','WARNING':'Avviso','ERROR':'Errore'}.get(s,s),
+)
 app = FastAPI(title='Gmail Backupper', docs_url=None, redoc_url=None, openapi_url=None)
 secret = CFG.session_secret.read_text(encoding='utf-8').strip()
 if len(secret) < 48:
@@ -196,12 +201,20 @@ class _EmailHTMLSanitizer(HTMLParser):
 async def security_headers(request: Request, call_next):
     config_token = None
     if INITIAL_CFG.storage is not None:
-        config_token = _cfg_context.set(load_config())
+        from .accounts import account_config
+        try:
+            config_token = _cfg_context.set(account_config(INITIAL_CFG.config_source, request.scope.get('gb_account_id', '')))
+        except (ArchiveError, OSError, ValueError, KeyError):
+            return HTMLResponse('Account non disponibile. Controllare la configurazione.', status_code=503, headers={'Cache-Control': 'no-store'})
     try:
         response = await call_next(request)
     finally:
         if config_token is not None:
             _cfg_context.reset(config_token)
+    # Polling must not overwrite OAuth/session cookies from another browser tab.
+    if request.method == 'GET' and request.headers.get('x-gb-live') == '1' and (request.url.path == '/' or request.url.path == '/runs' or request.url.path.startswith('/runs/')):
+        if 'set-cookie' in response.headers:
+            del response.headers['set-cookie']
     response.headers['Cache-Control'] = 'no-store'
     response.headers['X-Content-Type-Options'] = 'nosniff'
     response.headers['Referrer-Policy'] = 'no-referrer'
@@ -212,8 +225,9 @@ async def security_headers(request: Request, call_next):
     else:
         response.headers['X-Frame-Options'] = 'DENY'
         # Chromium checks the form destination through the OAuth 303 redirect.
-        form_action = "'self' https://accounts.google.com" if request.url.path in ('/settings', '/settings/oauth/start') else "'self'"
-        response.headers['Content-Security-Policy'] = f"default-src 'none'; style-src 'self'; img-src 'self'; frame-src 'self'; form-action {form_action}; base-uri 'none'; frame-ancestors 'none'"
+        form_action = "'self' https://accounts.google.com" if request.url.path in ('/settings', '/settings/oauth/start', '/accounts', '/accounts/add') else "'self'"
+        live = "script-src 'self'; connect-src 'self'; " if request.url.path == '/' or request.url.path == '/runs' or request.url.path.startswith('/runs/') else ''
+        response.headers['Content-Security-Policy'] = f"{live}default-src 'none'; style-src 'self'; img-src 'self'; frame-src 'self'; form-action {form_action}; base-uri 'none'; frame-ancestors 'none'"
     return response
 
 
@@ -232,7 +246,13 @@ def check_password(password: str, spec: str) -> bool:
 def csrf(request: Request) -> str:
     if 'csrf' not in request.session:
         request.session['csrf'] = secrets.token_urlsafe(32)
-    return request.session['csrf']
+    return scoped_csrf(request)
+
+
+def scoped_csrf(request: Request) -> str:
+    token = str(request.session.get('csrf', ''))
+    key = request.scope.get('gb_account_id', '')
+    return hmac.new(token.encode(), key.encode(), hashlib.sha256).hexdigest() if token and key else token
 
 
 def authorized(request: Request) -> bool:
@@ -240,11 +260,15 @@ def authorized(request: Request) -> bool:
 
 
 def validate_csrf(request: Request, token: str) -> bool:
-    return hmac.compare_digest(str(request.session.get('csrf', '')), str(token)) and bool(token)
+    return bool(token) and hmac.compare_digest(scoped_csrf(request), str(token))
 
 
 def page(request: Request, template: str, **items):
-    return TEMPLATES.TemplateResponse(request, template, {'csrf': csrf(request), 'account': CFG.account, 'managed': INITIAL_CFG.storage is not None, **items})
+    from . import __version__
+    key = request.scope.get('gb_account_id', '')
+    return TEMPLATES.TemplateResponse(request, template, {'csrf': csrf(request), 'account': CFG.account,
+        'account_prefix': '/a/' + key if key else '', 'root_csrf': request.session['csrf'], 'managed': INITIAL_CFG.storage is not None,
+        'version': __version__, **items})
 
 
 def login_redirect():
@@ -434,10 +458,8 @@ def dashboard(request: Request):
           coalesce(sum(CASE WHEN local_deleted=0 AND sync_excluded=0 THEN byte_size ELSE 0 END),0) bytes,
           coalesce(sum(CASE WHEN remote_present=1 THEN 1 ELSE 0 END),0) remote,
           coalesce(sum(CASE WHEN local_deleted=1 THEN 1 ELSE 0 END),0) deleted_local,
-          coalesce(sum(CASE WHEN internal_ms < ? AND trashed_at IS NULL AND remote_present=1
-            AND local_deleted=0 AND sync_excluded=0
-            AND NOT EXISTS (SELECT 1 FROM json_each(messages.labels_json) WHERE value IN ('TRASH','SPAM','DRAFT')) THEN 1 ELSE 0 END),0) pending
-          FROM messages''', (cutoff_ms(),)).fetchone()
+          coalesce(sum(CASE WHEN remote_present=0 AND local_deleted=0 AND sync_excluded=0 THEN 1 ELSE 0 END),0) offline
+          FROM messages''').fetchone()
         queued = db.execute("SELECT count(*) FROM requests WHERE state IN ('QUEUED','RUNNING')").fetchone()[0]
         errors = db.execute("SELECT * FROM events WHERE level IN ('ERROR','WARNING') ORDER BY id DESC LIMIT 6").fetchall()
     return page(request, 'dashboard.html', recent=recent, metrics=m, errors=errors,
@@ -755,7 +777,15 @@ async def settings_save(request:Request):
     from starlette.concurrency import run_in_threadpool
     from .setup import storage_public,update_settings,public_origin
     try:
-        await run_in_threadpool(update_settings,form)
+        from .accounts import account_config, require_separate_destination
+        from .setup import exclusive, storage_fields
+        def save():
+            with exclusive(INITIAL_CFG.config_source.parent/'accounts.lock'):
+                key = request.scope.get('gb_account_id', '')
+                current = account_config(INITIAL_CFG.config_source, key)
+                require_separate_destination(INITIAL_CFG.config_source, storage_fields(form, current.storage), exclude=key)
+                update_settings(form, current.config_source)
+        await run_in_threadpool(save)
     except (ArchiveError,OSError,ValueError,KeyError,ImportError) as e:
         oauth_origin=public_origin()
         return page(request,'settings.html',oauth_origin=oauth_origin,oauth_available=request.headers.get('host','').lower()==urlsplit(oauth_origin).netloc.lower(),storage=storage_public(CFG.storage),auth='key' if CFG.storage.get('private_key') else 'password',
@@ -782,7 +812,9 @@ def oauth_start(request:Request,token:str=Form(...),client_id:str=Form(''),clien
                    'client_id':client_id,'client_secret':client_secret,'redirect_uri':public_origin()+'/setup/oauth/callback',
                    'state':secrets.token_urlsafe(32),'verifier':secrets.token_urlsafe(64)}
             save_json(CFG.db_path.parent/'oauth.pending.json',draft)
+            request.session.pop('account_add_draft', None)
             request.session['oauth_draft']=draft['id']
+            request.session['oauth_account_id']=request.scope.get('gb_account_id', '')
             return RedirectResponse(auth_url(draft),303)
     except (OSError,ValueError,ArchiveError,KeyError):
         return RedirectResponse('/settings?oauth=failed',303)
@@ -792,9 +824,23 @@ def oauth_start(request:Request,token:str=Form(...),client_id:str=Form(''),clien
 def oauth_renew_callback(request:Request,state:str='',code:str='',error:str=''):
     if not authorized(request) or INITIAL_CFG.storage is None:return bad_request()
     from .setup import exchange_code,exclusive,save_json,AUTH_URL,TOKEN_URL
-    pending=CFG.db_path.parent/'oauth.pending.json'
+    from .accounts import account_config, complete_add
+    if request.session.get('account_add_draft'):
+        try:
+            key=complete_add(INITIAL_CFG.config_source, request.session['account_add_draft'], state, code, error)
+        except (ArchiveError,OSError,ValueError,KeyError,ImportError):
+            return RedirectResponse('/accounts?error=add',303)
+        request.session.pop('account_add_draft',None)
+        return RedirectResponse('/a/'+key+'/settings?added=1',303)
+    key=request.session.get('oauth_account_id','')
+    prefix='/a/'+key if key else ''
     try:
-        with exclusive(CFG.db_path.parent/'oauth-setup.lock'):
+        target=account_config(INITIAL_CFG.config_source,key)
+    except (ArchiveError,OSError,ValueError,KeyError):
+        return bad_request()
+    pending=target.db_path.parent/'oauth.pending.json'
+    try:
+        with exclusive(target.db_path.parent/'oauth-setup.lock'):
             draft=json.loads(pending.read_text())
             if (draft.get('id')!=request.session.get('oauth_draft') or time.time()-draft['created']>1800 or
                 not state or not draft.get('state') or not hmac.compare_digest(draft['state'],state)):
@@ -802,19 +848,54 @@ def oauth_renew_callback(request:Request,state:str='',code:str='',error:str=''):
             # Consume state before the exchange; replay cannot replace credentials.
             draft.pop('state',None);save_json(pending,draft)
             if error or not code:raise ArchiveError('OAuth consent not granted')
-            with exclusive(CFG.db_path.parent/'gmail-sync.lock'):
-                with contextlib.closing(connection(CFG)) as db:
+            with exclusive(target.db_path.parent/'gmail-sync.lock'):
+                with contextlib.closing(connection(target)) as db:
                     if db.execute("SELECT 1 FROM requests WHERE state IN ('QUEUED','RUNNING') LIMIT 1").fetchone():
                         raise ArchiveError('Active job; retry after completion')
                 token,catalog=exchange_code(draft,code)
                 import fcntl
-                with (CFG.db_path.parent/'oauth-token.lock').open('a+') as handle:
+                with (target.db_path.parent/'oauth-token.lock').open('a+') as handle:
                     fcntl.flock(handle,fcntl.LOCK_EX)
-                    save_json(CFG.oauth_client,{'web':{'client_id':draft['client_id'],'client_secret':draft['client_secret'],
+                    save_json(target.oauth_client,{'web':{'client_id':draft['client_id'],'client_secret':draft['client_secret'],
                          'auth_uri':AUTH_URL,'token_uri':TOKEN_URL,'redirect_uris':[draft['redirect_uri']]}})
-                    save_json(CFG.oauth_token,token)
+                    save_json(target.oauth_token,token)
             pending.unlink(missing_ok=True)
             request.session.pop('oauth_draft',None)
-        return RedirectResponse('/settings?oauth=ok',303)
+            request.session.pop('oauth_account_id',None)
+        return RedirectResponse(prefix+'/settings?oauth=ok',303)
     except (ArchiveError,OSError,ValueError,KeyError):
-        return RedirectResponse('/settings?oauth=failed',303)
+        return RedirectResponse(prefix+'/settings?oauth=failed',303)
+
+
+@app.get('/accounts', response_class=HTMLResponse)
+def accounts_page(request: Request):
+    if not authorized(request):
+        return login_redirect()
+    if INITIAL_CFG.storage is None:
+        return HTMLResponse('Configurazione non gestita dalla GUI',404)
+    from .accounts import account_list, suggested_storage
+    from .setup import public_origin, storage_public
+    origin=public_origin()
+    return page(request, 'accounts.html', accounts=account_list(INITIAL_CFG.config_source),
+                storage=storage_public(suggested_storage(CFG)), auth='key' if CFG.storage.get('private_key') else 'password',
+                oauth_origin=origin, oauth_available=request.headers.get('host','').lower()==urlsplit(origin).netloc.lower(),
+                run_at=CFG.run_at, timezone=CFG.timezone, schedule_enabled=False)
+
+
+@app.post('/accounts/add')
+async def account_add(request: Request):
+    if not authorized(request) or INITIAL_CFG.storage is None:
+        return bad_request()
+    form=await request.form()
+    if not validate_csrf(request,str(form.get('token',''))):
+        return bad_request()
+    from starlette.concurrency import run_in_threadpool
+    from .accounts import start_add
+    try:
+        draft,url=await run_in_threadpool(start_add, INITIAL_CFG.config_source, form)
+    except (ArchiveError,OSError,ValueError,KeyError,ImportError):
+        return RedirectResponse('/accounts?error=config',303)
+    request.session.pop('oauth_draft',None)
+    request.session.pop('oauth_account_id',None)
+    request.session['account_add_draft']=draft
+    return RedirectResponse(url,303)

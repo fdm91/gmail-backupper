@@ -42,8 +42,8 @@ def test_web_ui_login_csrf_and_manual_queue(tmp_path, monkeypatch):
         denied = client.post('/login', data={'username':'admin','password':'wrong','token':csrf})
         assert 'Credenziali non valide' in denied.text
         allowed = client.post('/login', data={'username':'admin','password':'strong-test-password','token':csrf}, follow_redirects=True)
-        assert allowed.status_code == 200 and 'La tua posta' in allowed.text
-        assert 'RETENTION DISATTIVATA' in allowed.text
+        assert allowed.status_code == 200 and 'Panoramica' in allowed.text
+        assert 'CANCELLAZIONE AUTOMATICA DISATTIVATA' in allowed.text
         blocked = client.post('/sync',data={'token':'invalid-token'})
         assert blocked.status_code == 403
         user_csrf = re.search(r'name="token" value="([^" ]+)"',allowed.text).group(1)
@@ -92,11 +92,11 @@ def test_web_label_toggle_page(tmp_path, monkeypatch):
         allowed = client.post('/login', data={'username':'admin','password':'strong-test-password','token':token}, follow_redirects=True)
         assert allowed.status_code == 200
         labels_page = client.get('/labels')
-        assert 'Lavoro/Clienti' in labels_page.text and 'SYNC ON' in labels_page.text
+        assert 'Lavoro/Clienti' in labels_page.text and 'Inclusa' in labels_page.text
         user_csrf = re.search(r'name="token" value="([^" ]+)"', labels_page.text).group(1)
         toggled = client.post('/labels/Label_1/toggle', data={'token':user_csrf}, follow_redirects=True)
-        assert toggled.status_code == 200 and 'SYNC OFF' in toggled.text
-        assert 'cleanup locale accodato' in toggled.text
+        assert toggled.status_code == 200 and 'Esclusa' in toggled.text
+        assert 'rimozione delle copie locali in coda' in toggled.text
         with contextlib.closing(connection(web.CFG)) as db:
             req = db.execute("SELECT reason,state FROM requests ORDER BY id DESC LIMIT 1").fetchone()
             assert req['reason'] == 'label-cleanup:Label_1' and req['state'] == 'QUEUED'
@@ -160,7 +160,7 @@ def test_web_message_detail_renders_sandboxed_html_and_downloads_attachment(tmp_
         detail = client.get(f'/messages/{msg_id}')
         assert detail.status_code == 200
         assert f'/messages/{msg_id}/preview' in detail.text
-        assert 'HTML sandboxato' in detail.text
+        assert 'Anteprima protetta' in detail.text
         assert 'note.txt' in detail.text and 'Scarica' in detail.text
         preview = client.get(f'/messages/{msg_id}/preview')
         assert preview.status_code == 200
@@ -175,7 +175,7 @@ def test_web_message_detail_renders_sandboxed_html_and_downloads_attachment(tmp_
         assert attachment.content.strip() == b'hello attachment'
         assert 'attachment;' in attachment.headers['content-disposition']
         assert 'note.txt' in attachment.headers['content-disposition']
-        assert 'GMAIL INALTERATO' in detail.text
+        assert 'Gmail non viene modificato' in detail.text
         assert 'sandbox="allow-same-origin"' in detail.text
         assert 'Ripristina su Gmail' in detail.text
         csrf = re.search(r'name="token" value="([^" ]+)"', detail.text).group(1)
@@ -281,14 +281,14 @@ def test_web_batch_delete_queues_selected_messages(tmp_path, monkeypatch):
         token = re.search(r'name="token" value="([^" ]+)"', login.text).group(1)
         client.post('/login', data={'username':'admin','password':'strong-test-password','token':token})
         page = client.get('/messages?view=archived')
-        assert 'Eliminazione batch locale' in page.text
+        assert 'Eliminazione di più copie locali' in page.text
         csrf = re.search(r'name="token" value="([^" ]+)"', page.text).group(1)
         result = client.post('/messages/delete-local-batch', data={
             'token': csrf,
             'confirm': 'delete-local-batch',
             'message_ids': ['abcde9876', 'fghij12345'],
         }, follow_redirects=True)
-        assert result.status_code == 200 and 'Cancellazione batch di 2 messaggi accodata' in result.text
+        assert result.status_code == 200 and 'Cancellazione multipla di 2 messaggi accodata' in result.text
         with contextlib.closing(connection(web.CFG)) as db:
             req = db.execute("SELECT id,reason,state FROM requests ORDER BY id DESC LIMIT 1").fetchone()
             assert req['reason'] == 'local-delete-batch' and req['state'] == 'QUEUED'

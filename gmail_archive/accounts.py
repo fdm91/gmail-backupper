@@ -1,0 +1,162 @@
+"""Independent managed Gmail accounts; existing root configuration is never moved."""
+from __future__ import annotations
+
+import contextlib
+import json
+import re
+import secrets
+import time
+import uuid
+from pathlib import Path, PurePosixPath
+
+from .core import ArchiveError, connection, init_db, load_config, refresh_label_preferences, set_state
+from .setup import AUTH_URL, TOKEN_URL, auth_url, exclusive, private_once, public_origin, save_json, schedule_fields, storage_fields
+from .storage import initialize_archive
+
+ACCOUNT_ID = re.compile(r'[0-9a-f]{32}')
+
+
+def account_dir(primary: Path, account_id: str) -> Path:
+    if not ACCOUNT_ID.fullmatch(account_id):
+        raise ArchiveError('Account non valido')
+    root = primary.parent / 'accounts'
+    directory = root / account_id
+    if root.is_symlink() or directory.is_symlink():
+        raise ArchiveError('Directory account non valida')
+    return directory
+
+
+def account_config(primary: Path, account_id: str = ''):
+    if not account_id:
+        return load_config(primary)
+    directory = account_dir(primary, account_id)
+    path = directory / 'config.json'
+    if path.is_symlink() or not path.is_file():
+        raise ArchiveError('Account non disponibile')
+    cfg = load_config(path)
+    if cfg.storage is None or any(p.parent != directory or p.is_symlink() for p in
+            (cfg.db_path, cfg.health_path, cfg.oauth_client, cfg.oauth_token, cfg.session_secret, cfg.retention_gate)):
+        raise ArchiveError('Configurazione account non valida')
+    return cfg
+
+
+def account_ids(primary: Path):
+    root = primary.parent / 'accounts'
+    if root.is_symlink():
+        raise ArchiveError('Directory account non valida')
+    if root.is_dir():
+        yield from sorted(p.name for p in root.iterdir() if ACCOUNT_ID.fullmatch(p.name) and not p.is_symlink() and (p / 'config.json').is_file())
+
+
+def account_list(primary: Path):
+    result = []
+    for key in ('', *account_ids(primary)):
+        try:
+            cfg = account_config(primary, key)
+            result.append({'id': key, 'email': cfg.account, 'prefix': '/a/' + key if key else '',
+                           'storage': cfg.storage['kind'].upper() if cfg.storage else 'LOCALE',
+                           'schedule': cfg.run_at + ' ' + cfg.timezone if cfg.schedule_enabled else 'Manuale'})
+        except (ArchiveError, OSError, ValueError, KeyError):
+            if not key:
+                raise
+            result.append({'id': key, 'email': 'Account non disponibile', 'prefix': '/a/' + key, 'storage': '—', 'schedule': '—'})
+    return result
+
+
+def destination_location(options):
+    kind = options['kind']
+    if kind == 's3':
+        return ('s3', options['endpoint'].lower().rstrip('/'), options['bucket']), options['prefix']
+    if kind == 'sftp':
+        # Do not let a change of login or pinned key disguise the same remote path.
+        return ('sftp', options['host'].lower(), options['port']), options['path']
+    return (kind,), options['path']
+
+
+def require_separate_destination(primary, options, *, exclude=''):
+    location, value = destination_location(options)
+    for key in ('', *account_ids(primary)):
+        if key == exclude:
+            continue
+        cfg = account_config(primary, key)
+        other, old = destination_location(cfg.storage)
+        if location == other and (value == old or value.startswith(old + '/') or old.startswith(value + '/')):
+            raise ArchiveError('Usare una destinazione separata dagli archivi degli altri account.')
+
+
+def suggested_storage(cfg):
+    value = dict(cfg.storage)
+    field = 'prefix' if value['kind'] == 's3' else 'path'
+    value[field] = str(PurePosixPath(value[field]).parent / ('account-' + uuid.uuid4().hex))
+    return value
+
+
+def start_add(primary: Path, form):
+    with exclusive(primary.parent / 'accounts.lock'):
+        base = account_config(primary)
+        email = str(form.get('account', '')).strip().lower()
+        if len(email) > 254 or not re.fullmatch(r'[^\s@]+@[^\s@]+\.[^\s@]+', email):
+            raise ArchiveError('Indirizzo Gmail non valido.')
+        if any(account_config(primary, key).account == email for key in ('', *account_ids(primary))):
+            raise ArchiveError('Account già collegato.')
+        client_id = str(form.get('client_id', '')).strip()
+        client_secret = str(form.get('client_secret', '')).strip()
+        if not client_id and not client_secret:
+            current = json.loads(base.oauth_client.read_text())['web']
+            client_id, client_secret = current['client_id'], current['client_secret']
+        if not re.fullmatch(r'[A-Za-z0-9_.-]{10,250}\.apps\.googleusercontent\.com', client_id) or not 8 <= len(client_secret) <= 512:
+            raise ArchiveError('Inserire entrambe le credenziali OAuth oppure lasciare entrambi i campi vuoti.')
+        storage = storage_fields(form)
+        require_separate_destination(primary, storage, exclude=None)
+        key = uuid.uuid4().hex
+        directory = account_dir(primary, key)
+        raw = json.loads(primary.read_text())
+        raw.update(account=email, archive_id=uuid.uuid4().hex, storage=storage,
+                   db_path=str(directory / 'archive.sqlite3'), health_path=str(directory / 'health.json'),
+                   oauth_client=str(directory / 'client_secret.json'), oauth_token=str(directory / 'token.json'),
+                   session_secret=str(directory / 'session.key'), retention_gate=str(directory / 'retention.gate'),
+                   enable_retention=False, **schedule_fields(form))
+        draft = {'id': secrets.token_urlsafe(24), 'created': time.time(), 'account_id': key, 'conf': raw,
+                 'client_id': client_id, 'client_secret': client_secret, 'redirect_uri': public_origin() + '/setup/oauth/callback',
+                 'state': secrets.token_urlsafe(32), 'verifier': secrets.token_urlsafe(64)}
+        save_json(primary.parent / 'account-add.pending.json', draft)
+        return draft['id'], auth_url(draft)
+
+
+def complete_add(primary: Path, draft_id, state, code, error):
+    pending = primary.parent / 'account-add.pending.json'
+    with exclusive(primary.parent / 'accounts.lock'):
+        draft = json.loads(pending.read_text())
+        if draft.get('id') != draft_id or time.time() - draft['created'] > 1800 or not state or not draft.get('state') or not secrets.compare_digest(draft['state'], state):
+            raise ArchiveError('Sessione OAuth non valida o scaduta.')
+        # Consume authorization before network access; no callback replay.
+        pending.unlink()
+        if error or not code:
+            raise ArchiveError('Autorizzazione Google non completata.')
+        raw = draft['conf']
+        if any(account_config(primary, key).account == raw['account'] for key in ('', *account_ids(primary))):
+            raise ArchiveError('Account già collegato.')
+        require_separate_destination(primary, raw['storage'], exclude=None)
+        from .setup import exchange_code
+        token, catalog = exchange_code(draft, code)
+        directory = account_dir(primary, draft['account_id'])
+        directory.parent.mkdir(mode=0o700, exist_ok=True)
+        directory.mkdir(mode=0o700, exist_ok=False)
+        # Config becomes visible to worker only after storage and database setup.
+        initialize_archive(raw['storage'], raw['account'], raw['archive_id'])
+        private_once(directory / 'session.key', secrets.token_urlsafe(64))
+        save_json(directory / 'client_secret.json', {'web': {'client_id': draft['client_id'], 'client_secret': draft['client_secret'], 'auth_uri': AUTH_URL, 'token_uri': TOKEN_URL, 'redirect_uris': [draft['redirect_uri']]}})
+        save_json(directory / 'token.json', token)
+        staged = directory / 'config.pending.json'
+        save_json(staged, raw)
+        cfg = load_config(staged)
+        init_db(cfg)
+        with contextlib.closing(connection(cfg)) as db:
+            refresh_label_preferences(db, catalog)
+            db.execute("UPDATE label_prefs SET enabled=0 WHERE label_id IN ('SPAM','TRASH','DRAFT')")
+            set_state(db, 'labels_catalog', json.dumps(catalog, ensure_ascii=False))
+            set_state(db, 'labels_live_catalog', json.dumps(catalog, ensure_ascii=False))
+            db.commit()
+        save_json(directory / 'config.json', raw)
+        staged.unlink(missing_ok=True)
+        return draft['account_id']

@@ -165,6 +165,32 @@ def execute_job(cfg, reason: str, job_id: int | None = None) -> tuple[int, int |
     return rc, run_id
 
 
+def process_one(cfg):
+    """Claim and finish one job in this account's own persistent queue."""
+    with contextlib.closing(connection(cfg)) as db:
+        db.execute('BEGIN IMMEDIATE')
+        job = db.execute("SELECT * FROM requests WHERE state='QUEUED' ORDER BY id LIMIT 1").fetchone()
+        if job:
+            db.execute("UPDATE requests SET state='RUNNING' WHERE id=?", (job['id'],))
+        db.commit()
+    if not job:
+        return False
+    job_id, reason = int(job['id']), str(job['reason'])
+    run_id = None
+    try:
+        if cfg.storage is not None:
+            cfg = load_config(cfg.config_source)
+        rc, run_id = execute_job(cfg, reason, job_id)
+    except Exception as error:
+        print(f'Job {job_id} failed ({type(error).__name__})', flush=True)
+        rc = 1
+    with contextlib.closing(connection(cfg)) as db:
+        db.execute('UPDATE requests SET state=?,run_id=? WHERE id=?',
+                   ('DONE' if rc == 0 else 'FAILED', run_id, job_id))
+        db.commit()
+    return True
+
+
 def worker_forever(cfg):
     global STOP
     def shutdown(_sig, _frame):
@@ -172,54 +198,50 @@ def worker_forever(cfg):
         STOP = True
     signal.signal(signal.SIGTERM, shutdown)
     signal.signal(signal.SIGINT, shutdown)
-    init_db(cfg)
-    with contextlib.closing(connection(cfg)) as db:
-        recover_interrupted(db)
-        publish_health(db, cfg)
-    if cfg.storage is None:
-        reconcile_disabled_label_requests(cfg)
     managed = cfg.storage is not None
-    last_maintenance = 0
+    primary = cfg.config_source
+    recovered = set()
+    maintenance = {}
     while not STOP:
-        job_id = None
-        reason = None
+        active = []
         try:
             if managed:
-                cfg = load_config()
-                if cfg.storage is None:
-                    raise ArchiveError('Managed configuration missing')
-            with contextlib.closing(connection(cfg)) as db:
-                maybe_schedule(db, cfg)
-                if time.monotonic() - last_maintenance > 3600:
-                    prune_logs(db, cfg.archive_history_days)
-                    last_maintenance = time.monotonic()
-                db.execute('BEGIN IMMEDIATE')
-                job = db.execute("SELECT * FROM requests WHERE state='QUEUED' ORDER BY id LIMIT 1").fetchone()
-                if job:
-                    job_id, reason = int(job['id']), str(job['reason'])
-                    db.execute("UPDATE requests SET state='RUNNING' WHERE id=?", (job_id,))
-                db.commit()
-            if job_id:
-                run_id = None
-                try:
-                    if managed:
-                        cfg = load_config()
-                    rc, run_id = execute_job(cfg, reason or '', job_id)
-                except Exception as error:
-                    # No credentials or raw remote response in the service log.
-                    print(f'Job {job_id} failed ({type(error).__name__})',flush=True)
-                    rc = 1
-                with contextlib.closing(connection(cfg)) as db:
-                    db.execute('UPDATE requests SET state=?,run_id=? WHERE id=?',
-                               ('DONE' if rc == 0 else 'FAILED', run_id, job_id))
-                    db.commit()
+                from .accounts import account_ids, account_config
+                keys = ('', *account_ids(primary))
             else:
-                if int(time.time()) % 60 < 10:
-                    with contextlib.closing(connection(cfg)) as db:
-                        publish_health(db, cfg)
+                keys = ('',)
+            # Schedule every account before starting potentially long-running jobs.
+            for key in keys:
+                try:
+                    current = account_config(primary, key) if managed else cfg
+                    if current.db_path not in recovered:
+                        init_db(current)
+                        with contextlib.closing(connection(current)) as db:
+                            recover_interrupted(db)
+                            publish_health(db, current)
+                        if not managed:
+                            reconcile_disabled_label_requests(current)
+                        recovered.add(current.db_path)
+                    with contextlib.closing(connection(current)) as db:
+                        maybe_schedule(db, current)
+                        if time.monotonic() - maintenance.get(current.db_path, -3600) > 3600:
+                            prune_logs(db, current.archive_history_days)
+                            maintenance[current.db_path] = time.monotonic()
+                        if int(time.time()) % 60 < 10:
+                            publish_health(db, current)
+                    active.append(current)
+                except (OSError, sqlite3.Error, ArchiveError, ValueError, KeyError) as error:
+                    print(f'Account configuration unavailable ({type(error).__name__})', flush=True)
+            # One worker, one job at a time; each account has its own queue and lock.
+            for current in active:
+                if STOP:
+                    break
+                try:
+                    process_one(current)
+                except (OSError, sqlite3.Error, ArchiveError, ValueError, KeyError):
+                    continue
         except (OSError, sqlite3.Error, ArchiveError, ValueError, KeyError):
-            # Evito busy-loop se il database locale è temporaneamente bloccato.
-            time.sleep(10)
+            pass
         for _ in range(10):
             if STOP:
                 break
