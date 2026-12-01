@@ -2,8 +2,6 @@
 
 Self-hosted Gmail backup for personal use. Keep complete RFC 822 messages and attachments in storage that you control, browse them in a private web interface and recover mail that is no longer on Gmail.
 
-[![Sponsor on GitHub](https://img.shields.io/badge/Sponsor%20on%20GitHub-%E2%9D%A4-ea4aaa?style=flat-square&logo=github)](https://github.com/sponsors/fdm91github)
-
 **Version: `1.0.0`.** First stable source release, based on the maintainer-approved DEV5 implementation. Includes Google OAuth setup, four archive backends, independent Gmail accounts, live backup progress and verified EML backup/restore. The DEV5 commit passed 63 local tests and CI including the Docker Compose smoke test. Real Google authorization and NFS setup were completed on the maintainer installation; broader SFTP/S3 provider testing and independent real-mailbox recovery validation remain recommended. Managed automatic Gmail deletion is disabled; legacy archive import is not included. No registry image is published yet; build the containers on your Docker host. Never rely on this archive as your only recovery copy.
 
 ## Setup guide
@@ -453,4 +451,4 @@ Use [GitHub Releases](https://github.com/fdm91github/gmail-backupper/releases) f
 
 ## Support and development
 
-If you find Gmail Backupper useful, you can [sponsor the maintainer on GitHub](https://github.com/sponsors/fdm91github). Support is entirely optional. See [CHANGELOG.md](CHANGELOG.md), [SECURITY.md](SECURITY.md) and [issues](https://github.com/fdm91github/gmail-backupper/issues). Update this README and the changelog with functional changes. Close issues only when their acceptance criteria have been verified.
+See [CHANGELOG.md](CHANGELOG.md), [SECURITY.md](SECURITY.md) and [issues](https://github.com/fdm91github/gmail-backupper/issues). Update this README and the changelog with functional changes. Close issues only when their acceptance criteria have been verified.
