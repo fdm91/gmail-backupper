@@ -1,0 +1,93 @@
+name: Audit v1.1.1 and remove merged historical branches
+on:
+  push:
+    branches: [develop]
+    paths: ['.github/workflows/audit-v111.yml']
+permissions:
+  contents: read
+jobs:
+  source-audit:
+    runs-on: ubuntu-latest
+    timeout-minutes: 10
+    steps:
+      - name: Fetch exact published source
+        run: |
+          set -euo pipefail
+          git clone --depth 1 --branch v1.1.1 https://github.com/fdm91github/gmail-backupper.git "$RUNNER_TEMP/repo"
+          test "$(git -C "$RUNNER_TEMP/repo" rev-parse HEAD)" = 3cf3c2573d08bc08db344a9ac57760934307b041
+          mkdir -p "$RUNNER_TEMP/source" "$RUNNER_TEMP/trivy-cache" "$RUNNER_TEMP/report"
+          git -C "$RUNNER_TEMP/repo" archive HEAD | tar -xf - -C "$RUNNER_TEMP/source"
+      - name: Scan tracked source with Trivy (no image build)
+        run: |
+          set -euo pipefail
+          umask 077
+          docker pull docker.io/aquasec/trivy:0.76.2
+          scanner=$(docker image inspect --format '{{.Id}}' docker.io/aquasec/trivy:0.76.2)
+          docker image inspect --format '{{json .RepoDigests}}' "$scanner"
+          docker run --rm --cap-drop=ALL --security-opt=no-new-privileges "$scanner" --version
+          docker run --rm --cpus=2 --memory=2g --cap-drop=ALL --security-opt=no-new-privileges \
+            -v "$RUNNER_TEMP/source:/scan:ro" \
+            -v "$RUNNER_TEMP/trivy-cache:/root/.cache" \
+            -v "$RUNNER_TEMP/report:/report" "$scanner" \
+            fs --scanners vuln,misconfig,secret --exit-code 0 --format json --output /report/source.json /scan
+          # Never publish raw matches or code snippets, even if they look synthetic.
+          sudo chown "$(id -u):$(id -g)" "$RUNNER_TEMP/report/source.json"
+          python - <<'PY'
+          import json, os, collections
+          from pathlib import Path
+          p=Path(os.environ['RUNNER_TEMP'])/'report/source.json'
+          data=json.loads(p.read_text())
+          results=data.get('Results')
+          if not isinstance(results,list):
+              raise SystemExit('Invalid or missing scan results')
+          totals=collections.Counter()
+          for r in results:
+              print('Target:',r.get('Target'),'Type:',r.get('Type'),'Class:',r.get('Class'))
+              for field in ('Vulnerabilities','Misconfigurations','Secrets'):
+                  items=r.get(field) or []
+                  for item in items:
+                      severity=item.get('Severity','UNKNOWN')
+                      totals[(field,severity)]+=1
+                      if field=='Vulnerabilities':
+                          print(field,severity,item.get('VulnerabilityID'),item.get('PkgName'),item.get('InstalledVersion'),item.get('FixedVersion'))
+                      elif field=='Misconfigurations':
+                          print(field,severity,item.get('ID'),item.get('Title'))
+                      else:
+                          print(field,severity,item.get('RuleID'), 'redacted')
+          print('Finding counts:',json.dumps({f'{k[0]}:{k[1]}':v for k,v in sorted(totals.items())}))
+          print('Source uses unpinned dependency ranges; the deployed image scan remains mandatory.')
+          p.unlink()
+          if any(v for (kind,sev),v in totals.items() if sev in ('HIGH','CRITICAL') or kind=='Secrets'):
+              raise SystemExit('Review required: high/critical or secret findings')
+          PY
+      - name: Remove private raw report
+        if: always()
+        run: sudo rm -f "$RUNNER_TEMP/report/source.json"
+  cleanup:
+    runs-on: ubuntu-latest
+    timeout-minutes: 5
+    permissions:
+      contents: write
+    steps:
+      - name: Delete only explicitly approved merged refs
+        env:
+          GH_TOKEN: ${{ github.token }}
+        run: |
+          set -euo pipefail
+          test "$GITHUB_REPOSITORY" = fdm91github/gmail-backupper
+          test "$GITHUB_REF" = refs/heads/develop
+          git clone --no-checkout https://github.com/fdm91github/gmail-backupper.git "$RUNNER_TEMP/cleanup"
+          cd "$RUNNER_TEMP/cleanup"
+          git fetch origin main dev5-multi-account-live release-1.0.0
+          devsha=bd4165eaad2fa573ab4dc526ad78e75dee41a5ec
+          relsha=3c0de01d687bd44f5c0a8f1fe544b3ceb009d45f
+          test "$(git rev-parse refs/remotes/origin/dev5-multi-account-live)" = "$devsha"
+          test "$(git rev-parse refs/remotes/origin/release-1.0.0)" = "$relsha"
+          git merge-base --is-ancestor "$devsha" refs/remotes/origin/main
+          git merge-base --is-ancestor "$relsha" refs/remotes/origin/main
+          gh auth setup-git
+          git push --atomic \
+            --force-with-lease=refs/heads/dev5-multi-account-live:"$devsha" \
+            --force-with-lease=refs/heads/release-1.0.0:"$relsha" \
+            origin :refs/heads/dev5-multi-account-live :refs/heads/release-1.0.0
+          git ls-remote --heads origin
