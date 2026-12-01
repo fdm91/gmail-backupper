@@ -1,9 +1,10 @@
-# Gmail Backupper 1.1.1
+# Gmail Backupper 1.1.2
 
-- Replace the vertical language links with a compact native dropdown in the upper right on all screens. The selected language is visible and the menu does not push the page down.
-- Scope sidebar navigation styles to the sidebar and use a shared viewport-anchored dark background. Keep login and MFA panels visible on smaller windows.
-- Version the stylesheet URL to avoid using a cached 1.1.0 stylesheet. Update both README guides.
+- Separate dependency installation from runtime; remove pip and ensurepip from the final filesystem.
+- Pin the reviewed Python runtime dependency versions and Debian/Python base identity; apply available Debian stable updates during build.
+- Add source/image security validation, complete regression tests on the designated build host, SBOM, runtime evidence and explicit, expiring per-record risk decisions. Keep raw Trivy reports unchanged. See [security/RELEASE-GATE.md](security/RELEASE-GATE.md).
+- No application logic, authentication, backup format or persistent-state changes. The LOW healthcheck configuration finding remains covered by the explicit web Compose healthcheck. The remaining HIGH/UNKNOWN Debian findings are not all fixed; the reviewed conditional risk policy expires 2026-12-31 at 12:20 UTC.
 
 ## Upgrade
 
-This is a presentation-only patch to 1.1.0. No changes to authentication, data formats, Gmail backup logic or storage. Wait for active/queued jobs, pause schedules, take a consistent state/archive backup and rebuild both services from v1.1.1, preserving the existing Compose project, environment and mounts. Check login, MFA if enabled, language preference, NFS and backup history. Keep v1.1.0 for rollback. See README for the full procedure.
+Use this version only after the actual image security gate and release publication have been verified. Finish active jobs, pause schedules, take consistent state/archive backups, preserve the current stack, mounts and environment, rebuild/use the verified image for both services and check health, MFA, storage and archive integrity. Do not remove persistent volumes. Retain the previous verified image/tag for rollback; see README. No Docker Hub image is advertised until its public digest and anonymous pull are verified.

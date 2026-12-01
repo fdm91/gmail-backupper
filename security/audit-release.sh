@@ -1,0 +1,191 @@
+#!/usr/bin/env bash
+# Build and audit the exact reviewed development commit. No registry push, credentials, or production mounts.
+set -euo pipefail
+set +x
+umask 077
+revision=${1:?Exact develop commit required}
+version=${2:?Release version required}
+[[ "$revision" =~ ^[a-f0-9]{40}$ && "$version" =~ ^[0-9]+\.[0-9]+\.[0-9]+$ ]] || { echo "Invalid revision or release version" >&2; exit 1; }
+for cmd in docker git python3 tar df awk mktemp seq sed tee; do command -v "$cmd" >/dev/null || { echo "Missing command: $cmd" >&2; exit 1; }; done
+docker info >/dev/null
+docker buildx version >/dev/null
+root=${AUDIT_ROOT:-$HOME/gmail-backupper-security}
+mkdir -p "$root"
+root=$(cd "$root" && pwd -P)
+report=$(mktemp -d "$root/audit-$version-XXXXXXXX")
+scratch=$(mktemp -d "$root/.audit-XXXXXXXX")
+app= worker= state= archive= test_image=
+cleanup() {
+  [[ -z "$worker" ]] || docker rm -f "$worker" >/dev/null 2>&1 || true
+  [[ -z "$app" ]] || docker rm -f "$app" >/dev/null 2>&1 || true
+  [[ -z "$archive" ]] || docker volume rm "$archive" >/dev/null 2>&1 || true
+  [[ -z "$state" ]] || docker volume rm "$state" >/dev/null 2>&1 || true
+  [[ -z "$test_image" ]] || docker image rm "$test_image" >/dev/null 2>&1 || true
+  rm -rf -- "$scratch"
+  printf "Private reports retained in: %s\n" "$report" >&2
+}
+trap cleanup EXIT
+trap 'exit 130' INT
+trap 'exit 143' TERM
+mkdir -p "$scratch/source" "$scratch/cache" "$scratch/tmp"
+# Leave headroom for build layers, scanner, image archive and temporary extraction.
+for disk in "$root" "$(docker info --format '{{.DockerRootDir}}')"; do
+  free=$(df -PB1 "$disk" | awk 'NR==2 {print $4}')
+  [[ "$free" =~ ^[0-9]+$ ]] && ((free >= 8589934592)) || { echo "Need at least 8 GiB free on $disk; aborting." >&2; exit 1; }
+done
+printf 'Candidate: %s\nRevision: %s\nUTC: %s\n' "$version" "$revision" "$(date -u +%FT%TZ)" > "$report/inventory.txt"
+git clone --depth 1 --branch develop https://github.com/fdm91github/gmail-backupper.git "$scratch/git"
+[[ "$(git -C "$scratch/git" rev-parse HEAD)" == "$revision" ]] || { echo 'Develop changed; refusing to build a different revision.' >&2; exit 1; }
+git -C "$scratch/git" archive HEAD | tar -xf - -C "$scratch/source"
+# Ensure the scope is reviewed before starting a build. No live project .env is used.
+python3 - "$scratch/source" "$version" <<'PY_SCOPE'
+import sys,json,pathlib
+root=pathlib.Path(sys.argv[1]);sys.path.insert(0,str(root/'security'))
+import release_gate as g
+p=g.read_json(root/'security/approved-risk.json')
+g.require(p['version']==sys.argv[2] and g.source_scope(root)==p['source_scope'], 'Source or version is outside approved scope')
+g.require(g.instant(p['valid_from']) <= g.datetime.now(g.timezone.utc) < g.instant(p['expires_at']), 'Approval not effective or expired')
+PY_SCOPE
+# Validate all supported Compose configurations without starting any stack.
+(
+  cd "$scratch/source"
+  export GB_NFS_SERVER=127.0.0.1 GB_NFS_EXPORT=/test GB_ARCHIVE_PATH="$scratch/unused-bind" GB_PORT=18766 GB_BIND=127.0.0.1 GB_PUBLIC_URL= GB_DEFAULT_LANGUAGE=en GB_IMAGE="gmail-backupper:$version" COMPOSE_PROJECT_NAME=gb-audit-config
+  unset COMPOSE_FILE COMPOSE_ENV_FILES COMPOSE_PROFILES
+  docker compose -f compose.yaml config --format json > "$report/compose-base.json"
+  docker compose -f compose.portainer.yaml config --format json > "$report/compose-image.json"
+  docker compose -f compose.yaml -f compose.nfs.yaml config --format json > "$report/compose-nfs.json"
+  docker compose -f compose.yaml -f compose.local.yaml config --format json > "$report/compose-local.json"
+  docker compose -f compose.yaml -f compose.local.yaml -f compose.nfs.yaml config --format json > "$report/compose-combined.json"
+  docker compose -f compose.portainer.yaml -f compose.local.yaml -f compose.nfs.yaml config --format json > "$report/compose-image-combined.json"
+)
+
+# Never build from the running Compose project or tag its local image name.
+candidate="gmail-backupper-security:$version-${scratch##*-}"
+if docker image inspect "$candidate" >/dev/null 2>&1; then echo 'Unexpected existing candidate tag.' >&2; exit 1; fi
+docker buildx build --load --pull --no-cache --provenance=false --sbom=false --iidfile "$scratch/image-id" --tag "$candidate" \
+    --label "org.opencontainers.image.source=https://github.com/fdm91github/gmail-backupper" \
+    --label "org.opencontainers.image.revision=$revision" \
+    --label "org.opencontainers.image.version=$version" \
+    "$scratch/source" 2>&1 | tee "$report/build.log"
+image=$(docker image inspect --format '{{.Id}}' "$candidate")
+printf 'Local candidate tag: %s\n' "$candidate" | tee -a "$report/inventory.txt"
+[[ "$image" =~ ^sha256:[a-f0-9]{64}$ ]] || { echo 'Invalid candidate image ID.' >&2; exit 1; }
+docker image inspect --format '{{.Id}} {{.Os}}/{{.Architecture}} {{.Config.User}}' "$image" | sed 's/^/Candidate image, platform, user: /' | tee -a "$report/inventory.txt"
+[[ "$(docker image inspect --format '{{.Config.User}}' "$image")" == '10001:10001' ]] || { echo 'Unexpected runtime user.' >&2; exit 1; }
+platform=$(docker image inspect --format '{{.Os}}/{{.Architecture}}' "$image")
+[[ "$platform" == linux/amd64 ]] || { echo 'This audit is prepared for linux/amd64 only.' >&2; exit 1; }
+cat > "$scratch/config_digest.py" <<'PY'
+import hashlib,json,pathlib,re,sys,tarfile
+archive,revision,version,platform=sys.argv[1:5]
+with tarfile.open(archive,mode='r:*') as tar:
+    def read(name):
+        entry=tar.getmember(name)
+        if not entry.isfile() or not 0<entry.size<=16*1024*1024:
+            raise SystemExit('Invalid image archive metadata member: '+name)
+        with tar.extractfile(entry) as f:return f.read()
+    manifests=json.loads(read('manifest.json'))
+    if not isinstance(manifests,list) or len(manifests)!=1:
+        raise SystemExit('Expected exactly one image in Docker save archive.')
+    m=manifests[0]
+    raw=read(m['Config']); cfg=json.loads(raw)
+    digest='sha256:'+hashlib.sha256(raw).hexdigest()
+    rootfs=cfg.get('rootfs') or {}; layers=rootfs.get('diff_ids') or []
+    if rootfs.get('type')!='layers' or not layers or len(layers)!=len(m.get('Layers') or []) or not all(re.fullmatch(r'sha256:[a-f0-9]{64}',x) for x in layers):
+        raise SystemExit('Image archive layer metadata invalid.')
+    config=cfg.get('config') or {}; labels=config.get('Labels') or {}
+    if config.get('User')!='10001:10001' or cfg.get('os','')+'/'+cfg.get('architecture','')!=platform:
+        raise SystemExit('Image archive user/platform mismatch.')
+    expected={'org.opencontainers.image.source':'https://github.com/fdm91github/gmail-backupper','org.opencontainers.image.revision':revision,'org.opencontainers.image.version':version}
+    if any(labels.get(k)!=v for k,v in expected.items()):
+        raise SystemExit('Image archive provenance labels mismatch.')
+    if json.loads(pathlib.Path(sys.argv[5]).read_text())!=layers:
+        raise SystemExit('Image archive rootfs differs from Docker inspect.')
+    print(digest)
+PY
+docker image inspect --format '{{json .RootFS.Layers}}' "$image" > "$scratch/layers.json"
+docker image save -o "$scratch/image.tar" "$image"
+config_digest=$(python3 "$scratch/config_digest.py" "$scratch/image.tar" "$revision" "$version" "$platform" "$scratch/layers.json")
+printf 'Candidate config digest: %s\n' "$config_digest" | tee -a "$report/inventory.txt"
+# Use dedicated, empty random-named volumes and no network or published ports.
+name="gb-audit-${scratch##*-}"
+state_name="$name-state"; archive_name="$name-archive"
+for v in "$state_name" "$archive_name"; do
+  if docker volume inspect "$v" >/dev/null 2>&1; then echo 'Unexpected existing test volume.' >&2; exit 1; fi
+done
+state=$(docker volume create --label "gmail-backupper.audit=$name" "$state_name")
+archive=$(docker volume create --label "gmail-backupper.audit=$name" "$archive_name")
+common=(--network none --read-only --cap-drop=ALL --security-opt=no-new-privileges:true --tmpfs /tmp:mode=1777,size=256m --mount "type=volume,source=$state,target=/data" --mount "type=volume,source=$archive,target=/storage/local" -e GB_PUBLIC_URL= -e GB_PORT=8766)
+app=$(docker run -d --name "$name-app" "${common[@]}" "$image")
+worker=$(docker run -d --name "$name-worker" "${common[@]}" "$image" python -m gmail_archive.runtime worker)
+health_check='import urllib.request; r=urllib.request.Request("http://127.0.0.1:8766/healthz",headers={"Host":"localhost:8766"}); assert urllib.request.urlopen(r,timeout=3).read()==b"setup required"'
+ready=0
+for _ in $(seq 1 30); do
+  if docker exec "$app" python -c "$health_check" >/dev/null 2>&1; then ready=1; break; fi
+  sleep 2
+done
+[[ "$ready" == 1 ]] || { echo 'Isolated setup healthcheck failed.' >&2; exit 1; }
+for cid in "$app" "$worker"; do
+  [[ "$(docker exec "$cid" python -c 'import gmail_archive; print(gmail_archive.__version__)')" == "$version" ]]
+  docker exec "$cid" sh -c 'test "$(id -u)" = 10001 && test "$(id -g)" = 10001 && test -w /data && test -w /storage/local && test ! -f /data/config.json'
+done
+docker exec "$app" sh -c 'test -s /data/bootstrap-token && umask 077 && printf smoke > /storage/local/.publish-smoke'
+docker exec "$worker" sh -c 'test "$(cat /storage/local/.publish-smoke)" = smoke && rm /storage/local/.publish-smoke && test ! -f /data/archive.sqlite3'
+docker exec -i "$app" python - <<'PYTHON_RUNTIME' | tee "$report/runtime-packages.txt"
+import importlib.metadata as md
+import importlib.util
+import sqlite3, ssl, urllib3, sys
+for name in ('pip', 'ensurepip'):
+    assert importlib.util.find_spec(name) is None, name + ' unexpectedly importable'
+for name in ('pip', 'setuptools', 'msgpack', 'urllib3', 'fastapi', 'uvicorn'):
+    try:
+        d=md.distribution(name)
+        print(name, d.version, str(d.locate_file('')))
+    except md.PackageNotFoundError:
+        print(name, 'not installed')
+print('Python:', sys.version)
+print('SQLite:', sqlite3.sqlite_version)
+print('OpenSSL:', ssl.OPENSSL_VERSION)
+print('urllib3:', urllib3.__version__, urllib3.__file__)
+assert tuple(map(int,urllib3.__version__.split('.')[:2])) >= (2,8)
+PYTHON_RUNTIME
+for service in app worker; do
+  if [[ "$service" == app ]]; then cid=$app; else cid=$worker; fi
+  docker exec -i "$cid" python - < "$scratch/source/security/runtime_evidence.py" > "$report/$service-evidence.json"
+done
+docker exec "$app" dpkg-query -W -f='${Package} ${Version}\n' > "$report/debian-packages.txt"
+printf 'Isolated app and worker smoke: PASS\n' | tee -a "$report/inventory.txt"
+docker rm -f "$worker" "$app" >/dev/null; worker= app=
+docker volume rm "$archive" "$state" >/dev/null; archive= state=
+# Full regression in the test-only target, using the same locked runtime dependencies.
+# Mount only the freshly archived tracked source, not a live stack or user home.
+test_image="gmail-backupper-regression:$version-${scratch##*-}"
+docker buildx build --load --target regression --provenance=false --sbom=false --tag "$test_image" "$scratch/source" 2>&1 | tee "$report/regression-build.log"
+docker run --rm --network none --read-only --cap-drop=ALL --security-opt=no-new-privileges:true \
+  --tmpfs /tmp:mode=1777,size=512m --mount "type=bind,source=$scratch/source,target=/app,readonly" \
+  -e PYTHONDONTWRITEBYTECODE=1 "$test_image" python -m pytest -q -p no:cacheprovider 2>&1 | tee "$report/pytest.log"
+# JS test runs offline, in its own disposable Node container.
+docker pull docker.io/library/node:22-alpine
+docker run --rm --network none --read-only --cap-drop=ALL --security-opt=no-new-privileges:true \
+  --mount "type=bind,source=$scratch/source,target=/src,readonly" --workdir /src \
+  --entrypoint node docker.io/library/node:22-alpine tests/live.test.js 2>&1 | tee "$report/node.log"
+printf 'Full Python and JavaScript regressions: PASS\n' | tee -a "$report/inventory.txt"
+# Scan a saved archive of the precise candidate image, not the live containers.
+scanner_ref="docker.io/aquasec/trivy@sha256:8f6bb947dbc528902e11f2f5be52f7b519f6a39d5d148f41166f2040499768fb"
+docker pull "$scanner_ref"
+scanner=$(docker image inspect --format '{{.Id}}' "$scanner_ref")
+docker image inspect --format '{{.Id}} {{json .RepoDigests}}' "$scanner" > "$report/scanner-image.txt"
+trivy() {
+  docker run --rm --cpus=1 --memory=2g --cap-drop=ALL --security-opt=no-new-privileges --user "$(id -u):$(id -g)" -e HOME=/cache \
+    -v "$scratch/cache:/cache" -v "$scratch/tmp:/tmp" -v "$scratch:/input:ro" -v "$report:/report" \
+    "$scanner" --cache-dir /cache "$@"
+}
+trivy image --input /input/image.tar --scanners vuln,misconfig,secret --image-config-scanners misconfig,secret --ignorefile /dev/null --exit-code 0 --format json --list-all-pkgs --output /report/image.json
+trivy image --input /input/image.tar --format cyclonedx --output /report/sbom.cdx.json
+trivy fs --scanners vuln,misconfig,secret --ignorefile /dev/null --exit-code 0 --format json --output /report/source.json /input/source
+trivy --version > "$report/trivy-version.txt"
+# Retain unfiltered raw results, scanner metadata and independent image identities.
+cp "$scratch/cache/db/metadata.json" "$report/db-metadata.json"
+cp "$scratch/layers.json" "$report/layers.json"
+python3 "$scratch/source/security/release_gate.py" --source "$scratch/source" --report "$report" \
+  --revision "$revision" --config-digest "$config_digest" --layers "$report/layers.json" 2>&1 | tee "$report/summary.txt"
+printf 'Candidate audit complete: %s\nNo registry push or production changes performed.\n' "$candidate"

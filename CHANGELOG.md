@@ -1,5 +1,9 @@
 # Changelog
 
+## 1.1.2 — prepared; release pending verified image gate
+
+- Separate Python dependency installation from runtime; remove pip and ensurepip from the final filesystem, constrain urllib3 and apply available Debian stable updates. Reviewed runtime dependency versions and pinned base; add a fail-closed raw-report security gate, approved time-limited exceptions and a dedicated host audit. Final image gate and publication remain pending (#16, #10).
+
 ## 1.1.1 — 2026-12-01
 
 - Fix the vertical language picker using a compact upper-right dropdown with the current language visible, keyboard activation and no content shift.

@@ -1,3 +1,5 @@
+> **Release security / Sicurezza della release:** These instructions describe 1.1.2. Until the verified v1.1.2 release is published, use the existing stable tag, not develop. The temporary, reviewed security policy is conditional on the documented hardened Compose profile; it does not claim zero vulnerabilities. See [release security gate](security/RELEASE-GATE.md). / Queste istruzioni descrivono la 1.1.2. Fino alla pubblicazione verificata del tag v1.1.2, usare il tag stabile esistente, non develop. La policy di sicurezza temporanea presuppone il profilo Compose protetto documentato e non certifica zero vulnerabilità. Consultare il [security gate](security/RELEASE-GATE.md).
+
 # Gmail Backupper
 
 [English guide](#english-guide) · [Guida italiana](#guida-italiana)
@@ -6,7 +8,7 @@
 
 Gmail Backupper is a self-hosted application for keeping complete EML messages and attachments in your own storage. It includes a private web interface, multiple Gmail accounts, incremental and full backups, verified downloads and guarded restore. Version 1.1.0 adds an optional host-directory mount, English/Spanish/French/Italian, and optional administrator TOTP MFA. Gmail automatic deletion remains disabled in managed installations. An importer for the legacy Gmail Archive format is not included.
 
-**Read sections 1–5 before starting any containers.** Choose the network origin, backend, mounts, Google credentials and project name first. Sections 6–10 describe deployment, onboarding and operation. The English UI labels below assume English is selected. The browser language is detected automatically; choose English, Español, Français or Italiano from the compact language dropdown at the top right of any page. Version 1.1.1 keeps the same viewport background across all application pages. The default fallback is English.
+**Read sections 1–5 before starting any containers.** Choose the network origin, backend, mounts, Google credentials and project name first. Sections 6–10 describe deployment, onboarding and operation. The English UI labels below assume English is selected. The browser language is detected automatically; choose English, Español, Français or Italiano from the compact language dropdown at the top right of any page. Version 1.1.2 retains the uniform viewport background introduced in 1.1.1 across all application pages. The default fallback is English.
 
 ### 1. Requirements and source files
 
@@ -18,7 +20,7 @@ Gmail Backupper is a self-hosted application for keeping complete EML messages a
 Clone the exact published version (for a Git stack, use the same repository and reference in section 5). This command only retrieves source, it does not deploy:
 
 ```bash
-git clone --branch v1.1.1 https://github.com/fdm91github/gmail-backupper.git
+git clone --branch v1.1.2 https://github.com/fdm91github/gmail-backupper.git
 cd gmail-backupper
 ```
 
@@ -41,7 +43,7 @@ GB_DEFAULT_LANGUAGE=en
 | `GB_DEFAULT_LANGUAGE` | `en` | Fallback UI language (`en`, `es`, `fr`, `it`); browser preference or explicit selection takes precedence. |
 | `GB_ARCHIVE_PATH` | unset | Absolute existing host directory, used only with `compose.local.yaml`. |
 | `GB_NFS_SERVER` / `GB_NFS_EXPORT` | unset | NAS address and export, used only with `compose.nfs.yaml`. |
-| `GB_IMAGE` | `gmail-backupper:1.1.1` | Image-only Compose variant; use a locally built/trusted image. |
+| `GB_IMAGE` | `gmail-backupper:1.1.2` | Image-only Compose variant; use a locally built/trusted image. |
 
 **Access choices:**
 
@@ -219,12 +221,12 @@ Inspect the resolved mounts if necessary with `docker compose config` (do not pu
 | Field | Value |
 | --- | --- |
 | Repository URL | `https://github.com/fdm91github/gmail-backupper.git` |
-| Repository reference | `refs/tags/v1.1.1` |
+| Repository reference | `refs/tags/v1.1.2` |
 | Compose path | `compose.yaml` |
 | Additional paths | `compose.local.yaml` and/or `compose.nfs.yaml` when selected |
 | Environment variables | values prepared in sections 2–3 |
 
-If your Portainer version lacks additional paths, paste a merged Compose file using the exact mounts from section 3 in both services; preserve the rest of the base definitions. Do not set both an NFS driver volume and a host NFS bind for the same target. If the endpoint cannot build from Git, build `gmail-backupper:1.1.1` on the target Docker engine with `docker compose -f compose.yaml build app worker`, then use `compose.portainer.yaml` as the primary file, the same storage overlays and `GB_IMAGE=gmail-backupper:1.1.1`. This is a local image, not a Docker Hub reference. Do not deploy with a guessed remote build path.
+If your Portainer version lacks additional paths, paste a merged Compose file using the exact mounts from section 3 in both services; preserve the rest of the base definitions. Do not set both an NFS driver volume and a host NFS bind for the same target. If the endpoint cannot build from Git, build `gmail-backupper:1.1.2` on the target Docker engine with `docker compose -f compose.yaml build app worker`, then use `compose.portainer.yaml` as the primary file, the same storage overlays and `GB_IMAGE=gmail-backupper:1.1.2`. This is a local image, not a Docker Hub reference. Do not deploy with a guessed remote build path.
 
 ### 6. Deploy once, then verify both services
 
@@ -237,7 +239,7 @@ docker compose exec app python -c "import gmail_archive; print(gmail_archive.__v
 docker compose exec worker python -c "import gmail_archive; print(gmail_archive.__version__)"
 ```
 
-Expect `1.1.1` in both services. Health reports `setup required` until onboarding is complete; the worker waits. In Portainer use the **Console** of each container (shell `/bin/sh`) for commands after `exec ...`. For the selected custom Local or NFS mount, repeat the following in each container console. Set `root=/storage/local` for custom Local, or `root=/storage/nfs` for NFS. Check mountinfo and permissions; for NFS the filesystem must be nfs/nfs4 and the server/export expected. A temporary private probe tests write, rename, read and removal without touching email data.
+Expect `1.1.2` in both services. Health reports `setup required` until onboarding is complete; the worker waits. In Portainer use the **Console** of each container (shell `/bin/sh`) for commands after `exec ...`. For the selected custom Local or NFS mount, repeat the following in each container console. Set `root=/storage/local` for custom Local, or `root=/storage/nfs` for NFS. Check mountinfo and permissions; for NFS the filesystem must be nfs/nfs4 and the server/export expected. A temporary private probe tests write, rename, read and removal without touching email data.
 
 ```sh
 id
@@ -300,18 +302,18 @@ docker compose up -d app
 
 ### 10. Upgrade, backup, migration and troubleshooting
 
-For an existing 1.0.0 or 1.1.0 deployment do **not** change storage or stack name merely to upgrade. Complete active/queued jobs, disable schedules temporarily, quiesce services and take a consistent restricted backup of the entire state volume and every archive. Preserve original image/tag, Compose configuration, environment, NFS/local mounts and data. Upgrading from 1.0.0 requires signing in again; existing 1.1.0 MFA enrollment and security state remain unchanged. MFA is never enabled automatically. No wizard, catalog reset or new backup is required merely to upgrade. Pin the version tag rather than tracking main. Example source upgrade from the same existing checkout, keeping its Compose project/configuration:
+For an existing 1.0.0, 1.1.0 or 1.1.1 deployment do **not** change storage or stack name merely to upgrade. Complete active/queued jobs, disable schedules temporarily, quiesce services and take a consistent restricted backup of the entire state volume and every archive. Preserve original image/tag, Compose configuration, environment, NFS/local mounts and data. Upgrading from 1.0.0 requires signing in again; existing 1.1.0 MFA enrollment and security state remain unchanged. MFA is never enabled automatically. No wizard, catalog reset or new backup is required merely to upgrade. Pin the version tag rather than tracking main. Example source upgrade from the same existing checkout, keeping its Compose project/configuration:
 
 ```bash
 docker compose stop app worker
 # Take a consistent state/archive backup now / Crea ora un backup coerente state/archivi
 git fetch --tags origin
-git checkout --detach v1.1.1
+git checkout --detach v1.1.2
 docker compose config --quiet
 docker compose up -d --build
 ```
 
-For Portainer, keep the existing stack and volume mappings and change the reference to `refs/tags/v1.1.1`. Verify both containers really use the rebuilt version, health, login and archive integrity. Re-enable schedules after checks. Never use `docker compose down -v` on production data. With MFA enabled, downgrading to a version without MFA removes that protection; do not expose the old application as a normal rollback. Use a private maintenance window, preserve the complete state and security database, and restore the consistent previous backup only if required. Test recovery independently.
+For Portainer, keep the existing stack and volume mappings and change the reference to `refs/tags/v1.1.2`. Verify both containers really use the rebuilt version, health, login and archive integrity. Re-enable schedules after checks. Never use `docker compose down -v` on production data. With MFA enabled, downgrading to a version without MFA removes that protection; do not expose the old application as a normal rollback. Use a private maintenance window, preserve the complete state and security database, and restore the consistent previous backup only if required. Test recovery independently.
 
 **Migrating a populated local volume to a host directory:** this is not automatic. Quiesce both services, back up state and all archives, identify the actual old volume using container inspect, copy the complete archive tree including hidden identity markers, objects and metadata to the dedicated new path (preserving all account-relative paths and ownership), compare file inventories and SHA-256, verify UID/GID access. Apply `compose.local.yaml` and `GB_ARCHIVE_PATH` only after verification; retain the old volume read-only/intact for rollback. Do not edit the archive identity, SQLite paths or account destination to force adoption. Start and audit each account before resuming jobs. If any verification fails, restore the previous mount with the same preserved state. Legacy-format import is a different task and is not included.
 
@@ -343,7 +345,7 @@ See [CHANGELOG.md](CHANGELOG.md), [SECURITY.md](SECURITY.md), [Releases](https:/
 
 Gmail Backupper è un’applicazione self-hosted per conservare messaggi EML completi e allegati nel proprio storage. Include interfaccia web privata, più account Gmail, backup incrementali e completi, download verificati e ripristino protetto. La versione 1.1.0 aggiunge il mount facoltativo di una directory host, inglese/spagnolo/francese/italiano e MFA TOTP facoltativo per l’amministratore. La cancellazione automatica da Gmail rimane disattivata nelle installazioni gestite. L’importatore del formato precedente Gmail Archive non è incluso.
 
-**Leggi le sezioni 1–5 prima di avviare qualsiasi container.** Scegli prima origine di rete, backend, mount, credenziali Google e nome del progetto. Le sezioni 6–10 descrivono deploy, onboarding e utilizzo. Le voci della GUI in questa guida presuppongono che sia selezionato Italiano. La lingua del browser viene rilevata automaticamente; scegli English, Español, Français o Italiano dal menu a tendina compatto in alto a destra in qualsiasi pagina. La versione 1.1.1 mantiene lo stesso sfondo della finestra in tutte le pagine applicative. La lingua di fallback predefinita è l’inglese.
+**Leggi le sezioni 1–5 prima di avviare qualsiasi container.** Scegli prima origine di rete, backend, mount, credenziali Google e nome del progetto. Le sezioni 6–10 descrivono deploy, onboarding e utilizzo. Le voci della GUI in questa guida presuppongono che sia selezionato Italiano. La lingua del browser viene rilevata automaticamente; scegli English, Español, Français o Italiano dal menu a tendina compatto in alto a destra in qualsiasi pagina. La versione 1.1.2 conserva lo sfondo uniforme introdotto nella 1.1.1 in tutte le pagine applicative. La lingua di fallback predefinita è l’inglese.
 
 ### 1. Requisiti e sorgenti
 
@@ -355,7 +357,7 @@ Gmail Backupper è un’applicazione self-hosted per conservare messaggi EML com
 Clona la versione esatta pubblicata (per uno stack Git usa lo stesso repository e riferimento della sezione 5). Il comando recupera solo i sorgenti, non esegue il deploy:
 
 ```bash
-git clone --branch v1.1.1 https://github.com/fdm91github/gmail-backupper.git
+git clone --branch v1.1.2 https://github.com/fdm91github/gmail-backupper.git
 cd gmail-backupper
 ```
 
@@ -378,7 +380,7 @@ GB_DEFAULT_LANGUAGE=en
 | `GB_DEFAULT_LANGUAGE` | `en` | Lingua GUI di fallback (`en`, `es`, `fr`, `it`); prevalgono preferenza browser o selezione esplicita. |
 | `GB_ARCHIVE_PATH` | non impostata | Directory host assoluta esistente, utilizzata solo con `compose.local.yaml`. |
 | `GB_NFS_SERVER` / `GB_NFS_EXPORT` | non impostate | Indirizzo NAS ed export, usati solo con `compose.nfs.yaml`. |
-| `GB_IMAGE` | `gmail-backupper:1.1.1` | Variante Compose solo immagine; usa un’immagine compilata localmente/fidata. |
+| `GB_IMAGE` | `gmail-backupper:1.1.2` | Variante Compose solo immagine; usa un’immagine compilata localmente/fidata. |
 
 **Modalità di accesso:**
 
@@ -556,12 +558,12 @@ Ispeziona se necessario i mount risolti con `docker compose config` (non pubblic
 | Campo | Valore |
 | --- | --- |
 | Repository URL | `https://github.com/fdm91github/gmail-backupper.git` |
-| Repository reference | `refs/tags/v1.1.1` |
+| Repository reference | `refs/tags/v1.1.2` |
 | Compose path | `compose.yaml` |
 | Additional paths | `compose.local.yaml` e/o `compose.nfs.yaml` se selezionati |
 | Environment variables | valori preparati nelle sezioni 2–3 |
 
-Se la versione Portainer non dispone di additional paths, incolla un Compose unificato con i mount esatti della sezione 3 in entrambi i servizi; conserva il resto delle definizioni base. Non impostare contemporaneamente volume driver NFS e bind NFS host per lo stesso target. Se l’endpoint non compila da Git, compila `gmail-backupper:1.1.1` sul Docker engine di destinazione con `docker compose -f compose.yaml build app worker`, poi usa `compose.portainer.yaml` come file primario, gli stessi override storage e `GB_IMAGE=gmail-backupper:1.1.1`. È un’immagine locale, non un riferimento Docker Hub. Non eseguire il deploy con un build path remoto ipotizzato.
+Se la versione Portainer non dispone di additional paths, incolla un Compose unificato con i mount esatti della sezione 3 in entrambi i servizi; conserva il resto delle definizioni base. Non impostare contemporaneamente volume driver NFS e bind NFS host per lo stesso target. Se l’endpoint non compila da Git, compila `gmail-backupper:1.1.2` sul Docker engine di destinazione con `docker compose -f compose.yaml build app worker`, poi usa `compose.portainer.yaml` come file primario, gli stessi override storage e `GB_IMAGE=gmail-backupper:1.1.2`. È un’immagine locale, non un riferimento Docker Hub. Non eseguire il deploy con un build path remoto ipotizzato.
 
 ### 6. Esegui il deploy una volta, poi verifica entrambi i servizi
 
@@ -574,7 +576,7 @@ docker compose exec app python -c "import gmail_archive; print(gmail_archive.__v
 docker compose exec worker python -c "import gmail_archive; print(gmail_archive.__version__)"
 ```
 
-Attendi `1.1.1` in entrambi i servizi. Health restituisce `setup required` finché l’onboarding non è completo; il worker attende. In Portainer usa la **Console** di ciascun container (shell `/bin/sh`) per i comandi dopo `exec ...`. Per il mount custom Locale o NFS selezionato ripeti il seguente test nella console di entrambi i container. Imposta `root=/storage/local` per Locale custom, oppure `root=/storage/nfs` per NFS. Controlla mountinfo e permessi; per NFS il filesystem deve essere nfs/nfs4 e server/export quelli attesi. Un probe temporaneo privato testa scrittura, rinomina, lettura e rimozione senza toccare le email.
+Attendi `1.1.2` in entrambi i servizi. Health restituisce `setup required` finché l’onboarding non è completo; il worker attende. In Portainer usa la **Console** di ciascun container (shell `/bin/sh`) per i comandi dopo `exec ...`. Per il mount custom Locale o NFS selezionato ripeti il seguente test nella console di entrambi i container. Imposta `root=/storage/local` per Locale custom, oppure `root=/storage/nfs` per NFS. Controlla mountinfo e permessi; per NFS il filesystem deve essere nfs/nfs4 e server/export quelli attesi. Un probe temporaneo privato testa scrittura, rinomina, lettura e rimozione senza toccare le email.
 
 ```sh
 id
@@ -637,18 +639,18 @@ docker compose up -d app
 
 ### 10. Aggiornamento, backup, migrazione e troubleshooting
 
-Per deploy 1.0.0 o 1.1.0 esistente **non** cambiare storage o nome stack solo per aggiornare. Completa job attivi/in coda, disabilita temporaneamente pianificazioni, arresta i servizi e crea backup coerente ristretto di tutto state e ogni archivio. Conserva immagine/tag originale, configurazione Compose, ambiente, mount NFS/locali e dati. L’aggiornamento da 1.0.0 richiede un nuovo login; l’eventuale MFA già attivato in 1.1.0 e lo stato di sicurezza restano invariati. MFA non viene mai attivato automaticamente. Non serve wizard, reset catalogo o nuovo backup solo per aggiornare. Fissa il tag versione anziché seguire main. Esempio aggiornamento sorgente dallo stesso checkout esistente, mantenendo progetto/configurazione Compose:
+Per deploy 1.0.0, 1.1.0 o 1.1.1 esistente **non** cambiare storage o nome stack solo per aggiornare. Completa job attivi/in coda, disabilita temporaneamente pianificazioni, arresta i servizi e crea backup coerente ristretto di tutto state e ogni archivio. Conserva immagine/tag originale, configurazione Compose, ambiente, mount NFS/locali e dati. L’aggiornamento da 1.0.0 richiede un nuovo login; l’eventuale MFA già attivato in 1.1.0 e lo stato di sicurezza restano invariati. MFA non viene mai attivato automaticamente. Non serve wizard, reset catalogo o nuovo backup solo per aggiornare. Fissa il tag versione anziché seguire main. Esempio aggiornamento sorgente dallo stesso checkout esistente, mantenendo progetto/configurazione Compose:
 
 ```bash
 docker compose stop app worker
 # Take a consistent state/archive backup now / Crea ora un backup coerente state/archivi
 git fetch --tags origin
-git checkout --detach v1.1.1
+git checkout --detach v1.1.2
 docker compose config --quiet
 docker compose up -d --build
 ```
 
-Per Portainer mantieni stack e mapping volumi esistenti e cambia il riferimento a `refs/tags/v1.1.1`. Verifica che entrambi i container usino davvero la versione ricompilata, health, login e integrità archivio. Riabilita le pianificazioni dopo i controlli. Non usare mai `docker compose down -v` sui dati di produzione. Con MFA attivo, il downgrade a versione senza MFA rimuove quella protezione; non esporre la vecchia app come normale rollback. Usa finestra di manutenzione privata, conserva state completo e database sicurezza e ripristina il backup precedente coerente solo se necessario. Testa il recupero indipendentemente.
+Per Portainer mantieni stack e mapping volumi esistenti e cambia il riferimento a `refs/tags/v1.1.2`. Verifica che entrambi i container usino davvero la versione ricompilata, health, login e integrità archivio. Riabilita le pianificazioni dopo i controlli. Non usare mai `docker compose down -v` sui dati di produzione. Con MFA attivo, il downgrade a versione senza MFA rimuove quella protezione; non esporre la vecchia app come normale rollback. Usa finestra di manutenzione privata, conserva state completo e database sicurezza e ripristina il backup precedente coerente solo se necessario. Testa il recupero indipendentemente.
 
 **Migrare volume locale popolato verso directory host:** non è automatico. Arresta entrambi i servizi, fai backup state e tutti gli archivi, identifica il volume vecchio effettivo con inspect container, copia tutto l’albero archivio inclusi marker di identità nascosti, oggetti e metadati nella nuova directory dedicata (conservando tutti i path relativi account e proprietà), confronta inventari file e SHA-256, verifica accesso UID/GID. Applica `compose.local.yaml` e `GB_ARCHIVE_PATH` solo dopo verifica; conserva volume vecchio intatto/in sola lettura per rollback. Non modificare identità archivio, path SQLite o destinazione account per forzare l’adozione. Avvia e verifica integrità di ogni account prima di riprendere i job. Se una verifica fallisce, ripristina mount precedente con stesso stato conservato. L’import del formato legacy è un’attività diversa e non è incluso.
 
