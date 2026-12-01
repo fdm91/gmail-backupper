@@ -217,6 +217,11 @@ def test_s3_sdk_conditional_put_and_access_denied(monkeypatch):
         stub.assert_no_pending_responses()
 
 
+def csp_form_action(response):
+    directives = [part.strip().split() for part in response.headers['content-security-policy'].split(';') if part.strip()]
+    return next(parts[1:] for parts in directives if parts[0] == 'form-action')
+
+
 def csrf(page):
     return re.search(r'name="token" value="([^"]+)"',page.text).group(1)
 
@@ -227,14 +232,14 @@ def setup_form(token):
         'client_secret':'synthetic-client-secret','storage_kind':'local','storage_path':'mail', 'timezone':'UTC','run_at':'03:45'}
 
 
-@pytest.mark.parametrize("auto_lan", [False, True])
-def test_first_run_setup_and_settings_web(tmp_path,monkeypatch,auto_lan):
+@pytest.mark.parametrize("auto_lan,origin", [(False, 'http://localhost:8766'), (True, 'http://localhost:8766'), (False, 'https://backup.example.net')])
+def test_first_run_setup_and_settings_web(tmp_path,monkeypatch,auto_lan,origin):
     from gmail_archive.runtime import create_app
     root=tmp_path/'local';root.mkdir();state=tmp_path/'state'
     path=state/'config.json'
     monkeypatch.setenv('GMAIL_ARCHIVE_CONFIG',str(path));monkeypatch.setenv('GB_LOCAL_ROOT',str(root))
     monkeypatch.setenv('GB_PORT','8766')
-    monkeypatch.setenv('GB_PUBLIC_URL','' if auto_lan else 'http://localhost:8766')
+    monkeypatch.setenv('GB_PUBLIC_URL','' if auto_lan else origin)
     monkeypatch.delitem(sys.modules,'gmail_archive.web',raising=False)
     calls=[]
     def exchange(draft,code):
@@ -252,7 +257,7 @@ def test_first_run_setup_and_settings_web(tmp_path,monkeypatch,auto_lan):
             assert lan.post('/setup/unlock',data={'bootstrap':'invalid'}).status_code==403
             assert lan.get('/setup/oauth/callback?state=bad&code=x').status_code==403
             assert not path.exists()
-    with TestClient(app,base_url='http://localhost:8766',client=('127.0.0.1',50000)) as client:
+    with TestClient(app,base_url=origin,client=('127.0.0.1',50000)) as client:
         assert client.get('/healthz').text=='setup required'
         assert client.get('/setup',headers={'Host':'evil.example'}).status_code==400
         first=client.get('/setup');assert 'Sblocca il setup' in first.text
@@ -261,10 +266,13 @@ def test_first_run_setup_and_settings_web(tmp_path,monkeypatch,auto_lan):
         token=(state/'bootstrap-token').read_text().strip()
         assert token not in first.text
         page=client.post('/setup/unlock',data={'token':csrf(first),'bootstrap':token});assert 'Account Google' in page.text
+        assert csp_form_action(page)==["'self'", 'https://accounts.google.com']
         r=client.post('/setup/configure',data=setup_form(csrf(page)),follow_redirects=False)
         assert r.status_code==303
+        assert csp_form_action(r)==["'self'", 'https://accounts.google.com']
+        assert r.headers['location'].startswith(setup.AUTH_URL+'?')
         query=parse_qs(urlsplit(r.headers['location']).query)
-        assert query['code_challenge_method']==['S256'] and query['redirect_uri']==['http://localhost:8766/setup/oauth/callback']
+        assert query['code_challenge_method']==['S256'] and query['redirect_uri']==[origin+'/setup/oauth/callback']
         assert 'synthetic-client-secret' not in r.headers['location']
         assert client.get('/setup/oauth/callback?state=bad&code=x').status_code==403
         assert not calls and not path.exists()
@@ -281,12 +289,17 @@ def test_first_run_setup_and_settings_web(tmp_path,monkeypatch,auto_lan):
         assert client.get('/setup',follow_redirects=False).headers['location']=='/login'
         assert client.get('/settings',follow_redirects=False).headers['location']=='/login'
         login=client.get('/login');assert login.status_code==200
+        assert csp_form_action(login)==["'self'"]
         r=client.post('/login',data={'token':csrf(login),'username':'admin','password':'strong-test-password'})
         assert r.status_code==200 and 'Impostazioni' in r.text
         settings=client.get('/settings');assert 'synthetic-client-secret' not in settings.text and 'mail' in settings.text
+        assert csp_form_action(settings)==["'self'", 'https://accounts.google.com']
         renew=client.post('/settings/oauth/start',data={'token':csrf(settings)},follow_redirects=False)
         assert renew.status_code==303
+        assert csp_form_action(renew)==["'self'", 'https://accounts.google.com']
+        assert renew.headers['location'].startswith(setup.AUTH_URL+'?')
         q=parse_qs(urlsplit(renew.headers['location']).query)
+        assert q['redirect_uri']==[origin+'/setup/oauth/callback']
         assert client.get('/setup/oauth/callback?state=bad&code=x').status_code==403
         renewed=client.get('/setup/oauth/callback',params={'state':q['state'][0],'code':'renewed'})
         assert 'Autorizzazione Google rinnovata' in renewed.text
@@ -298,6 +311,9 @@ def test_first_run_setup_and_settings_web(tmp_path,monkeypatch,auto_lan):
         fake=FakeGmail();assert do_sync(cfg,api_override=fake,force_full=True)==0
         # GUI reads from the selected backend after settings change without a process restart.
         download=client.get('/messages/'+fake.id+'/download');assert download.content==fake.raw
+        assert csp_form_action(download)==["'self'"]
+        preview=client.get('/messages/'+fake.id+'/preview')
+        assert preview.status_code==200 and csp_form_action(preview)==["'none'"]
         settings=client.get('/settings')
         r=client.post('/settings',data={'token':csrf(settings),'storage_kind':'local','storage_path':'wrong','timezone':'UTC','run_at':'03:45'})
         assert 'Destinazione bloccata' in r.text and core.load_config(path).storage['path']=='other'
@@ -307,7 +323,7 @@ def test_first_run_setup_and_settings_web(tmp_path,monkeypatch,auto_lan):
     # New process-like app initialization with the existing persistent configuration.
     monkeypatch.delitem(sys.modules,'gmail_archive.web',raising=False)
     restarted=create_app()
-    with TestClient(restarted,base_url='http://localhost:8766',client=('127.0.0.1',50000)) as client:
+    with TestClient(restarted,base_url=origin,client=('127.0.0.1',50000)) as client:
         assert client.get('/healthz').text=='configured'
         assert client.get('/setup',follow_redirects=False).headers['location']=='/login'
     if auto_lan:

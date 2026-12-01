@@ -211,7 +211,9 @@ async def security_headers(request: Request, call_next):
         response.headers['Content-Security-Policy'] = "default-src 'none'; style-src 'unsafe-inline'; img-src data:; font-src data:; media-src 'none'; object-src 'none'; frame-src 'none'; connect-src 'none'; form-action 'none'; base-uri 'none'; frame-ancestors 'self'"
     else:
         response.headers['X-Frame-Options'] = 'DENY'
-        response.headers['Content-Security-Policy'] = "default-src 'none'; style-src 'self'; img-src 'self'; frame-src 'self'; form-action 'self'; base-uri 'none'; frame-ancestors 'none'"
+        # Chromium checks the form destination through the OAuth 303 redirect.
+        form_action = "'self' https://accounts.google.com" if request.url.path in ('/settings', '/settings/oauth/start') else "'self'"
+        response.headers['Content-Security-Policy'] = f"default-src 'none'; style-src 'self'; img-src 'self'; frame-src 'self'; form-action {form_action}; base-uri 'none'; frame-ancestors 'none'"
     return response
 
 

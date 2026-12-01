@@ -266,7 +266,7 @@ def create_setup_app(path=None, origin=None):
         if path.exists(): return RedirectResponse('/login',status_code=303)
         response=await call_next(request)
         response.headers.update({'Cache-Control':'no-store','Referrer-Policy':'no-referrer','X-Content-Type-Options':'nosniff',
-            'X-Frame-Options':'DENY','Content-Security-Policy':"default-src 'none'; style-src 'self'; img-src 'self'; form-action 'self'; base-uri 'none'; frame-ancestors 'none'"})
+            'X-Frame-Options':'DENY','Content-Security-Policy':"default-src 'none'; style-src 'self'; img-src 'self'; form-action 'self' https://accounts.google.com; base-uri 'none'; frame-ancestors 'none'"})
         return response
     @app.get('/')
     def root(): return RedirectResponse('/setup',status_code=303)

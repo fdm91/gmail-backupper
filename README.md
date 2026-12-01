@@ -4,7 +4,7 @@ Self-hosted Gmail backup for personal use. Keep complete RFC 822 messages and at
 
 [![Sponsor on GitHub](https://img.shields.io/badge/Sponsor%20on%20GitHub-%E2%9D%A4-ea4aaa?style=flat-square&logo=github)](https://github.com/sponsors/fdm91github)
 
-**Status: development snapshot `0.1.0.dev3`.** The portable setup and storage adapters are implemented and covered by local regression tests. Docker/Portainer and live Google, NFS, SFTP and S3 validation are still release gates. There is no supported stable release or published registry image yet. Use a disposable Gmail test account and a new archive, not your only copy of important mail.
+**Status: development snapshot `0.1.0.dev4`.** The portable setup and storage adapters are implemented and covered by local regression tests. Docker/Portainer and live Google, NFS, SFTP and S3 validation are still release gates. There is no supported stable release or published registry image yet. Use a disposable Gmail test account and a new archive, not your only copy of important mail.
 
 ## Quick start (Docker Compose)
 
@@ -109,6 +109,8 @@ For this development snapshot, Gmail retention is disabled in managed installati
 
 ## Persistence, updates and troubleshooting
 
+If the first-run form or Google reauthorization returns a 303 redirect but Chromium blocks navigation because of `form-action 'self'`, update to DEV4 and rebuild the existing containers without deleting volumes. The OAuth setup and settings pages allow the exact Google authorization origin `https://accounts.google.com`; other dashboard forms retain same-origin restrictions. Live browser/Google verification is still required.
+
 Keep both volumes: `state` contains SQLite, credentials and settings; archive storage holds one EML plus JSON metadata per message. Labels are logical catalog views in the portable format; no hardlinks are required. Back up the entire state and archive consistently while the worker is stopped, with restricted access and an independent restore test. Credentials are stored in the private state volume (0600 files), not encrypted by the app; protect it with host/storage encryption and permissions as needed. Do not use `docker compose down -v` on an instance containing backups. Do not point a new instance at an existing archive or the legacy filesystem layout. Import/migration is not available in this snapshot.
 
 For a disposable development deployment, after backing up its data and waiting for running jobs to finish:
@@ -132,7 +134,7 @@ python -m pip install -r requirements-dev.txt
 python -m pytest -q
 ```
 
-58 tests passed locally: legacy regressions, local filesystem backup/restore, NFS detection with simulated mount, SFTP fake transport, S3 fake service and Botocore request validation, setup/login/reauthorization/settings using simulated Google responses, corruption and identity failures, LAN login and downloads after setup, rejected foreign Host/peer values, custom ports, and strict HTTPS origin handling. A separate local Uvicorn smoke test also reached the service through its non-loopback address. A real Docker build and clean setup smoke test are defined in CI; live provider integration and a real-browser/Google consent check are outstanding. These results are not a certification of a production backup.
+59 tests passed locally (including OAuth CSP regression checks for localhost and HTTPS): legacy regressions, local filesystem backup/restore, NFS detection with simulated mount, SFTP fake transport, S3 fake service and Botocore request validation, setup/login/reauthorization/settings using simulated Google responses, corruption and identity failures, LAN login and downloads after setup, rejected foreign Host/peer values, custom ports, and strict HTTPS origin handling. A separate local Uvicorn smoke test also reached the service through its non-loopback address. A real Docker build and clean setup smoke test are defined in CI; live provider integration and a real-browser/Google consent check are outstanding. These results are not a certification of a production backup.
 
 ## Releases and license
 

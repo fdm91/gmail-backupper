@@ -29,3 +29,8 @@ The first-run wizard, storage adapters, production safety review and clean Docke
 - Publish the GUI on all IPv4 interfaces by default in both Compose variants. Automatic LAN mode accepts localhost and literal private-network addresses on the configured port, checks the direct peer and rejects arbitrary Host values. Explicit GB_PUBLIC_URL retains strict origin validation.
 - Keep Google OAuth on its canonical localhost or HTTPS origin; display first-run guidance on the LAN page and block incorrect-origin setup/renewal requests. Ordinary authenticated LAN use is supported after setup.
 - Update security warnings, deployment instructions, health checks and CI smoke assertions. 58 local tests passed; a real Uvicorn non-loopback HTTP smoke test succeeded. Docker/Portainer redeploy and Google live authorization remain pending. No new release or channel tag.
+
+## Unreleased - 0.1.0.dev4
+
+- Fix OAuth form redirects blocked by Chromium CSP: allow only the Google authorization origin on setup and OAuth settings routes; keep other dashboard form policies and email preview restrictions unchanged.
+- Extend setup and reauthorization regression tests to cover explicit HTTPS origins, redirect targets, CSP headers and preview restrictions. All 59 local tests passed; live browser/Google and deployment verification are pending.
