@@ -1,5 +1,12 @@
 # Changelog
 
+## 1.1.1 — 2026-12-01
+
+- Fix the vertical language picker using a compact upper-right dropdown with the current language visible, keyboard activation and no content shift.
+- Scope sidebar styles; keep a single viewport-anchored dark background and compact login/MFA layout. Version the stylesheet URL to avoid stale cached styles.
+- Update both README guides and local Compose image version. No changes to backup logic, authentication, MFA enrollment, storage or persistent state.
+- 76 local regression tests, Node live refresh harness and offline Chromium layout checks at desktop/mobile sizes passed.
+
 ## 1.1.0 — 2026-12-01
 
 - Optional host-directory archive mount: `GB_ARCHIVE_PATH` and `compose.local.yaml`, shared by web and worker. Missing host directories are rejected; the existing named volume remains the default. The state volume is unchanged.

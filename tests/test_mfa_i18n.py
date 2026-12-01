@@ -5,6 +5,7 @@ import sys
 import time
 from concurrent.futures import ThreadPoolExecutor
 from pathlib import Path
+from html.parser import HTMLParser
 
 import pytest
 from fastapi.testclient import TestClient
@@ -160,6 +161,7 @@ def test_first_run_locale_selection(tmp_path,monkeypatch,lang,unlock,admin,stora
     with TestClient(create_app(),base_url='https://backup.example.net',client=('127.0.0.1',50000)) as client:
         initial=client.get('/setup',headers={'Accept-Language':lang+';q=1,en;q=0.1'})
         assert unlock in initial.text and 'lang="'+lang+'"' in initial.text
+        assert_language_menu(initial.text,lang,'/setup')
         initial=client.get('/setup?lang='+lang)
         assert client.cookies.get('gb_language')==lang
         unlocked=client.post('/setup/unlock',data={'token':csrf(initial),'bootstrap':(state/'bootstrap-token').read_text().strip()})
@@ -180,3 +182,36 @@ def test_mfa_restart_and_regenerate_codes(tmp_path):
     c=restarted.begin_login(now=10031)[1]
     assert not restarted.finish_login(c,epoch2,codes[1],now=10031)
     assert restarted.finish_login(c,epoch2,newcodes[0],now=10031)
+
+
+class LanguageMenu(HTMLParser):
+    def __init__(self, html):
+        super().__init__();self.in_picker=False;self.disclosures=[];self.links=[];self.summaries=[]
+        self.feed(html)
+    def handle_starttag(self, tag, attrs):
+        a=dict(attrs)
+        if tag=='details' and a.get('class')=='language-picker':
+            self.in_picker=True;self.disclosures.append(a)
+        if self.in_picker and tag=='summary':self.summaries.append(a)
+        if self.in_picker and tag=='a':self.links.append(a)
+    def handle_endtag(self,tag):
+        if tag=='details' and self.in_picker:self.in_picker=False
+
+
+def assert_language_menu(html,lang,path):
+    menu=LanguageMenu(html)
+    assert len(menu.disclosures)==1 and 'open' not in menu.disclosures[0]
+    assert len(menu.summaries)==1 and menu.summaries[0]['aria-label']
+    assert [a['hreflang'] for a in menu.links]==['en','es','fr','it']
+    assert [a['hreflang'] for a in menu.links if a.get('aria-current')=='true']==[lang]
+    assert [a['href'] for a in menu.links]==[path+'?lang='+x for x in ('en','es','fr','it')]
+    assert '/static/app.css?v=1.1.1' in html
+
+
+def test_compact_language_menu_on_login_and_account_routes(instance):
+    client,path,root,exchanged=instance
+    assert_language_menu(client.get('/?lang=fr').text,'fr','/')
+    key=add_account(client,path)
+    assert_language_menu(client.get('/a/'+key+'/runs?lang=es').text,'es','/a/'+key+'/runs')
+    client.post('/logout',data={'token':csrf(client.get('/'))})
+    assert_language_menu(client.get('/login?lang=it').text,'it','/login')

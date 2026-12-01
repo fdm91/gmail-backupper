@@ -3,7 +3,7 @@
 <head>
   <meta charset="utf-8"><meta name="viewport" content="width=device-width,initial-scale=1">
   <meta name="color-scheme" content="dark"><title>{% block title %}Gmail Backupper{% endblock %}</title>
-  <link rel="stylesheet" href="/static/app.css"><link rel="icon" type="image/svg+xml" href="/static/favicon.svg">
+  <link rel="stylesheet" href="/static/app.css?v=1.1.1"><link rel="icon" type="image/svg+xml" href="/static/favicon.svg">
   {% block scripts %}{% endblock %}
 </head>
 <body>
@@ -22,7 +22,15 @@
       {% endif %}
     </aside>
     <main>
-      <nav class="language-picker" aria-label="{{ tr("Language") }}">{% for code,name in [('en','English'),('es','Español'),('fr','Français'),('it','Italiano')] %}<a href="{{ language_url(request,code) }}" {% if language()==code %}aria-current="true"{% endif %}>{{ name }}</a>{% endfor %}</nav>
+      {% set languages = [('en','English'),('es','Español'),('fr','Français'),('it','Italiano')] %}
+      <div class="page-tools">
+        <details class="language-picker">
+          <summary aria-label="{{ tr('Language') }}: {{ dict(languages)[language()] }}"><span class="language-icon" aria-hidden="true">&#127760;</span><span>{{ dict(languages)[language()] }}</span></summary>
+          <nav class="language-options" aria-label="{{ tr('Language') }}">
+            {% for code,name in languages %}<a href="{{ language_url(request,code) }}" lang="{{ code }}" hreflang="{{ code }}" {% if language()==code %}aria-current="true"{% endif %}>{{ name }}{% if language()==code %}<span aria-hidden="true">&#10003;</span>{% endif %}</a>{% endfor %}
+          </nav>
+        </details>
+      </div>
       {% block content %}{% endblock %}
       {% if version %}<footer>{{ tr("Versione") }} {{ version }}</footer>{% endif %}
     </main>

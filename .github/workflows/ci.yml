@@ -85,7 +85,7 @@ jobs:
       - name: Remove disposable CI stack
         if: always()
         run: docker compose down -v
-  publish-v110:
+  publish-v111:
     # Publish only the approved version, after tests on main. Never move a tag.
     if: github.event_name == 'push' && github.ref == 'refs/heads/main'
     needs: [tests, compose-smoke]
@@ -93,7 +93,7 @@ jobs:
     permissions:
       contents: write
     concurrency:
-      group: publish-v1.1.0
+      group: publish-v1.1.1
       cancel-in-progress: false
     steps:
       - uses: actions/checkout@v4
@@ -106,11 +106,11 @@ jobs:
         run: |
           set -euo pipefail
           version=$(python -c 'from gmail_archive import __version__; print(__version__)')
-          if [ "$version" != "1.1.0" ]; then
-            echo "Not the approved 1.1.0 release; skipping."
+          if [ "$version" != "1.1.1" ]; then
+            echo "Not the approved 1.1.1 release; skipping."
             exit 0
           fi
-          tag=v1.1.0
+          tag=v1.1.1
           if gh release view "$tag" >/dev/null 2>&1; then
             echo "Release already exists; no changes made."
             exit 0
@@ -118,7 +118,7 @@ jobs:
           existing=$(git ls-remote --tags origin "refs/tags/$tag")
           if [ -n "$existing" ]; then
             test "$(printf '%s\n' "$existing" | cut -f1)" = "$GITHUB_SHA"
-            gh release create "$tag" --verify-tag --title "Gmail Backupper 1.1.0" --notes-file RELEASE_NOTES.md --latest
+            gh release create "$tag" --verify-tag --title "Gmail Backupper 1.1.1" --notes-file RELEASE_NOTES.md --latest
           else
-            gh release create "$tag" --target "$GITHUB_SHA" --title "Gmail Backupper 1.1.0" --notes-file RELEASE_NOTES.md --latest
+            gh release create "$tag" --target "$GITHUB_SHA" --title "Gmail Backupper 1.1.1" --notes-file RELEASE_NOTES.md --latest
           fi
