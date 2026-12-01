@@ -1,5 +1,5 @@
 x-service: &service
-  image: ${GB_IMAGE:-gmail-backupper:dev}
+  image: ${GB_IMAGE:-gmail-backupper:1.0.0}
   restart: unless-stopped
   init: true
   read_only: true

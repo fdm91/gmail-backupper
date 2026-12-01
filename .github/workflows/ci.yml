@@ -57,3 +57,42 @@ jobs:
       - name: Remove disposable CI stack
         if: always()
         run: docker compose down -v
+  publish-v1:
+    # One-time promotion of the explicitly approved first source release.
+    # This job is not run for pull requests and cannot overwrite a tag.
+    if: github.event_name == 'push' && github.ref == 'refs/heads/main'
+    needs: [tests, compose-smoke]
+    runs-on: ubuntu-latest
+    permissions:
+      contents: write
+    concurrency:
+      group: publish-v1.0.0
+      cancel-in-progress: false
+    steps:
+      - uses: actions/checkout@v4
+        with:
+          persist-credentials: false
+      - name: Publish tested source release
+        env:
+          GH_TOKEN: ${{ github.token }}
+          GH_REPO: ${{ github.repository }}
+        run: |
+          set -euo pipefail
+          version=$(python -c 'from gmail_archive import __version__; print(__version__)')
+          if [ "$version" != "1.0.0" ]; then
+            echo "Not the approved 1.0.0 release; skipping."
+            exit 0
+          fi
+          tag=v1.0.0
+          if gh release view "$tag" >/dev/null 2>&1; then
+            echo "Release already exists; no changes made."
+            exit 0
+          fi
+          # Refuse to reuse a tag pointing to any other revision.
+          existing=$(git ls-remote --tags origin "refs/tags/$tag")
+          if [ -n "$existing" ]; then
+            test "$(printf '%s\n' "$existing" | cut -f1)" = "$GITHUB_SHA"
+            gh release create "$tag" --verify-tag --title "Gmail Backupper 1.0.0" --notes-file RELEASE_NOTES.md --latest
+          else
+            gh release create "$tag" --target "$GITHUB_SHA" --title "Gmail Backupper 1.0.0" --notes-file RELEASE_NOTES.md --latest
+          fi
