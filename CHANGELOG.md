@@ -2,6 +2,8 @@
 
 ## Unreleased
 
+- Populate the Unicode PST Name-to-ID map with a stable application-owned `GmailMessageId` named property on every exported message. The independent libpff reader rejected the previous mail-only export at open with `missing name to id map entries data`; the new property is meaningful archive metadata and populates the GUID, entry and string streams without dummy messages. Retain the mandatory count/folder/original-MIME and metadata hash readback and Outlook acceptance. Reject missing nested MIME messages rather than dereferencing null. (#19)
+
 - Retain the successful PKCS 10.0.15 dependency fix. Add synthetic-only PST readback diagnostics and private sample evidence when the independent reader fails. Keep the unvalidated probe image separate, never mark it validated or publish it, and require the complete independent readback before building the validated development target. Normal worker diagnostics remain sanitized. (#19)
 
 - Fix PST probe NuGet restore: pin System.Security.Cryptography.Pkcs and the self-contained .NET 10 runtime to 10.0.15. CVE-2026-70162 / CVE-2026-84008 are fixed starting with 10.0.13. Keep all dependency audit severities fatal, explicitly include transitives and fail on audit-data retrieval failures. Real PST build/readback and exact release audit remain required. (#19)

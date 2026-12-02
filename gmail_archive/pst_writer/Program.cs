@@ -1,5 +1,6 @@
 // Gmail Backupper adapter: real Unicode PST, not a renamed archive.
 using System.Security.Cryptography;
+using System.Text;
 using System.Text.Json;
 using System.Text.RegularExpressions;
 using MimeKit;
@@ -7,6 +8,11 @@ using PstBuilder;
 using PstBuilder.Eml;
 using PstBuilder.Ltp;
 using PstBuilder.Messaging;
+
+// Stable application-owned property set, independent of the mailbox/host.
+// Use a string-named property under a custom GUID so each nonempty PST part
+// has populated Entry, GUID and String streams in its Name-to-ID map.
+var archivePropertySet = new Guid("c14b25b7-8342-4c62-9dbb-67bd8e83f5a1");
 
 const int MaxRaw = 150 * 1024 * 1024;
 const int MaxMeta = 1024 * 1024;
@@ -51,6 +57,13 @@ try
         var item = EmlMapper.ToMessageItem(mime, receivedUtc: received,
             sentUtc: mime.Date == default ? received : mime.Date.UtcDateTime,
             flags: labels.Contains("UNREAD") ? 0 : PropertyTags.MsgFlagRead);
+        // Keep the source identity as a real MAPI named property. With plain
+        // IPM.Note messages alone, PstBuilder 1.3.0 can emit an empty Name-to-ID
+        // map that the independent libpff reader rejects at open time.
+        // Every item carries the same property definition, so every nonempty
+        // split part receives its own valid mapping without dummy mail.
+        item.NamedProperties.Add(NamedProperty.String(archivePropertySet,
+            "GmailMessageId", PropertyType.String, Encoding.Unicode.GetBytes(id)));
         if (!String.IsNullOrEmpty(mime.MessageId))
             item.Properties.Add(Property.Unicode(0x1035, "<" + mime.MessageId.Trim('<','>') + ">"));
         foreach (var bcc in mime.Bcc.Mailboxes)
@@ -61,7 +74,8 @@ try
         foreach (var nested in mime.Attachments.OfType<MessagePart>())
         {
             using var buffer = new MemoryStream();
-            nested.Message.WriteTo(buffer);
+            var attachedMessage = nested.Message ?? throw new InvalidDataException();
+            attachedMessage.WriteTo(buffer);
             item.Attachments.Add(new AttachmentItem {
                 FileName = nested.ContentDisposition?.FileName ?? "attached-message.eml",
                 MimeType = "message/rfc822", Content = buffer.ToArray()
