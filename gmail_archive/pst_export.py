@@ -92,7 +92,7 @@ def file_sha(path):
         return hashlib.file_digest(f,'sha256').hexdigest()
 
 
-def export_to_directory(cfg, directory):
+def export_to_directory(cfg, directory, *, synthetic_diagnostics=False):
     """Internal engine entry point; caller holds the account job lock."""
     directory=Path(directory).resolve(strict=True)
     if any(directory.iterdir()):
@@ -154,9 +154,14 @@ def export_to_directory(cfg, directory):
         db.rollback()
     # Do not publish a file merely because the writer returned zero.
     try:
-        subprocess.run([str(READER),'-I',str(VERIFIER),str(directory),str(plan),nonce],
-            check=True,stdin=subprocess.DEVNULL,stdout=subprocess.DEVNULL,stderr=subprocess.DEVNULL,
-            env=child_env,timeout=86400)
+        args = [str(READER),'-I',str(VERIFIER),str(directory),str(plan),nonce]
+        # Only the standalone synthetic probe opts in; never expose customer
+        # email or libpff exception details in ordinary worker logs.
+        if synthetic_diagnostics:
+            args.append('--synthetic-diagnostics')
+        output = None if synthetic_diagnostics else subprocess.DEVNULL
+        subprocess.run(args, check=True, stdin=subprocess.DEVNULL,
+            stdout=output, stderr=output, env=child_env, timeout=86400)
     except (subprocess.SubprocessError,OSError) as exc:
         raise ArchiveError('PST independent readback failed') from exc
     with contextlib.closing(sqlite3.connect(plan)) as expected:

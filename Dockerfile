@@ -57,11 +57,15 @@ CMD ["python", "-m", "gmail_archive.runtime"]
 
 # Development-only integration target. Real writer and independent reader.
 # The build fails if the synthetic account export cannot be independently read.
-FROM app-runtime AS pst-candidate
+FROM app-runtime AS pst-probe-base
 USER root
 RUN apt-get update && apt-get install -y --no-install-recommends python3-pypff libicu76 && rm -rf /var/lib/apt/lists/*
 COPY --from=pst-build /out /opt/gb-pst
 USER 10001:10001
+
+# Unvalidated base exists only to diagnose synthetic readback failures without
+# rebuilding the writer. It must never be published or used for real exports.
+FROM pst-probe-base AS pst-candidate
 RUN --network=none python -m gmail_archive.pst_probe
 USER root
 RUN touch /opt/gb-pst/validated && chmod 0444 /opt/gb-pst/validated

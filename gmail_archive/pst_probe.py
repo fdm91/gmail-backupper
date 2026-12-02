@@ -4,6 +4,8 @@ import contextlib
 import email.policy
 import json
 import os
+import shutil
+import sys
 import tempfile
 from email.message import EmailMessage
 from pathlib import Path
@@ -13,7 +15,13 @@ from .pst_export import export_to_directory
 from .storage import initialize_archive
 
 
-def main():
+def main(evidence=None):
+    # This entry point generates only its own synthetic messages. Evidence is
+    # optional, stored in a fresh directory, and never taken from live state.
+    if evidence is not None:
+        evidence=Path(evidence).resolve(strict=True)
+        if not evidence.is_dir() or any(evidence.iterdir()):
+            raise RuntimeError('Synthetic evidence directory must be empty')
     with tempfile.TemporaryDirectory(prefix='gb-pst-probe-') as name:
         root=Path(name)
         local=root/'local'
@@ -59,7 +67,18 @@ def main():
             set_state(db,'labels_catalog',json.dumps(catalog))
             db.commit()
         output=root/'output'; output.mkdir()
-        count,files=export_to_directory(cfg,output)
+        try:
+            count,files=export_to_directory(cfg,output,synthetic_diagnostics=True)
+        finally:
+            if evidence is not None:
+                for entry in output.iterdir():
+                    if (entry.is_file() and not entry.is_symlink() and
+                            (entry.name.endswith('.pst') or entry.name.startswith('expected.sqlite3'))):
+                        shutil.copy2(entry,evidence/entry.name)
+                for name in ('packages.lock.json','sdk-build-info.txt','GbPstWriter.runtimeconfig.json','GbPstWriter.deps.json'):
+                    source=Path('/opt/gb-pst')/name
+                    if source.is_file():
+                        shutil.copy2(source,evidence/name)
         if count!=3 or not files:
             raise RuntimeError('Synthetic PST count mismatch')
         with contextlib.closing(connection(cfg)) as db:
@@ -70,4 +89,9 @@ def main():
 
 
 if __name__=='__main__':
-    main()
+    if len(sys.argv)==1:
+        main()
+    elif len(sys.argv)==3 and sys.argv[1]=='--evidence-dir':
+        main(sys.argv[2])
+    else:
+        raise SystemExit('Usage: python -m gmail_archive.pst_probe [--evidence-dir EMPTY_DIR]')

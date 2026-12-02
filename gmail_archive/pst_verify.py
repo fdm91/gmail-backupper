@@ -32,8 +32,13 @@ def messages(folder):
         yield from messages(folder.get_sub_folder(i))
 
 
-def verify(directory, plan, nonce):
+def verify(directory, plan, nonce, *, synthetic_diagnostics=False):
     import pypff
+    def trace(message):
+        if synthetic_diagnostics:
+            print('PST_TRACE: '+message, file=sys.stderr, flush=True)
+    if synthetic_diagnostics:
+        trace('reader='+str(getattr(pypff, 'get_version', lambda: 'unknown')()))
     if not re.fullmatch(r'[a-f0-9]{32}', nonce):
         raise ValueError('Invalid nonce')
     prefix = 'GB-' + nonce + '-'
@@ -51,13 +56,16 @@ def verify(directory, plan, nonce):
                 raise ValueError('Invalid PST part')
             with path.open('rb') as f:
                 head = f.read(12)
+            trace(f'part={path.name} size={path.stat().st_size} header={head.hex()}')
             if len(head) != 12 or head[:4] != b'!BDN' or struct.unpack_from('<H',head,10)[0] != 23:
                 raise ValueError('Expected genuine Unicode PST')
             pst = pypff.file()
             pst.open(str(path))
+            trace('file_opened')
             try:
                 for folder, message in messages(pst.get_root_folder()):
                     originals = {}
+                    trace(f'message={found+1} folder={folder!r} attachments={message.get_number_of_attachments()}')
                     for i in range(message.get_number_of_attachments()):
                         attachment = message.get_attachment(i)
                         getter=getattr(attachment,'get_long_filename',None)
@@ -68,7 +76,9 @@ def verify(directory, plan, nonce):
                             raise ValueError('Duplicate verification attachment')
                         # Some older libpff Python bindings do not expose the
                         # attachment name. Match exact metadata bytes instead.
+                        trace(f'attachment={i} name={name!r} size={attachment.get_size()}')
                         originals[name or ('unnamed:'+str(i))]=attachment_digest(attachment)
+                        trace(f'attachment={i} digest_verified_read={originals[name or ("unnamed:"+str(i))]}')
                     matches=[]
                     for key,(digest,size) in originals.items():
                         expected=db.execute("""SELECT gmail_id,raw_sha,raw_size,meta_sha,meta_size,folder,seen
@@ -77,6 +87,7 @@ def verify(directory, plan, nonce):
                             if key.startswith(prefix) and key!=prefix+entry[0]+'.json':
                                 raise ValueError('Incorrect metadata filename')
                             matches.append((key,entry))
+                    trace(f'metadata_matches={len(matches)}')
                     if len(matches)!=1:
                         raise ValueError('Missing or duplicate original metadata')
                     key,expected=matches[0]
@@ -85,6 +96,7 @@ def verify(directory, plan, nonce):
                     raw_matches=[name for name,value in originals.items()
                                  if name!=key and value==expected[1:3]
                                  and (name==eml_name or name.startswith('unnamed:'))]
+                    trace(f'expected_folder={expected[5]!r} seen={expected[6]} raw_matches={len(raw_matches)}')
                     if (expected[6] or folder!=expected[5] or len(raw_matches)!=1 or
                         any(name.startswith(prefix) and name not in (key,raw_matches[0]) for name in originals)):
                         raise ValueError('Missing, duplicate or altered exported message')
@@ -92,6 +104,7 @@ def verify(directory, plan, nonce):
                     found += 1
             finally:
                 pst.close()
+        trace(f'found={found} pending={db.execute("SELECT COUNT(*) FROM expected WHERE seen=0").fetchone()[0]}')
         if found < 1 or db.execute('SELECT COUNT(*) FROM expected WHERE seen=0').fetchone()[0]:
             raise ValueError('Incomplete mailbox export')
         db.commit()
@@ -100,8 +113,14 @@ def verify(directory, plan, nonce):
 
 
 if __name__ == '__main__':
+    diagnostics = sys.argv[4:] == ['--synthetic-diagnostics']
     try:
-        verify(Path(sys.argv[1]), Path(sys.argv[2]), sys.argv[3])
+        if len(sys.argv) != (5 if diagnostics else 4):
+            raise ValueError('Invalid verifier arguments')
+        verify(Path(sys.argv[1]), Path(sys.argv[2]), sys.argv[3], synthetic_diagnostics=diagnostics)
     except Exception:
+        if diagnostics:
+            import traceback
+            traceback.print_exc()
         print('PST independent readback failed',file=sys.stderr)
         sys.exit(1)

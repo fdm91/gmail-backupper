@@ -2,6 +2,8 @@
 
 ## Unreleased
 
+- Retain the successful PKCS 10.0.15 dependency fix. Add synthetic-only PST readback diagnostics and private sample evidence when the independent reader fails. Keep the unvalidated probe image separate, never mark it validated or publish it, and require the complete independent readback before building the validated development target. Normal worker diagnostics remain sanitized. (#19)
+
 - Fix PST probe NuGet restore: pin System.Security.Cryptography.Pkcs and the self-contained .NET 10 runtime to 10.0.15. CVE-2026-70162 / CVE-2026-84008 are fixed starting with 10.0.13. Keep all dependency audit severities fatal, explicitly include transitives and fail on audit-data retrieval failures. Real PST build/readback and exact release audit remain required. (#19)
 
 - Development-only genuine Unicode PST export: queued, account-scoped export of all locally archived EMLs including protected and remote-absent mail, with independent original MIME and metadata readback; disabled when validated writer is absent. Large archives split into parts; pending real writer/Outlook integration and fresh security/source review. (#19)
