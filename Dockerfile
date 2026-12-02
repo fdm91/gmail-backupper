@@ -1,5 +1,15 @@
 # Use the same supported Debian/Python base for dependencies and runtime.
 ARG PYTHON_IMAGE=python:3.13-slim-trixie@sha256:168d3a5d10f2152f8e8d77b6843ac82c22a846cfefeef7afdf9aa630404e82a7
+# Prototype only: pin the SDK digest via the isolated probe command. No PST
+# engine is installed in the normal runtime until integration is accepted.
+ARG PST_SDK_IMAGE=mcr.microsoft.com/dotnet/sdk:10.0
+FROM ${PST_SDK_IMAGE} AS pst-build
+WORKDIR /src
+COPY gmail_archive/pst_writer/ ./
+RUN dotnet restore GbPstWriter.csproj --runtime linux-x64 --use-lock-file && \
+    dotnet publish GbPstWriter.csproj -c Release --runtime linux-x64 --self-contained true --no-restore -o /out && \
+    cp packages.lock.json /out/packages.lock.json && dotnet --info > /out/sdk-build-info.txt
+
 FROM ${PYTHON_IMAGE} AS base
 ENV PYTHONUNBUFFERED=1 PYTHONDONTWRITEBYTECODE=1
 # Install available stable/security updates at image build time, never on the host.
@@ -23,7 +33,7 @@ RUN python -m pip --python /opt/venv install --no-cache-dir -c requirements-runt
 ENV PATH="/opt/venv/bin:${PATH}"
 WORKDIR /app
 
-FROM base AS runtime
+FROM base AS app-runtime
 ENV GMAIL_ARCHIVE_CONFIG=/data/config.json GB_LOCAL_ROOT=/storage/local GB_NFS_ROOT=/storage/nfs
 # The official Python base includes pip and an ensurepip bootstrap wheel.
 # Remove them from the final filesystem; no application installer at runtime.
@@ -44,3 +54,19 @@ RUN test "$(id -un)" = gmailbackupper && test "$(id -u)" = 10001 && test "$(id -
     python -c "import importlib.util, fastapi, uvicorn, multipart, jinja2, google.auth, google_auth_oauthlib, requests, itsdangerous, paramiko, boto3, qrcode, urllib3, sqlite3, ssl; assert importlib.util.find_spec('pip') is None; assert importlib.util.find_spec('ensurepip') is None; print('Runtime imports OK:', urllib3.__version__, sqlite3.sqlite_version, ssl.OPENSSL_VERSION)"
 EXPOSE 8766
 CMD ["python", "-m", "gmail_archive.runtime"]
+
+# Development-only integration target. Real writer and independent reader.
+# The build fails if the synthetic account export cannot be independently read.
+FROM app-runtime AS pst-candidate
+USER root
+RUN apt-get update && apt-get install -y --no-install-recommends python3-pypff libicu76 && rm -rf /var/lib/apt/lists/*
+COPY --from=pst-build /out /opt/gb-pst
+USER 10001:10001
+RUN python -m gmail_archive.pst_probe
+USER root
+RUN touch /opt/gb-pst/validated && chmod 0444 /opt/gb-pst/validated
+USER 10001:10001
+
+# Default release/audit remains the ordinary runtime. Do not publish it as
+# PST-capable: the prototype must be reviewed, locked and audited first.
+FROM app-runtime AS runtime

@@ -102,7 +102,7 @@ def export_to_directory(cfg, directory):
     nonce=secrets.token_hex(16)
     plan=directory/'expected.sqlite3'
     child_env={'PATH':'/usr/bin:/bin','HOME':str(directory),'TMPDIR':str(directory),
-               'DOTNET_CLI_TELEMETRY_OPTOUT':'1','DOTNET_NOLOGO':'1'}
+               'DOTNET_CLI_TELEMETRY_OPTOUT':'1','DOTNET_NOLOGO':'1','DOTNET_EnableDiagnostics':'0'}
     with contextlib.closing(connection(cfg)) as db, contextlib.closing(sqlite3.connect(plan)) as expected:
         # Read-only stable catalog: all archived EMLs, even if no longer on Gmail.
         db.execute('BEGIN')

@@ -10,6 +10,7 @@ import hashlib
 import html
 import hmac
 import json
+import os
 import re
 import secrets
 import sqlite3
@@ -701,7 +702,7 @@ def dismiss_notification(request: Request, token: str = Form(...), kind: str = F
         return bad_request()
     # The outer account router adds the current account prefix to this redirect.
     # Never trust a browser-supplied host, query, account prefix or arbitrary URL.
-    if not re.fullmatch(r'/(?:runs(?:/[0-9]+)?|messages(?:/[a-zA-Z0-9_-]{4,128})?|labels(?:/[a-zA-Z0-9_-]{4,128}/disable)?|settings|accounts|security)?', return_to):
+    if not re.fullmatch(r'/(?:runs(?:/[0-9]+)?|messages(?:/[a-zA-Z0-9_-]{4,128})?|labels(?:/[a-zA-Z0-9_-]{4,128}/disable)?|settings|accounts|security|exports/pst)?', return_to):
         return_to = '/runs'
     return RedirectResponse(return_to + '?notifications=open', status_code=303)
 
@@ -1128,6 +1129,8 @@ def pst_export_download(request:Request,job_id:int,name:str):
                 yield block
         finally:
             stream.close()
+    safe_account=re.sub(r'[^A-Za-z0-9._-]','_',CFG.account)
+    download_name=f'gmail-{safe_account}-{job_id}-{name}'
     return StreamingResponse(chunks(),media_type='application/vnd.ms-outlook',
-        headers={'Content-Disposition':f'attachment; filename="{name}"','Content-Length':str(entry['size'])},
+        headers={'Content-Disposition':f'attachment; filename="{download_name}"','Content-Length':str(entry['size'])},
         background=BackgroundTask(stream.close))

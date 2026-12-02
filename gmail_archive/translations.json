@@ -2396,5 +2396,80 @@
     "en": "This copy cannot be deleted by the application.",
     "es": "Esta copia no se puede eliminar desde la aplicación.",
     "fr": "Cette copie ne peut pas être supprimée par l'application."
+  },
+  "Esporta PST": {
+    "en": "Export PST",
+    "es": "Exportar PST",
+    "fr": "Exporter PST"
+  },
+  "Esportazione PST": {
+    "en": "PST export",
+    "es": "Exportación PST",
+    "fr": "Exportation PST"
+  },
+  "Archivio Outlook completo": {
+    "en": "Complete Outlook archive",
+    "es": "Archivo completo de Outlook",
+    "fr": "Archive Outlook complète"
+  },
+  "Esporta tutti gli EML archiviati e verificabili di questa casella, inclusi quelli non più presenti su Gmail e quelli protetti dalla pulizia automatica. I messaggi mai archiviati o già eliminati localmente non possono essere esportati.": {
+    "en": "Export all archived and verifiable EML files for this mailbox, including messages no longer on Gmail and protected by cleanup. Messages never archived or already deleted locally cannot be exported.",
+    "es": "Exporta todos los EML archivados y verificables de esta cuenta, incluidos los que ya no están en Gmail y los protegidos. No se exportan mensajes nunca archivados o eliminados localmente.",
+    "fr": "Exporte tous les EML archivés et vérifiables de cette boîte, y compris les messages absents de Gmail et protégés. Les messages jamais archivés ou supprimés localement ne peuvent pas être exportés."
+  },
+  "Il PST Unicode contiene messaggi e allegati; ogni messaggio conserva anche l'EML originale e i metadati Gmail. Le etichette multiple sono conservate nei metadati. Gli archivi grandi vengono suddivisi in più PST.": {
+    "en": "The Unicode PST contains messages and attachments; each message retains the original EML and Gmail metadata. Multiple labels are preserved in metadata. Large archives are split into multiple PST files.",
+    "es": "El PST Unicode contiene mensajes y adjuntos; cada mensaje conserva el EML original y los metadatos de Gmail. Las etiquetas múltiples se conservan en los metadatos. Los archivos grandes se dividen en varios PST.",
+    "fr": "Le PST Unicode contient les messages et pièces jointes ; chaque message conserve son EML original et ses métadonnées Gmail. Les libellés multiples sont conservés dans les métadonnées. Les grandes archives sont réparties entre plusieurs PST."
+  },
+  "L'esportazione utilizza spazio sul volume di stato e può richiedere tempo. Durante il job il worker non esegue altri backup. I file verificati restano scaricabili per 24 ore; scarica tutte le parti.": {
+    "en": "Export uses space on the state volume and can take time. Other backups wait while the job runs. Verified files remain downloadable for 24 hours; download every part.",
+    "es": "La exportación utiliza espacio del volumen de estado y puede tardar. Las demás copias esperan mientras se ejecuta. Los archivos verificados se pueden descargar durante 24 horas; descarga todas las partes.",
+    "fr": "L'export utilise de l'espace sur le volume d'état et peut prendre du temps. Les autres sauvegardes attendent pendant l'opération. Les fichiers vérifiés restent téléchargeables pendant 24 heures ; téléchargez toutes les parties."
+  },
+  "Esportazione accodata.": {
+    "en": "Export queued.",
+    "es": "Exportación en cola.",
+    "fr": "Export mis en file d'attente."
+  },
+  "È già in corso un'operazione per questa casella.": {
+    "en": "An operation is already active for this mailbox.",
+    "es": "Ya hay una operación activa para esta cuenta.",
+    "fr": "Une opération est déjà active pour cette boîte."
+  },
+  "Genera PST completo": {
+    "en": "Generate complete PST",
+    "es": "Generar PST completo",
+    "fr": "Générer le PST complet"
+  },
+  "Motore PST non disponibile in questa build. Nessun file verrà generato fino alla validazione del motore.": {
+    "en": "PST engine unavailable in this build. No file will be generated until the engine is validated.",
+    "es": "Motor PST no disponible en esta compilación. No se generarán archivos hasta validar el motor.",
+    "fr": "Moteur PST indisponible dans cette version. Aucun fichier ne sera généré avant validation du moteur."
+  },
+  "Esportazioni recenti": {
+    "en": "Recent exports",
+    "es": "Exportaciones recientes",
+    "fr": "Exports récents"
+  },
+  "Nessuna esportazione.": {
+    "en": "No exports.",
+    "es": "Sin exportaciones.",
+    "fr": "Aucun export."
+  },
+  "Messaggi esportati": {
+    "en": "Exported messages",
+    "es": "Mensajes exportados",
+    "fr": "Messages exportés"
+  },
+  "Disponibile fino a": {
+    "en": "Available until",
+    "es": "Disponible hasta",
+    "fr": "Disponible jusqu'au"
+  },
+  "File scaduti o non disponibili.": {
+    "en": "Files expired or unavailable.",
+    "es": "Archivos caducados o no disponibles.",
+    "fr": "Fichiers expirés ou indisponibles."
   }
 }

@@ -30,6 +30,8 @@ def _operation(kind, value):
         return 'Eliminazione locale'
     if value.startswith('gmail-restore'):
         return 'Ripristino'
+    if value == 'pst-export':
+        return 'Esportazione PST'
     if value == 'manual-audit':
         return 'Verifica integrità'
     if value in ('scheduled','manual-web','manual-web-full','manual'):

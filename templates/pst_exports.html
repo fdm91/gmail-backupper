@@ -1,0 +1,31 @@
+{% extends 'base.html' %}
+{% block title %}{{tr("Esporta PST")}} · Gmail Backupper{% endblock %}
+{% block content %}
+<div class="headline"><div><h1>{{tr("Esportazione PST")}}</h1><p>{{ account }}</p></div></div>
+<section class="panel setup-panel">
+  <h2>{{tr("Archivio Outlook completo")}}</h2>
+  <p>{{tr("Esporta tutti gli EML archiviati e verificabili di questa casella, inclusi quelli non più presenti su Gmail e quelli protetti dalla pulizia automatica. I messaggi mai archiviati o già eliminati localmente non possono essere esportati.")}}</p>
+  <p>{{tr("Il PST Unicode contiene messaggi e allegati; ogni messaggio conserva anche l'EML originale e i metadati Gmail. Le etichette multiple sono conservate nei metadati. Gli archivi grandi vengono suddivisi in più PST.")}}</p>
+  <p>{{tr("L'esportazione utilizza spazio sul volume di stato e può richiedere tempo. Durante il job il worker non esegue altri backup. I file verificati restano scaricabili per 24 ore; scarica tutte le parti.")}}</p>
+  {% if request.query_params.get('queued') %}<div class="alert success">{{tr("Esportazione accodata.")}}</div>{% endif %}
+  {% if request.query_params.get('error') == 'busy' %}<div class="alert danger">{{tr("È già in corso un'operazione per questa casella.")}}</div>{% endif %}
+  {% if pst_available %}
+  <form method="post" action="{{account_prefix|default('')}}/exports/pst"><input type="hidden" name="token" value="{{csrf}}"><button type="submit" class="btn primary">{{tr("Genera PST completo")}}</button></form>
+  {% else %}<div class="alert">{{tr("Motore PST non disponibile in questa build. Nessun file verrà generato fino alla validazione del motore.")}}</div>{% endif %}
+</section>
+<section class="panel">
+  <div class="panel-head"><h2>{{tr("Esportazioni recenti")}}</h2><a href="{{account_prefix|default('')}}/exports/pst">{{tr("Aggiorna")}}</a></div>
+  {% if not exports %}<p>{{tr("Nessuna esportazione.")}}</p>{% endif %}
+  {% for job in exports %}
+  <div class="setup-fields">
+    <strong>#{{job.id}} · {{job.state|state_label}}</strong> · {{job.requested_at|fmtdate}}
+    {% if job.files %}
+      <p>{{tr("Messaggi esportati")}}: {{job.message_count}} · {{tr("Disponibile fino a")}} {{job.expires_at|fmtdate}}</p>
+      {% for file in job.files %}
+        <p><a href="{{account_prefix|default('')}}/exports/pst/{{job.id}}/{{file.name}}">{{tr("Scarica")}} {{file.name}}</a> · {{ (file.size/1048576)|round(1) }} MiB<br><small>SHA-256: <code>{{file.sha256}}</code></small></p>
+      {% endfor %}
+    {% elif job.state == 'DONE' %}<p>{{tr("File scaduti o non disponibili.")}}</p>{% endif %}
+  </div>
+  {% endfor %}
+</section>
+{% endblock %}
