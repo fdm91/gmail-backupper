@@ -119,7 +119,7 @@ def start_add(primary: Path, form):
                    db_path=str(directory / 'archive.sqlite3'), health_path=str(directory / 'health.json'),
                    oauth_client=str(directory / 'client_secret.json'), oauth_token=str(directory / 'token.json'),
                    session_secret=str(directory / 'session.key'), retention_gate=str(directory / 'retention.gate'),
-                   enable_retention=False, **schedule_fields(form))
+                   enable_retention=False, cleanup_days=0, max_trash_per_run=10, **schedule_fields(form))
         draft = {'id': secrets.token_urlsafe(24), 'created': time.time(), 'account_id': key, 'conf': raw,
                  'client_id': client_id, 'client_secret': client_secret, 'redirect_uri': public_origin() + '/setup/oauth/callback',
                  'state': secrets.token_urlsafe(32), 'verifier': secrets.token_urlsafe(64)}

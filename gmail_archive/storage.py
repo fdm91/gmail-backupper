@@ -16,7 +16,7 @@ import uuid
 from pathlib import Path, PurePosixPath
 from urllib.parse import urlsplit
 
-from .core import ArchiveError, ID_RE, ensure_safe_dir, write_atomic
+from .core import ArchiveError, ID_RE, ensure_safe_dir, write_atomic, require_local_mutation
 
 MAX_EML = 150 * 1024 * 1024
 MAX_META = 1024 * 1024
@@ -435,6 +435,7 @@ class ManagedStorage:
         if not raw or len(raw)>MAX_EML:
             raise ArchiveError('Invalid EML size')
         meta=self._meta(msg,raw,labels)
+        require_local_mutation(self.cfg, msg['id'], content=(meta['sha256'],meta['size']))
         obj,side=self._keys(msg['id'])
         self.backend.put(obj,raw)
         if digest(self.backend.get(obj,MAX_EML))!=digest(raw):
@@ -456,6 +457,7 @@ class ManagedStorage:
         self.read_verified(expected)
 
     def delete_local(self,row):
+        require_local_mutation(self.cfg, str(row['gmail_id']))
         self.check()
         if int(row['local_deleted']):
             return 0

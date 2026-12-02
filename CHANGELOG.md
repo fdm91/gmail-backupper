@@ -2,6 +2,7 @@
 
 ## Unreleased
 
+- Optional account-specific Gmail Trash cleanup by age in days, disabled by default, with live RAW SHA-256 verification, bounded batches, permanent durable local protection before remote mutation, and deletion guards in all supported app paths. Old image rollback is unsafe after protection has been created (#27).
 - Dismiss individual account-local notifications or all current notifications without deleting operational history. Persist dismissals, protect mutations with account-scoped CSRF and preserve new failures (#26).
 - Retry transient Gmail `messages.get` HTTP 404s after processing other messages, with two bounded delayed attempts. Distinguish metadata and RAW retrieval and log recovery without counting a sync error. A persistent 404 alone no longer marks a message absent; reconcile explicit history deletion evidence and require a verified expected archive before acknowledging absence. Preserve the original history boundary, all existing EML data, and fail-closed retention for unverified or ambiguous cases (#24).
 
