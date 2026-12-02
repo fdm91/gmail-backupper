@@ -1,5 +1,9 @@
 # Changelog
 
+## Unreleased
+
+- Retry transient Gmail `messages.get` HTTP 404s after processing other messages, with two bounded delayed attempts. Distinguish metadata and RAW retrieval and log recovery without counting a sync error. A persistent 404 alone no longer marks a message absent; reconcile explicit history deletion evidence and require a verified expected archive before acknowledging absence. Preserve the original history boundary, all existing EML data, and fail-closed retention for unverified or ambiguous cases (#24).
+
 ## 1.2.0 — release candidate; publication requires verified security gate
 
 - Docker Hub-first installation guide and four complete image-only Compose variants.

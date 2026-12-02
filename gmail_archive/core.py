@@ -40,7 +40,19 @@ class ArchiveError(RuntimeError):
 
 
 class GmailMissing(ArchiveError):
-    """Un messaggio e' scomparso durante il recupero."""
+    """Gmail HTTP 404: the requested resource was not found."""
+
+
+class SyncReadMissing(GmailMissing):
+    """A messages.get 404 during sync, not proof of remote deletion."""
+
+    def __init__(self, fmt: str):
+        self.fmt = fmt
+        super().__init__(f'Gmail HTTP 404 (messages.get format={fmt})')
+
+
+# Bounded retry only for sync reads; never for mutations or expired history.
+SYNC_404_RETRY_DELAYS = (1, 3)
 
 
 @dataclass(frozen=True)
@@ -850,11 +862,18 @@ def headers_of(raw: bytes) -> tuple[str, str]:
         return '', ''
 
 
+def sync_get(api: GmailAPI, msg_id: str, fmt: str) -> dict:
+    try:
+        return api.get(msg_id, fmt)
+    except GmailMissing:
+        raise SyncReadMissing(fmt) from None
+
+
 def process_message(db: sqlite3.Connection, cfg: Config, store: Storage, api: GmailAPI,
                     catalog: dict, run_id: int, msg_id: str, previous_catalog: dict | None = None,
                     disabled_labels: set[str] | None = None) -> None:
     old = db.execute('SELECT * FROM messages WHERE gmail_id=?', (msg_id,)).fetchone()
-    doc = api.get(msg_id, 'metadata')
+    doc = sync_get(api, msg_id, 'metadata')
     label_ids = sorted(set(doc.get('labelIds', [])))
     ms = int(doc['internalDate'])
     if ms <= 0:
@@ -904,7 +923,7 @@ def process_message(db: sqlite3.Connection, cfg: Config, store: Storage, api: Gm
         if not store.verified(old):
             use_raw = True
     if use_raw:
-        doc = api.get(msg_id, 'raw')
+        doc = sync_get(api, msg_id, 'raw')
         raw = extract_raw(doc)
         sha, size = store.save(doc, raw, catalog, old, previous_catalog)
         subject, sender = headers_of(raw)
@@ -1352,38 +1371,86 @@ def do_sync(cfg: Config, *, origin: str = 'manual', api_override=None, force_ful
                         ids = iter(sorted(changed))
                 event(db, run_id, 'INFO', 'START', f'{mode} - account autorizzato')
                 last_heartbeat = time.monotonic()
-                for msg_id in ids:
+                missing: dict[str, str] = {}
+
+                def heartbeat():
+                    nonlocal last_heartbeat
+                    if time.monotonic() - last_heartbeat >= 60:
+                        publish_health(db, cfg)
+                        last_heartbeat = time.monotonic()
+
+                def sync_one(msg_id: str):
+                    nonlocal errors
                     try:
                         process_message(db, cfg, store, api, catalog, run_id, msg_id, prev_catalog, disabled_labels)
-                    except GmailMissing:
-                        # A message can disappear between history/list and GET. Only
-                        # acknowledge it when its expected archived copy is verified.
+                    except SyncReadMissing as exc:
+                        if msg_id not in missing:
+                            event(db, run_id, 'INFO', 'GMAIL_404_RETRY',
+                                  f'Gmail HTTP 404 ({exc.fmt}); recupero da riprovare, rimozione non accertata', msg_id)
+                        missing[msg_id] = exc.fmt
+                    except Exception as exc:
+                        missing.pop(msg_id, None)
+                        errors += 1
+                        increment(db, run_id, errors=1)
+                        event(db, run_id, 'ERROR', 'SYNC_ERROR', f'{type(exc).__name__}: {str(exc)[:180]}', msg_id)
+                    else:
+                        if missing.pop(msg_id, None) is not None:
+                            event(db, run_id, 'INFO', 'GMAIL_404_RECOVERED',
+                                  'Recupero riuscito dopo HTTP 404; messaggio sincronizzato', msg_id)
+                    heartbeat()
+
+                # Finish the normal reads first. A transient 404 should not stall
+                # every successful message, and each retry starts at metadata.
+                for msg_id in ids:
+                    if msg_id in missing:
+                        continue
+                    sync_one(msg_id)
+                    if errors + len(missing) >= 30:
+                        # Bound a provider-wide failure without hiding pending IDs.
+                        for missing_id, fmt in missing.items():
+                            increment(db, run_id, errors=1)
+                            event(db, run_id, 'WARNING', 'GMAIL_MISSING',
+                                  f'Gmail HTTP 404 ({fmt}); limite di errori raggiunto, rimozione non accertata', missing_id)
+                        raise ArchiveError('Raggiunto il limite di 30 errori o recuperi pendenti per run')
+                for delay in SYNC_404_RETRY_DELAYS:
+                    if not missing:
+                        break
+                    time.sleep(delay)
+                    for msg_id in tuple(missing):
+                        sync_one(msg_id)
+
+                if missing:
+                    # Confirm only explicit deletions AFTER the original history
+                    # boundary. Never advance to the reconciliation response's
+                    # newer cursor: its additions/label changes are unprocessed.
+                    confirmed_deleted = set()
+                    try:
+                        _, confirmed_deleted, _ = api.changes(next_history)
+                    except ArchiveError:
+                        event(db, run_id, 'WARNING', 'GMAIL_HISTORY_UNAVAILABLE',
+                              'Cronologia non disponibile per confermare gli HTTP 404; nessuna rimozione dedotta')
+                    for msg_id, fmt in missing.items():
                         row = db.execute('SELECT * FROM messages WHERE gmail_id=?', (msg_id,)).fetchone()
-                        if (row is not None and int(row['local_deleted']) == 0
-                                and int(row['sync_excluded']) == 0
-                                and 'DRAFT' not in json.loads(row['labels_json'])
-                                and store.verified(row)):
+                        verified = (row is not None and int(row['local_deleted']) == 0
+                                    and int(row['sync_excluded']) == 0
+                                    and 'DRAFT' not in json.loads(row['labels_json'])
+                                    and store.verified(row))
+                        if msg_id in confirmed_deleted and verified:
                             db.execute('UPDATE messages SET remote_present=0 WHERE gmail_id=?', (msg_id,))
                             db.commit()
                             increment(db, run_id, examined=1, verified=1)
                             event(db, run_id, 'INFO', 'REMOTE_REMOVED',
-                                  'Messaggio non più su Gmail: EML locale verificato e conservato', msg_id)
+                                  'Rimozione confermata dalla cronologia Gmail; EML locale verificato e conservato', msg_id)
                         else:
                             errors += 1
                             increment(db, run_id, errors=1)
+                            status = ('rimozione confermata dalla cronologia' if msg_id in confirmed_deleted
+                                      else 'rimozione non accertata')
+                            archive = ('EML locale verificato e conservato' if verified
+                                       else 'copia locale attesa non verificata')
                             event(db, run_id, 'WARNING', 'GMAIL_MISSING',
-                                  'Messaggio rimosso mentre si sincronizzava; copia locale attesa non verificata', msg_id)
-                            if errors >= 30:
-                                raise ArchiveError('Superato il limite di 30 errori per run')
-                    except Exception as e:
-                        errors += 1
-                        increment(db, run_id, errors=1)
-                        event(db, run_id, 'ERROR', 'SYNC_ERROR', f'{type(e).__name__}: {str(e)[:180]}', msg_id)
-                        if errors >= 30:
-                            raise ArchiveError('Superato il limite di 30 errori per run') from e
-                    if time.monotonic() - last_heartbeat >= 60:
-                        publish_health(db, cfg)
-                        last_heartbeat = time.monotonic()
+                                  f'Gmail HTTP 404 persistente ({fmt}); {status}; {archive}', msg_id)
+                        heartbeat()
                 if errors:
                     raise ArchiveError(f'Sync parziale: {errors} errori; retention disabilitata per questo run')
                 if full:
