@@ -23,6 +23,8 @@ jobs:
       - run: python -m pytest -q -p no:cacheprovider tests/test_release_gate.py tests/test_candidate_summary.py tests/test_image_identity.py
       - name: Offline Gmail sync regression
         run: python -m pytest -q -p no:cacheprovider tests/test_archive.py -k '404 or ambiguous_remote_error or failed_sync_never_trashes'
+      - name: Offline cleanup and notification safety
+        run: python -m pytest -q -p no:cacheprovider tests/test_retention_safety.py
       - run: node tests/live.test.js
       - name: Gate boundary
         run: echo 'Policy regression only. The real release-security check requires the exact image audit on the designated build host.'

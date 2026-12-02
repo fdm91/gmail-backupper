@@ -50,6 +50,15 @@ class _ConfigProxy:
         return getattr(_cfg_context.get(), name)
 CFG = _ConfigProxy() if INITIAL_CFG.storage is not None else INITIAL_CFG
 init_db(INITIAL_CFG)
+# Migrate existing secondary accounts before the first web read, independently
+# of the worker startup. A broken account does not take down the primary.
+if INITIAL_CFG.storage is not None:
+    from .accounts import account_ids, account_config
+    for account_id in account_ids(INITIAL_CFG.config_source):
+        try:
+            init_db(account_config(INITIAL_CFG.config_source,account_id))
+        except (ArchiveError, OSError, sqlite3.Error, ValueError, KeyError):
+            pass
 BASE = Path(__file__).resolve().parent.parent
 TEMPLATES = Jinja2Templates(directory=str(BASE / 'templates'))
 configure_templates(TEMPLATES)
