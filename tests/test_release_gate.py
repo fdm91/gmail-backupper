@@ -122,3 +122,64 @@ def test_original_review_does_not_cover_changed_scope(scenario):
             gate.evaluate(reviewed,ROOT,scenario[1],REVISION,DIGEST,LAYERS,NOW)
     else:
         assert gate.source_scope(ROOT)==reviewed['source_scope']
+
+
+@pytest.fixture
+def exact_scenario(scenario):
+    p,r=scenario
+    # Synthetic test only: independently construct a one-record reviewed scope.
+    p['exceptions']=p['exceptions'][:1]
+    p.update(schema=2,version='1.2.0',approval='maintainer-approved-1.2.0',
+             approval_reference='synthetic test only',native_review='synthetic test only',
+             reviewed_revision=REVISION,reviewed_config_digest=DIGEST,
+             reviewed_diff_ids=LAYERS,reviewed_source_tree='e'*40,
+             reviewed_manifest_digest=None,cryptography_openssl_version='OpenSSL 4.1.1 1 Dec 2026',
+             native_wheels=[{'name':'synthetic','version':'1'}])
+    change(scenario,'image.json',lambda d:d['Metadata']['ImageConfig']['config']['Labels'].update({'org.opencontainers.image.version':'1.2.0'}))
+    change(scenario,'image.json',lambda d:d['Results'][0].update(Vulnerabilities=d['Results'][0]['Vulnerabilities'][:1]))
+    for name in ('app','worker'):
+        change(scenario,name+'-evidence.json',lambda d:d.update(version='1.2.0',native_wheels=p['native_wheels'],cryptography_openssl_version=p['cryptography_openssl_version']))
+    for name in ('volume','local','nfs','combined'):
+        (r/('compose-dockerhub-'+name+'.json')).write_bytes((r/'compose-base.json').read_bytes())
+    (r/'identity.json').write_text(json.dumps({'revision':REVISION,'version':'1.2.0',
+        'config_digest':DIGEST,'image_id':DIGEST,'diff_ids':LAYERS,
+        'source_tree':'e'*40,'source_scope':p['source_scope']}))
+    (r/'archive-identity.json').write_text(json.dumps({'engine_image_id':DIGEST,
+        'config_digest':DIGEST,'diff_ids':LAYERS,'manifest_digest':None,'index_digests':[]}))
+    p['reviewed_findings_sha256']=gate.findings_sha256(gate.read_json(r/'image.json'),gate.read_json(r/'source.json'))
+    return scenario
+
+
+def test_exact_candidate_policy(exact_scenario):
+    result=evaluate(exact_scenario)
+    assert result['status']=='PASS_WITH_SCOPED_EXCEPTIONS'
+    assert len(result['decisions'])==1
+
+
+@pytest.mark.parametrize('field,value',[
+    ('reviewed_config_digest','sha256:'+'f'*64),
+    ('reviewed_source_tree','f'*40),
+    ('reviewed_revision','f'*40),
+    ('reviewed_findings_sha256','f'*64),
+    ('approval','maintainer-approved-2026-12-01'),
+    ('cryptography_openssl_version','OpenSSL 4.0.3 29 Sep 2026'),
+])
+def test_exact_candidate_rejects_policy_drift(exact_scenario,field,value):
+    exact_scenario[0][field]=value
+    with pytest.raises(ValueError):evaluate(exact_scenario)
+
+
+def test_exact_candidate_rejects_native_drift(exact_scenario):
+    change(exact_scenario,'worker-evidence.json',lambda d:d.update(native_wheels=[]))
+    with pytest.raises(ValueError,match='Native wheel'):evaluate(exact_scenario)
+
+
+def test_exact_candidate_rejects_low_finding_drift(exact_scenario):
+    change(exact_scenario,'image.json',lambda d:d['Results'][0]['Vulnerabilities'].append(
+        {'VulnerabilityID':'CVE-2099-1111','PkgName':'apt','InstalledVersion':'3.0.4','Severity':'LOW','Status':'affected'}))
+    with pytest.raises(ValueError,match='Raw finding inventory changed'):evaluate(exact_scenario)
+
+
+def test_exact_candidate_no_unreviewed_absence(exact_scenario):
+    exact_scenario[0]['exceptions'][0]['decision']='proposed-not-affected'
+    with pytest.raises(ValueError,match='Invalid new-version exception scope'):evaluate(exact_scenario)

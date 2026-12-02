@@ -1,4 +1,4 @@
-# Runtime package versions observed in the reviewed RC1 image.
+# Runtime candidate versions; the 1.2.0 crypto/SSH upgrades require a new audit.
 # Refresh and rescan for dependency changes; this is a version lock, not a hash lock.
 annotated-doc==0.0.7
 annotated-types==0.8.0
@@ -10,7 +10,7 @@ certifi==2026.11.20
 cffi==2.1.1
 charset-normalizer==3.5.3
 click==8.5.1
-cryptography==50.0.2
+cryptography==51.0.0
 fastapi==0.165.0
 google-auth==2.63.1
 google-auth-oauthlib==1.5.0
@@ -23,7 +23,7 @@ jmespath==1.1.0
 MarkupSafe==3.0.4
 oauthlib==4.0.1
 opentelemetry-api==1.45.3
-paramiko==4.0.0
+paramiko==5.0.1
 pyasn1==0.6.5
 pyasn1_modules==0.4.2
 pycparser==3.12

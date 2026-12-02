@@ -10,6 +10,7 @@ Release candidate; source/image publication must follow the verified security pr
 - Account-local recent failed operations in a top-right notification panel.
 - Renew Google consent, or replace both OAuth Web client credentials for the existing Gmail account. The application verifies account identity and offline access, then atomically selects a new private credential generation. No archive or history reset.
 - Updated multilingual UI, documentation and regression coverage.
+- Security candidate refresh: cryptography 51.0.0 and Paramiko 5.0.1. Verify the actual embedded OpenSSL runtime and fresh findings before approval. SFTP requires modern SSH algorithms; SHA-1-only legacy servers are no longer supported.
 
 Native PST export and genuine Gmail Pub/Sub push remain open work (#19 and #20); minute polling is not push.
 

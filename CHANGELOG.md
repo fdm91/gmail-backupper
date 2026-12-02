@@ -7,6 +7,7 @@
 - Explicit label exclusion review, optional queued local deletion of the reviewed copies and persistent tombstones; no Gmail mutations.
 - Account-local recent failed operations in a top-right notification panel.
 - Explicit per-account Google consent renewal or full OAuth Web client replacement, with offline identity validation and atomic selection of a verified private credential generation; no archive reset or restart.
+- Refresh the cryptography wheel to 51.0.0 (upstream OpenSSL 4.1.1) and Paramiko to 5.0.1 to remove the known SHA-1 RSA vulnerability. Legacy SHA-1-only SSH servers are no longer supported. Verify the actual runtime and repeat the candidate audit.
 - Added regression tests; full integration and release security gate pending. Native PST export and genuine Gmail push are not yet implemented.
 
 

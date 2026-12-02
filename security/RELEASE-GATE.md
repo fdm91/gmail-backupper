@@ -8,6 +8,20 @@ The tracked 1.1.2 approval is retained as historical evidence and **cannot** aut
 
 Docker image store compatibility: the local engine Image ID may identify a classic config or a containerd OCI manifest/index. The audit verifies the saved config, exact OCI descriptor chain when required, platform, provenance and ordered diff IDs, and retains `archive-identity.json`. The Trivy report is checked against the independently hashed configuration and diff IDs, not blindly against the engine ID. A differing local ID is never accepted merely because containerd is enabled.
 
+## Approve the exact collected 1.2.0 candidate
+
+Use a separate private, explicitly approved schema-2 JSON policy only after review. The historical tracked policy stays unchanged; a policy-only approval must not cause another build or change the audited Git tree. The new policy must bind the exact revision, source tree, configuration digest, ordered diff IDs, manifest identity, source scope, package and native wheel inventory, actual embedded OpenSSL version and complete raw finding fingerprint. It must include the maintainer's explicit approval reference, separate native dependency review, conditions, record-specific decisions and an expiry no longer than 30 days. An approval for 1.1.2 is not a valid input. The gate continues to reject CRITICAL findings, secrets, blocking misconfigurations, unapproved or fixable blocking findings, incomplete evidence, drift and expired scans. A changed LOW/MEDIUM inventory also requires review. Only the previously evidenced five component-absence pairs are eligible for absence decisions, subject to fresh evidence.
+
+Evaluate the already collected image without rebuilding, from the pristine source tree of its exact revision:
+
+```bash
+python3 security/release_gate.py --source "$SOURCE" --report "$REPORT" \
+  --revision "$REV" --config-digest "$CONFIG" --layers "$REPORT/layers.json" \
+  --policy "$PRIVATE_APPROVED_POLICY"
+```
+
+The external file is not generated or accepted automatically. Review the real gate result before granting an external status. Keep the approved policy with the private report and the public redacted version-specific decisions, not in the application image. The source and image remain unchanged; a stale scan must be refreshed against those exact identities.
+
 ## Required release procedure
 
 1. Review vendor advisories and available security updates. Keep the official supported base, version lock and package inventory under review. Do not mix unstable distro packages, delete scanner metadata or apply `--ignore-unfixed`. The lock pins the reviewed 42 Python package versions (not wheel hashes); available Debian updates are still installed at build time. Any inventory drift requires re-review, including beneficial updates. The pinned base is not a permanent update strategy.

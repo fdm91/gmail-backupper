@@ -93,6 +93,7 @@ def collect(report):
             'config_digest':digest,'manifest_digest':archive['manifest_digest'],
             'scan_fresh_until_utc':deadline.isoformat(),
             'scanner_version':image['Trivy']['Version'],
+            'findings_sha256':gate.findings_sha256(image,source),
             'os':meta['OS'],'python_ssl':app['openssl_version'],
             'cryptography_openssl':app['cryptography_openssl_version'],
             'native_wheels':[{'name':item['name'],'version':item['version']} for item in app['native_wheels']],

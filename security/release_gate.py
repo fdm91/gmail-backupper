@@ -82,6 +82,57 @@ def finding_key(r, f):
     return (r.get('Class'), r.get('Type'), f.get('VulnerabilityID'), f.get('PkgName'), f.get('InstalledVersion'), f.get('Severity'), f.get('PkgPath') or '')
 
 
+def findings_sha256(image, source):
+    """Fingerprint all scanner finding identities, without including secret values."""
+    records=[]
+    for scope,report in [('image',image),('source',source)]:
+        for result in report['Results']:
+            prefix=[scope,result.get('Class'),result.get('Type'),result.get('Target')]
+            for field in ('Vulnerabilities','Misconfigurations','Secrets'):
+                for finding in result.get(field) or []:
+                    fields=['VulnerabilityID','PkgName','InstalledVersion','Severity','FixedVersion','Status','PkgPath'] if field=='Vulnerabilities' else ['ID','Severity','Status']
+                    records.append(json.dumps(prefix+[field]+[finding.get(k) or '' for k in fields],
+                                              sort_keys=True,separators=(',',':'),ensure_ascii=False))
+    return hashlib.sha256(json.dumps(sorted(records),separators=(',',':')).encode()).hexdigest()
+
+
+ABSENCE_PAIRS = {('CVE-2026-91094','dpkg'),('CVE-2026-16742','libsystemd0'),
+                 ('CVE-2026-16742','libudev1'),('CVE-2026-9538','perl-base'),
+                 ('CVE-2026-40558','perl-base')}
+
+
+def exact_candidate_policy(policy, report, revision, digest, layers):
+    from image_identity import verify_identity_record
+    require(policy['version']=='1.2.0' and policy['approval']=='maintainer-approved-1.2.0',
+            'Explicit version-specific maintainer approval required')
+    require(isinstance(policy.get('approval_reference'),str) and policy['approval_reference'].strip(),
+            'Missing maintainer approval reference')
+    require(isinstance(policy.get('conditions'),list) and policy['conditions']
+            and all(isinstance(s,str) and s.strip() for s in policy['conditions']), 'Missing review conditions')
+    require(isinstance(policy.get('native_review'),str) and policy['native_review'].strip(),
+            'Missing separate native dependency review')
+    start=instant(policy['valid_from']); end=instant(policy['expires_at'])
+    require(timedelta(0)<end-start<=timedelta(days=30), 'Invalid exception validity window')
+    identity=read_json(report/'identity.json')
+    archive=read_json(report/'archive-identity.json')
+    verify_identity_record(identity,archive)
+    require(identity['revision']==revision==policy['reviewed_revision']
+            and identity['version']==policy['version']
+            and identity['config_digest']==digest==policy['reviewed_config_digest']
+            and identity['diff_ids']==layers==policy['reviewed_diff_ids']
+            and identity['source_tree']==policy['reviewed_source_tree']
+            and identity['source_scope']==policy['source_scope']
+            and archive['manifest_digest']==policy['reviewed_manifest_digest'],
+            'Exact reviewed candidate identity mismatch')
+    require(re.fullmatch(r'[0-9a-f]{40}',identity['source_tree']), 'Invalid reviewed source tree')
+    require(isinstance(policy.get('native_wheels'),list) and policy['native_wheels'],
+            'Missing reviewed native inventory')
+    require(isinstance(policy.get('cryptography_openssl_version'),str)
+            and re.fullmatch(r'OpenSSL 4\.1\.[0-9]+ .+',policy['cryptography_openssl_version'])
+            and int(policy['cryptography_openssl_version'].split()[1].split('.')[2])>=1,
+            'Patched cryptography OpenSSL runtime not established')
+
+
 def evidence_ok(e, policy):
     require(e['version'] == policy['version'], 'Runtime version mismatch')
     require(e['uid'] == [10001]*4, 'Runtime UID/GID drift')
@@ -94,6 +145,8 @@ def evidence_ok(e, policy):
     require(e['changeset_exposed'] is False and e['ordinary_query']==1, 'SQLite API/test drift')
     require(e['sqlite_version']==policy['sqlite_version'] and e['openssl_version']==policy['openssl_version'] and e['urllib3_version']=='2.8.0','Runtime library version drift')
     require(sorted([normalized_name(n),v] for n,v in e['python_packages'])==policy['inventory']['python-pkg'], 'Actual Python inventory differs from reviewed inventory')
+    if policy['schema']==2:
+        require(e['cryptography_openssl_version']==policy['cryptography_openssl_version'] and e['native_wheels']==policy['native_wheels'], 'Native wheel inventory or OpenSSL runtime changed')
     # Do not mark the compiled SQLite features absent. The risk is explicitly accepted.
     require(set(e['absence'])=={'systemd-homed','Archive::Tar','dpkg-source','Net::FTP'} and all(v is True for v in e['absence'].values()), 'Absence evidence incomplete')
 
@@ -118,11 +171,14 @@ def compose_ok(c):
 def evaluate(policy, root, report, revision, digest, layers, now=None):
     now=now or datetime.now(timezone.utc)
     report=Path(report)
-    require(policy['schema']==1, 'Unknown policy schema')
-    if policy['exceptions']:
-        require(policy['version']=='1.1.2' and policy['approval']=='maintainer-approved-2026-12-01', 'Exceptions are restricted to reviewed 1.1.2')
+    require(policy['schema'] in (1,2), 'Unknown policy schema')
+    if policy['schema']==1:
+        if policy['exceptions']:
+            require(policy['version']=='1.1.2' and policy['approval']=='maintainer-approved-2026-12-01', 'Exceptions are restricted to reviewed 1.1.2')
+        else:
+            require(policy['approval']=='no-exceptions','Unknown approval')
     else:
-        require(policy['approval']=='no-exceptions','Unknown approval')
+        exact_candidate_policy(policy,report,revision,digest,layers)
     require(instant(policy['valid_from']) <= now < instant(policy['expires_at']), 'Risk acceptance has expired or is not effective')
     require(re.fullmatch(r'[0-9a-f]{40}',revision) and re.fullmatch(r'sha256:[0-9a-f]{64}',digest), 'Invalid release identity')
     require(source_scope(root)==policy['source_scope'], 'Reviewed runtime/test/validation source scope changed')
@@ -158,7 +214,15 @@ def evaluate(policy, root, report, revision, digest, layers, now=None):
     for p in configs: compose_ok(read_json(p))
     entries={tuple(e['key']):e for e in policy['exceptions']}
     require(len(entries)==len(policy['exceptions']), 'Duplicate exception scope')
-    require(not entries or Counter(e['decision'] for e in entries.values())=={'accepted-residual':57,'proposed-not-affected':5}, 'Invalid exception scope')
+    if policy['schema']==1:
+        require(not entries or Counter(e['decision'] for e in entries.values())=={'accepted-residual':57,'proposed-not-affected':5}, 'Invalid exception scope')
+    else:
+        require(all(len(k)==7 and k[0]=='os-pkgs' and k[1]=='debian'
+                    and k[5] in {'HIGH','UNKNOWN'} and not k[6]
+                    and e['decision'] in ('accepted-residual','proposed-not-affected')
+                    and isinstance(e.get('reason'),str) and e['reason'].strip()
+                    and (e['decision']!='proposed-not-affected' or (k[2],k[3]) in ABSENCE_PAIRS)
+                    for k,e in entries.items()), 'Invalid new-version exception scope')
     reviewed_pairs={(k[2],k[3]) for k in entries}
     counts=Counter(); decisions=[]; seen=set()
     # Cross-check package-file inventory as well as runtime probes before a not-affected decision.
@@ -193,6 +257,10 @@ def evaluate(policy, root, report, revision, digest, layers, now=None):
                         decisions.append({'key':list(key),'decision':'not-affected-component-absence' if e['decision']=='proposed-not-affected' else 'accepted-residual','reason':e['reason']})
                     else:
                         require(sev not in BLOCKING, 'Blocking misconfiguration: '+str(f.get('ID')))
+    if policy['schema']==2:
+        require(seen==set(entries), 'Reviewed blocking inventory changed')
+        require(findings_sha256(data,source)==policy['reviewed_findings_sha256'],
+                'Raw finding inventory changed; new review required')
     # A missing approved record can indicate an updated DB; never add an exclusion for a missing finding.
     return {'status':'PASS_WITH_SCOPED_EXCEPTIONS' if decisions else 'PASS', 'version':policy['version'], 'revision':revision,
             'config_digest':digest,'checked_at':now.isoformat(),'expires_at':policy['expires_at'],
@@ -205,11 +273,21 @@ def main():
     p=argparse.ArgumentParser(description=__doc__)
     p.add_argument('--source',required=True,type=Path);p.add_argument('--report',required=True,type=Path)
     p.add_argument('--revision',required=True);p.add_argument('--config-digest',required=True);p.add_argument('--layers',required=True,type=Path)
+    p.add_argument('--policy',type=Path,help='External, separately approved exact-candidate policy (schema 2 only)')
     a=p.parse_args(); out=a.report/'gate.json'
     # Never leave a stale PASS after a failed rerun.
     out.unlink(missing_ok=True)
     try:
-        result=evaluate(read_json(a.source/'security/approved-risk.json'),a.source,a.report,a.revision,a.config_digest,read_json(a.layers))
+        policy_path=a.policy or (a.source/'security/approved-risk.json')
+        policy=read_json(policy_path)
+        require(policy['schema']==(2 if a.policy else 1),'Incorrect policy source or schema')
+        result=evaluate(policy,a.source,a.report,a.revision,a.config_digest,read_json(a.layers))
+        result['policy_sha256']=sha256(policy_path)
+        if policy['schema']==2:
+            result['reviewed_source_tree']=policy['reviewed_source_tree']
+            result['reviewed_manifest_digest']=policy['reviewed_manifest_digest']
+            result['reviewed_findings_sha256']=policy['reviewed_findings_sha256']
+            result['evidence_sha256'].update({name:sha256(a.report/name) for name in ('identity.json','archive-identity.json')})
         out.write_text(json.dumps(result,indent=2,sort_keys=True)+'\n')
         print(result['status'], 'record dispositions:',dict(Counter(x['decision'] for x in result['decisions'])))
         print('Raw findings:',json.dumps(result['raw_counts'],sort_keys=True))
