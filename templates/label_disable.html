@@ -10,6 +10,7 @@
     <input type="hidden" name="decision" value="keep">
     <button class="btn primary" type="submit">{{tr("Escludi e conserva le copie")}}</button>
   </form>
+  {% if label.protected %}<p class="muted">{{label.protected}} {{tr("copie protette: non eliminabili")}}</p>{% endif %}
   {% if label.count %}
   <form class="setup-form" method="post" action="{{account_prefix|default('')}}/labels/{{label.id|urlencode}}/toggle">
     <input type="hidden" name="token" value="{{csrf}}">

@@ -596,7 +596,7 @@ def dashboard(request: Request):
         queued = db.execute("SELECT count(*) FROM requests WHERE state IN ('QUEUED','RUNNING')").fetchone()[0]
         errors = db.execute("SELECT * FROM events WHERE level IN ('ERROR','WARNING') ORDER BY id DESC LIMIT 6").fetchall()
     return page(request, 'dashboard.html', recent=recent, metrics=m, errors=errors,
-                queued=queued, retention=CFG.enable_retention, storage=(CFG.storage['kind'].upper() if CFG.storage else CFG.archive_root))
+                queued=queued, retention=bool(CFG.enable_retention or CFG.cleanup_days), storage=(CFG.storage['kind'].upper() if CFG.storage else CFG.archive_root))
 
 
 @app.post('/sync')
@@ -753,7 +753,7 @@ def messages(request: Request, q: str = '', p: int = 1, view: str = 'archived'):
                          'labels': ', '.join(catalog.get(x, {}).get('name', x) for x in json.loads(msg['labels_json'])),
                          'present': msg['remote_present'], 'trashed': bool(msg['trashed_at']),
                          'deleted': int(msg['local_deleted']), 'excluded': bool(msg['sync_excluded']),
-                         'sha': msg['sha256']})
+                         'protected': msg['retention_protected_at'] is not None, 'sha': msg['sha256']})
     return page(request, 'messages.html', messages=friendly, q=q, view=view, p=page_num,
                 pages=max(1, (count + 99)//100), count=count, notice=request.query_params.get('notice', ''),
                 error=request.query_params.get('error', ''), batch_count=request.query_params.get('count', ''))
@@ -850,7 +850,7 @@ def message_detail(request: Request, msg_id: str):
             'labels': [catalog.get(x, {}).get('name', x) for x in json.loads(row['labels_json'])],
             'present': bool(row['remote_present']), 'trashed': bool(row['trashed_at']),
             'deleted': int(row['local_deleted']), 'deleted_at': row['local_deleted_at'],
-            'excluded': bool(row['sync_excluded']), 'remote': remote,
+            'excluded': bool(row['sync_excluded']), 'protected': row['retention_protected_at'] is not None, 'remote': remote,
             'restored': dict(latest_restore) if latest_restore else None, **content}
     return page(request, 'message_detail.html', message=item,
                 notice=request.query_params.get('notice', ''), error=request.query_params.get('error', ''))
@@ -887,10 +887,15 @@ def delete_message_local(request: Request, msg_id: str, token: str = Form(...), 
     except ArchiveError:
         return RedirectResponse('/messages?view=archived', status_code=303)
     with contextlib.closing(connection(CFG)) as db:
-        row = db.execute('SELECT local_deleted,sync_excluded FROM messages WHERE gmail_id=?', (msg_id,)).fetchone()
+        row = db.execute('SELECT local_deleted,sync_excluded,retention_protected_at FROM messages WHERE gmail_id=?', (msg_id,)).fetchone()
+    if row is not None and row['retention_protected_at'] is not None:
+        return RedirectResponse(f'/messages/{msg_id}?error=protected', status_code=303)
     if row is None or int(row['local_deleted']) != 0 or int(row['sync_excluded']) != 0:
         return RedirectResponse(f'/messages/{msg_id}?error=blocked', status_code=303)
-    accepted, request_id = request_sync(CFG, reason=f'local-delete:{msg_id}')
+    try:
+        accepted, request_id = request_sync(CFG, reason=f'local-delete:{msg_id}')
+    except ArchiveError:
+        return RedirectResponse(f'/messages/{msg_id}?error=blocked', status_code=303)
     if not accepted:
         return RedirectResponse(f'/messages/{msg_id}?error=queued', status_code=303)
     return RedirectResponse(f'/messages/{msg_id}?notice=delete-queued&id={request_id}', status_code=303)
@@ -948,6 +953,7 @@ def settings_page(request:Request):
     discard_expired_renewal(CFG)
     oauth_origin=public_origin()
     return page(request,'settings.html',oauth_origin=oauth_origin,oauth_available=request.headers.get('host','').lower()==urlsplit(oauth_origin).netloc.lower(),storage=storage_public(CFG.storage),auth='key' if CFG.storage.get('private_key') else 'password',
+                cleanup_days=CFG.cleanup_days, cleanup_batch=CFG.max_trash_per_run,
                 run_at=CFG.run_at,timezone=CFG.timezone,schedule_enabled=CFG.schedule_enabled,schedule_mode=CFG.schedule_mode,schedule_weekday=CFG.schedule_weekday,schedule_monthday=CFG.schedule_monthday,saved=request.query_params.get('saved')=='1',error='')
 
 
@@ -971,9 +977,23 @@ async def settings_save(request:Request):
     except (ArchiveError,OSError,ValueError,KeyError,ImportError) as e:
         oauth_origin=public_origin()
         return page(request,'settings.html',oauth_origin=oauth_origin,oauth_available=request.headers.get('host','').lower()==urlsplit(oauth_origin).netloc.lower(),storage=storage_public(CFG.storage),auth='key' if CFG.storage.get('private_key') else 'password',
+                    cleanup_days=CFG.cleanup_days, cleanup_batch=CFG.max_trash_per_run,
                     run_at=CFG.run_at,timezone=CFG.timezone,schedule_enabled=CFG.schedule_enabled,schedule_mode=CFG.schedule_mode,schedule_weekday=CFG.schedule_weekday,schedule_monthday=CFG.schedule_monthday,saved=False,
                     error=str(e) if isinstance(e,ArchiveError) else 'Modifica non applicata. Controlla destinazione, permessi e credenziali.')
     return RedirectResponse('/settings?saved=1',303)
+
+
+@app.post('/settings/cleanup')
+def save_cleanup(request: Request, token: str = Form(...), enabled: str = Form(''),
+                 days: str = Form('365'), batch: str = Form('10'), confirm: str = Form('')):
+    if not authorized(request) or INITIAL_CFG.storage is None or not validate_csrf(request, token):
+        return bad_request()
+    from .retention import save_cleanup_policy
+    try:
+        save_cleanup_policy(CFG, enabled, days, batch, confirm)
+    except (ArchiveError, OSError, ValueError, sqlite3.Error):
+        return RedirectResponse('/settings?cleanup=blocked', 303)
+    return RedirectResponse('/settings?cleanup=saved', 303)
 
 
 @app.post('/settings/oauth/start')

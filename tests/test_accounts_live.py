@@ -197,7 +197,7 @@ def test_notification_dismissal_is_account_scoped(instance):
             assert run == 1
             core.finish_run(db, run, 'FAILED', 'synthetic')
     first = csrf(client.get('/'))
-    second = csrf(client.get(prefix + '/'))
+    second = re.search(r'action="'+prefix+r'/notifications/dismiss">\s*<input[^>]*value="([^"]+)"',client.get(prefix + '/').text).group(1)
     assert first != second
     assert client.post(prefix + '/notifications/dismiss', data={
         'token':first,'kind':'all'}, follow_redirects=False).status_code == 403
@@ -210,3 +210,27 @@ def test_notification_dismissal_is_account_scoped(instance):
     assert recent_failures(primary)['count'] == 1
     assert 'Nessuna operazione in errore' in client.get(prefix + '/').text
     assert 'Elimina tutte' in client.get('/').text
+
+def test_cleanup_policy_requires_consent_and_is_account_scoped(instance):
+    client, path, _, _ = instance
+    primary = account_config(path)
+    key = add_account(client, path)
+    prefix = '/a/' + key
+    other = account_config(path, key)
+    assert primary.cleanup_days == other.cleanup_days == 0
+    page = client.get(prefix + '/settings')
+    token = re.search(r'action="'+prefix+r'/settings/cleanup">\s*<input[^>]*value="([^"]+)"',page.text).group(1)
+    form = {'token':token,'enabled':'1','days':'90','batch':'20'}
+    denied = client.post(prefix + '/settings/cleanup',data=form,follow_redirects=False)
+    assert denied.headers['location'] == prefix + '/settings?cleanup=blocked'
+    assert account_config(path,key).cleanup_days == 0
+    wrong = client.post('/settings/cleanup',data={**form,'confirm':'protect-local-and-trash'},follow_redirects=False)
+    assert wrong.status_code == 403
+    result = client.post(prefix+'/settings/cleanup',data={**form,'confirm':'protect-local-and-trash'},follow_redirects=False)
+    assert result.headers['location'] == prefix+'/settings?cleanup=saved'
+    assert account_config(path).cleanup_days == 0
+    assert account_config(path,key).cleanup_days == 90
+    assert account_config(path,key).max_trash_per_run == 20
+    disabled = client.post(prefix+'/settings/cleanup',data={'token':token},follow_redirects=False)
+    assert disabled.headers['location'] == prefix+'/settings?cleanup=saved'
+    assert account_config(path,key).cleanup_days == 0

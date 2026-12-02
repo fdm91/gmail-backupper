@@ -2311,5 +2311,90 @@
     "en": "Dismiss notification",
     "es": "Eliminar notificación",
     "fr": "Effacer la notification"
+  },
+  "Pulizia automatica Gmail": {
+    "en": "Automatic Gmail cleanup",
+    "es": "Limpieza automática de Gmail",
+    "fr": "Nettoyage automatique de Gmail"
+  },
+  "Regola di pulizia salvata per questa casella.": {
+    "en": "Cleanup rule saved for this mailbox.",
+    "es": "Regla de limpieza guardada para este buzón.",
+    "fr": "Règle de nettoyage enregistrée pour cette boîte."
+  },
+  "Regola di pulizia non applicata: controlla i limiti, la conferma e le operazioni in corso.": {
+    "en": "Cleanup rule not applied: check limits, confirmation and active operations.",
+    "es": "Regla no aplicada: revisa los límites, la confirmación y las operaciones activas.",
+    "fr": "Règle non appliquée : vérifiez les limites, la confirmation et les opérations actives."
+  },
+  "Facoltativa e disattivata per impostazione predefinita. Dopo un backup riuscito, sposta nel Cestino Gmail solo messaggi più vecchi del limite, con EML verificato localmente e confrontato con Gmail. Gmail può svuotare il Cestino dopo 30 giorni.": {
+    "en": "Optional and off by default. After a successful backup, move only messages older than the limit to Gmail Trash after verifying their local EML against Gmail. Gmail may empty Trash after 30 days.",
+    "es": "Opcional y desactivada por defecto. Tras una copia correcta, mueve a la Papelera de Gmail solo mensajes anteriores al límite, con EML local verificado y comparado con Gmail. Gmail puede vaciar la Papelera después de 30 días.",
+    "fr": "Facultatif et désactivé par défaut. Après une sauvegarde réussie, place uniquement les messages antérieurs à la limite dans la corbeille Gmail, après vérification de leur EML local avec Gmail. Gmail peut vider la corbeille après 30 jours."
+  },
+  "Protezione permanente delle copie locali": {
+    "en": "Permanent protection of local copies",
+    "es": "Protección permanente de las copias locales",
+    "fr": "Protection permanente des copies locales"
+  },
+  "Prima di spostare ogni messaggio nel Cestino, la copia locale viene protetta contro qualsiasi eliminazione dall'applicazione. La protezione resta anche disattivando la pulizia o ripristinando il messaggio. Mantieni backup indipendenti di archivio e database; non tornare a versioni che non rispettano la protezione.": {
+    "en": "Before moving each message to Trash, its local copy is protected from deletion by the application. Protection persists if cleanup is disabled or the message is restored. Keep independent archive and database backups; do not downgrade to versions that lack this protection.",
+    "es": "Antes de mover cada mensaje a la Papelera, su copia local queda protegida contra la eliminación desde la aplicación. La protección permanece al desactivar la limpieza o restaurar el mensaje. Mantén copias independientes del archivo y la base de datos; no vuelvas a versiones sin esta protección.",
+    "fr": "Avant de déplacer chaque message vers la corbeille, sa copie locale est protégée contre la suppression par l'application. La protection persiste après désactivation du nettoyage ou restauration du message. Conservez des sauvegardes indépendantes de l'archive et de la base ; ne revenez pas à une version dépourvue de cette protection."
+  },
+  "Abilita pulizia automatica per questa casella": {
+    "en": "Enable automatic cleanup for this mailbox",
+    "es": "Activar limpieza automática para este buzón",
+    "fr": "Activer le nettoyage automatique pour cette boîte"
+  },
+  "Messaggi più vecchi di (giorni)": {
+    "en": "Messages older than (days)",
+    "es": "Mensajes con más de (días)",
+    "fr": "Messages de plus de (jours)"
+  },
+  "Massimo messaggi per operazione": {
+    "en": "Maximum messages per operation",
+    "es": "Máximo de mensajes por operación",
+    "fr": "Maximum de messages par opération"
+  },
+  "Autorizzo lo spostamento nel Cestino Gmail e la protezione permanente delle relative copie locali": {
+    "en": "I authorize moving messages to Gmail Trash and permanently protecting their local copies",
+    "es": "Autorizo mover mensajes a la Papelera de Gmail y proteger permanentemente sus copias locales",
+    "fr": "J'autorise le déplacement vers la corbeille Gmail et la protection permanente des copies locales"
+  },
+  "Salva regola di pulizia": {
+    "en": "Save cleanup rule",
+    "es": "Guardar regla de limpieza",
+    "fr": "Enregistrer la règle de nettoyage"
+  },
+  "Sono escluse bozze, spam, Cestino, etichette protette o disabilitate e messaggi ripristinati. Sono richiesti inventari completi e controlli di integrità. Nessuna cancellazione permanente diretta su Gmail.": {
+    "en": "Drafts, spam, Trash, protected or disabled labels and restored messages are excluded. Full inventories and integrity checks are required. No direct permanent deletion on Gmail.",
+    "es": "Se excluyen borradores, spam, Papelera, etiquetas protegidas o desactivadas y mensajes restaurados. Se requieren inventarios completos y controles de integridad. Sin eliminación permanente directa en Gmail.",
+    "fr": "Les brouillons, spams, la corbeille, les libellés protégés ou désactivés et les messages restaurés sont exclus. Des inventaires complets et des contrôles d'intégrité sont requis. Aucune suppression permanente directe sur Gmail."
+  },
+  "copie protette: non eliminabili": {
+    "en": "protected copies: cannot be deleted",
+    "es": "copias protegidas: no eliminables",
+    "fr": "copies protégées : non supprimables"
+  },
+  "Copia protetta dalla pulizia Gmail": {
+    "en": "Copy protected by Gmail cleanup",
+    "es": "Copia protegida por limpieza de Gmail",
+    "fr": "Copie protégée par le nettoyage Gmail"
+  },
+  "Protetta": {
+    "en": "Protected",
+    "es": "Protegida",
+    "fr": "Protégée"
+  },
+  "Copia protetta dalla pulizia Gmail: eliminazione vietata": {
+    "en": "Copy protected by Gmail cleanup: deletion forbidden",
+    "es": "Copia protegida por limpieza de Gmail: eliminación prohibida",
+    "fr": "Copie protégée par le nettoyage Gmail : suppression interdite"
+  },
+  "Questa copia non può essere eliminata dall'applicazione.": {
+    "en": "This copy cannot be deleted by the application.",
+    "es": "Esta copia no se puede eliminar desde la aplicación.",
+    "fr": "Cette copie ne peut pas être supprimée par l'application."
   }
 }

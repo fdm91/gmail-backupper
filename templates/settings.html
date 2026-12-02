@@ -13,9 +13,23 @@
     <input type="hidden" name="token" value="{{csrf}}">
     {{storage_fields(storage,auth)}}
     {{schedule_fields(run_at,timezone,schedule_enabled,schedule_mode|default('daily'),schedule_weekday|default(0),schedule_monthday|default(1))}}
-    <fieldset class="setup-fields"><legend>{{ tr("Cancellazione automatica da Gmail") }}</legend><p>{{ tr("Disattivata in questa versione.") }}</p></fieldset>
     <button class="btn primary">{{ tr("Verifica e salva") }}</button>
   </form>
+</section>
+<section class="panel setup-panel">
+  <h2>{{tr("Pulizia automatica Gmail")}}</h2>
+  {% if request.query_params.get('cleanup') == 'saved' %}<div class="alert success">{{tr("Regola di pulizia salvata per questa casella.")}}</div>{% elif request.query_params.get('cleanup') == 'blocked' %}<div class="alert danger">{{tr("Regola di pulizia non applicata: controlla i limiti, la conferma e le operazioni in corso.")}}</div>{% endif %}
+  <p>{{tr("Facoltativa e disattivata per impostazione predefinita. Dopo un backup riuscito, sposta nel Cestino Gmail solo messaggi più vecchi del limite, con EML verificato localmente e confrontato con Gmail. Gmail può svuotare il Cestino dopo 30 giorni.")}}</p>
+  <div class="danger-zone"><strong>{{tr("Protezione permanente delle copie locali")}}</strong><p>{{tr("Prima di spostare ogni messaggio nel Cestino, la copia locale viene protetta contro qualsiasi eliminazione dall'applicazione. La protezione resta anche disattivando la pulizia o ripristinando il messaggio. Mantieni backup indipendenti di archivio e database; non tornare a versioni che non rispettano la protezione.")}}</p></div>
+  <form method="post" class="setup-form" action="{{account_prefix|default('')}}/settings/cleanup">
+    <input type="hidden" name="token" value="{{csrf}}">
+    <label class="setup-check"><input type="checkbox" name="enabled" value="1" {% if cleanup_days %}checked{% endif %}>{{tr("Abilita pulizia automatica per questa casella")}}</label>
+    <label>{{tr("Messaggi più vecchi di (giorni)")}}<input type="number" name="days" min="1" max="36500" value="{{cleanup_days or 365}}" required></label>
+    <label>{{tr("Massimo messaggi per operazione")}}<input type="number" name="batch" min="1" max="2000" value="{{cleanup_batch or 10}}" required></label>
+    <label class="setup-check"><input type="checkbox" name="confirm" value="protect-local-and-trash">{{tr("Autorizzo lo spostamento nel Cestino Gmail e la protezione permanente delle relative copie locali")}}</label>
+    <button class="btn primary" type="submit">{{tr("Salva regola di pulizia")}}</button>
+  </form>
+  <p class="muted">{{tr("Sono escluse bozze, spam, Cestino, etichette protette o disabilitate e messaggi ripristinati. Sono richiesti inventari completi e controlli di integrità. Nessuna cancellazione permanente diretta su Gmail.")}}</p>
 </section>
 <section class="panel setup-panel">
   <h2>{{ tr("Autorizzazione Google") }}</h2>
