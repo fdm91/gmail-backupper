@@ -1,7 +1,15 @@
-<details class="notification-picker" id="gb-notifications">
+<details class="notification-picker" id="gb-notifications"{% if request.query_params.get('notifications') == 'open' %} open{% endif %}>
   <summary aria-label="{{tr('Notifiche operazioni')}}"><span aria-hidden="true">&#128276;</span><span>{{tr("Notifiche")}}</span>{% if failures and failures.count %}<b class="notification-count">{{failures.count}}</b>{% endif %}</summary>
   <section class="notification-list">
-    <strong>{{tr("Operazioni in errore")}}</strong>
+    <div class="notification-heading"><strong>{{tr("Operazioni in errore")}}</strong>
+    {% if failures and failures.count %}
+    <form method="post" action="{{account_prefix|default('')}}/notifications/dismiss">
+      <input type="hidden" name="token" value="{{csrf}}">
+      <input type="hidden" name="kind" value="all">
+      <input type="hidden" name="return_to" value="{{request.url.path}}">
+      <button class="notification-action" type="submit">{{tr("Elimina tutte")}}</button>
+    </form>
+    {% endif %}</div>
     {% if failures is none %}
       <p class="muted">{{tr("Notifiche non disponibili")}}</p>
     {% elif not failures['items'] %}
@@ -9,10 +17,17 @@
     {% else %}
       <p class="muted">{{tr("Ultime 20 operazioni nello storico dell'account")}} ({{failures.count}})</p>
       {% for failure in failures['items'] %}
-      <div class="notification-entry">
+      <div class="notification-entry"><div class="notification-content">
         {% if failure.run_id %}<a href="{{account_prefix|default('')}}/runs/{{failure.run_id}}">{{tr(failure.operation)}} #{{failure.id}}</a>{% else %}<strong>{{tr(failure.operation)}} · {{tr("Richiesta")}} #{{failure.id}}</strong>{% endif %}
         <small>{% if failure.kind == 'request' %}{{tr("Accodata il")}} {% endif %}{{failure.stamp|fmtdate}}</small>
       </div>
+      <form method="post" action="{{account_prefix|default('')}}/notifications/dismiss">
+        <input type="hidden" name="token" value="{{csrf}}">
+        <input type="hidden" name="kind" value="{{failure.kind}}">
+        <input type="hidden" name="failure_id" value="{{failure.id}}">
+        <input type="hidden" name="return_to" value="{{request.url.path}}">
+        <button class="notification-close" type="submit" aria-label="{{tr('Elimina notifica')}} #{{failure.id}}" title="{{tr('Elimina notifica')}}">×</button>
+      </form></div>
       {% endfor %}
     {% endif %}
     <a href="{{account_prefix|default('')}}/runs">{{tr("Storico")}}</a>

@@ -2301,5 +2301,15 @@
     "en": "Do not revoke the previous client until renewal and a test synchronization have succeeded. Other accounts may share it.",
     "es": "No revoques el cliente anterior hasta que la renovación y una sincronización de prueba hayan finalizado correctamente. Puede estar compartido con otras cuentas.",
     "fr": "Ne révoquez pas l’ancien client avant la réussite du renouvellement et d’une synchronisation de test. Il peut être partagé avec d’autres comptes."
+  },
+  "Elimina tutte": {
+    "en": "Clear all",
+    "es": "Eliminar todas",
+    "fr": "Tout effacer"
+  },
+  "Elimina notifica": {
+    "en": "Dismiss notification",
+    "es": "Eliminar notificación",
+    "fr": "Effacer la notification"
   }
 }

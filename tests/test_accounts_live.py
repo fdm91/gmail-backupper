@@ -183,3 +183,30 @@ def test_failed_new_account_oauth_never_registers(instance):
     assert not list(account_ids(path)) and not (root/'second').exists()
     assert path.read_bytes()==primary and (root/'mail'/storage.MARKER).read_bytes()==marker
     assert not (path.parent/'account-add.pending.json').exists()
+
+def test_notification_dismissal_is_account_scoped(instance):
+    from gmail_archive.notifications import recent_failures
+    client, path, _, _ = instance
+    primary = account_config(path)
+    key = add_account(client, path)
+    prefix = '/a/' + key
+    other = account_config(path, key)
+    for cfg in (primary, other):
+        with contextlib.closing(core.connection(cfg)) as db:
+            run = core.start_run(db, 'manual', 'FULL')
+            assert run == 1
+            core.finish_run(db, run, 'FAILED', 'synthetic')
+    first = csrf(client.get('/'))
+    second = csrf(client.get(prefix + '/'))
+    assert first != second
+    assert client.post(prefix + '/notifications/dismiss', data={
+        'token':first,'kind':'all'}, follow_redirects=False).status_code == 403
+    response = client.get(prefix + '/')
+    assert 'Elimina tutte' in response.text and 'Elimina notifica' in response.text
+    result = client.post(prefix + '/notifications/dismiss', data={
+        'token':second,'kind':'run','failure_id':'1','return_to':'//evil.example'}, follow_redirects=False)
+    assert result.headers['location'] == prefix + '/runs?notifications=open'
+    assert recent_failures(other)['count'] == 0
+    assert recent_failures(primary)['count'] == 1
+    assert 'Nessuna operazione in errore' in client.get(prefix + '/').text
+    assert 'Elimina tutte' in client.get('/').text

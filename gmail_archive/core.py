@@ -216,6 +216,12 @@ def init_db(cfg: Config) -> None:
                 reason TEXT NOT NULL, state TEXT NOT NULL DEFAULT 'QUEUED',
                 run_id INTEGER
             );
+            CREATE TABLE IF NOT EXISTS notification_dismissals (
+                kind TEXT NOT NULL CHECK(kind IN ('run','request')),
+                failure_id INTEGER NOT NULL,
+                dismissed_at INTEGER NOT NULL,
+                PRIMARY KEY(kind,failure_id)
+            );
             CREATE TABLE IF NOT EXISTS label_prefs (
                 label_id TEXT PRIMARY KEY,
                 name TEXT NOT NULL,
@@ -320,6 +326,9 @@ def prune_logs(db: sqlite3.Connection, days: int = 15) -> None:
     db.execute('DELETE FROM request_items WHERE request_id IN (SELECT id FROM requests WHERE requested_at < ? AND state NOT IN (\'QUEUED\',\'RUNNING\'))', (cutoff,))
     db.execute('DELETE FROM requests WHERE requested_at < ? AND state NOT IN (\'QUEUED\',\'RUNNING\')', (cutoff,))
     db.execute('DELETE FROM runs WHERE started_at < ?', (cutoff,))
+    db.execute("""DELETE FROM notification_dismissals WHERE
+        (kind='run' AND NOT EXISTS (SELECT 1 FROM runs WHERE id=failure_id)) OR
+        (kind='request' AND NOT EXISTS (SELECT 1 FROM requests WHERE id=failure_id))""")
     db.commit()
 
 

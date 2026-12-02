@@ -680,6 +680,23 @@ def toggle_label(request: Request, label_id: str, token: str = Form(...),
     return RedirectResponse('/labels?notice=enabled', status_code=303)
 
 
+@app.post('/notifications/dismiss')
+def dismiss_notification(request: Request, token: str = Form(...), kind: str = Form(...),
+                         failure_id: int = Form(0), return_to: str = Form('/runs')):
+    if not authorized(request) or not validate_csrf(request, token):
+        return bad_request()
+    from .notifications import dismiss
+    try:
+        dismiss(CFG, kind, failure_id)
+    except (ArchiveError, sqlite3.Error):
+        return bad_request()
+    # The outer account router adds the current account prefix to this redirect.
+    # Never trust a browser-supplied host, query, account prefix or arbitrary URL.
+    if not re.fullmatch(r'/(?:runs(?:/[0-9]+)?|messages(?:/[a-zA-Z0-9_-]{4,128})?|labels(?:/[a-zA-Z0-9_-]{4,128}/disable)?|settings|accounts|security)?', return_to):
+        return_to = '/runs'
+    return RedirectResponse(return_to + '?notifications=open', status_code=303)
+
+
 @app.get('/runs', response_class=HTMLResponse)
 def runs(request: Request):
     if not authorized(request):
