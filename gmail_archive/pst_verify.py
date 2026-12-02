@@ -40,6 +40,7 @@ def verify(directory, plan, nonce):
     db = sqlite3.connect(plan)
     try:
         # Keep the independent readback plan disk-backed even for huge mailboxes.
+        db.execute('CREATE INDEX IF NOT EXISTS ix_meta ON expected(meta_sha,meta_size)')
         db.execute('UPDATE expected SET seen=0')
         found = 0
         parts = sorted(directory.glob('*.pst'))
@@ -59,22 +60,33 @@ def verify(directory, plan, nonce):
                     originals = {}
                     for i in range(message.get_number_of_attachments()):
                         attachment = message.get_attachment(i)
-                        name = attachment.get_long_filename() or ''
-                        if not name.startswith(prefix):
+                        getter=getattr(attachment,'get_long_filename',None)
+                        name=getter() if getter is not None else getattr(attachment,'long_filename',None)
+                        if name and not name.startswith(prefix):
                             continue
-                        if name in originals:
+                        if name and name in originals:
                             raise ValueError('Duplicate verification attachment')
-                        originals[name] = attachment_digest(attachment)
-                    if len(originals) != 2:
-                        raise ValueError('Original MIME and metadata not found')
-                    eml = [name for name in originals if name.endswith('.eml')]
-                    if len(eml) != 1:
-                        raise ValueError('Invalid original attachment')
-                    msg_id = eml[0][len(prefix):-4]
-                    metadata = prefix + msg_id + '.json'
-                    expected = db.execute('SELECT raw_sha,raw_size,meta_sha,meta_size,folder,seen FROM expected WHERE gmail_id=?',(msg_id,)).fetchone()
-                    if (expected is None or expected[5] or folder != expected[4] or
-                        originals[eml[0]] != expected[:2] or originals.get(metadata) != expected[2:4]):
+                        # Some older libpff Python bindings do not expose the
+                        # attachment name. Match exact metadata bytes instead.
+                        originals[name or ('unnamed:'+str(i))]=attachment_digest(attachment)
+                    matches=[]
+                    for key,(digest,size) in originals.items():
+                        expected=db.execute("""SELECT gmail_id,raw_sha,raw_size,meta_sha,meta_size,folder,seen
+                            FROM expected WHERE meta_sha=? AND meta_size=?""",(digest,size)).fetchall()
+                        for entry in expected:
+                            if key.startswith(prefix) and key!=prefix+entry[0]+'.json':
+                                raise ValueError('Incorrect metadata filename')
+                            matches.append((key,entry))
+                    if len(matches)!=1:
+                        raise ValueError('Missing or duplicate original metadata')
+                    key,expected=matches[0]
+                    msg_id=expected[0]
+                    eml_name=prefix+msg_id+'.eml'
+                    raw_matches=[name for name,value in originals.items()
+                                 if name!=key and value==expected[1:3]
+                                 and (name==eml_name or name.startswith('unnamed:'))]
+                    if (expected[6] or folder!=expected[5] or len(raw_matches)!=1 or
+                        any(name.startswith(prefix) and name not in (key,raw_matches[0]) for name in originals)):
                         raise ValueError('Missing, duplicate or altered exported message')
                     db.execute('UPDATE expected SET seen=1 WHERE gmail_id=?',(msg_id,))
                     found += 1

@@ -239,6 +239,8 @@ def download_path(cfg, job_id, name):
     path=directory/name
     if not entry or directory.is_symlink() or path.is_symlink() or not path.is_file() or path.stat().st_size!=entry['size']:
         raise ArchiveError('Export not available')
+    if file_sha(path)!=entry['sha256']:
+        raise ArchiveError('Export checksum changed')
     return path,entry
 
 

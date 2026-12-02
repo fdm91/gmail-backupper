@@ -62,7 +62,7 @@ USER root
 RUN apt-get update && apt-get install -y --no-install-recommends python3-pypff libicu76 && rm -rf /var/lib/apt/lists/*
 COPY --from=pst-build /out /opt/gb-pst
 USER 10001:10001
-RUN python -m gmail_archive.pst_probe
+RUN --network=none python -m gmail_archive.pst_probe
 USER root
 RUN touch /opt/gb-pst/validated && chmod 0444 /opt/gb-pst/validated
 USER 10001:10001
