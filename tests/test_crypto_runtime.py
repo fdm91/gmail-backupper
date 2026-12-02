@@ -1,4 +1,5 @@
 """Use actual dependency implementations with synthetic keys and local sockets."""
+import base64
 import io
 import re
 import socket
@@ -23,7 +24,10 @@ def test_wheel_has_patched_openssl():
     (paramiko.Ed25519Key,ed25519.Ed25519PrivateKey.generate),
 ])
 def test_real_encrypted_ssh_private_key_and_signatures(kind,generate):
-    data=generate().private_bytes(serialization.Encoding.PEM,serialization.PrivateFormat.OpenSSH,
+    generated=generate()
+    public_blob=generated.public_key().public_bytes(serialization.Encoding.OpenSSH,
+                                                    serialization.PublicFormat.OpenSSH)
+    data=generated.private_bytes(serialization.Encoding.PEM,serialization.PrivateFormat.OpenSSH,
                                   serialization.BestAvailableEncryption(b'synthetic-passphrase'))
     key=kind.from_private_key(io.StringIO(data.decode()),password='synthetic-passphrase')
     payload=b'synthetic-message'
@@ -32,8 +36,13 @@ def test_real_encrypted_ssh_private_key_and_signatures(kind,generate):
         assert paramiko.Message(signature.asbytes()).get_text()=='rsa-sha2-512'
         with pytest.raises((KeyError,ValueError,paramiko.SSHException)):
             key.sign_ssh_data(payload,algorithm='ssh-rsa')
-    assert key.verify_ssh_sig(payload,paramiko.Message(signature.asbytes()))
-    assert not key.verify_ssh_sig(b'changed',paramiko.Message(signature.asbytes()))
+    # Paramiko Ed25519 separates signing and verification key instances.
+    # Independently derive the public blob from the original synthetic key.
+    verifier=kind(data=base64.b64decode(public_blob.split()[1], validate=True))
+    assert key.can_sign() and not verifier.can_sign()
+    assert verifier.asbytes()==key.asbytes()
+    assert verifier.verify_ssh_sig(payload,paramiko.Message(signature.asbytes()))
+    assert not verifier.verify_ssh_sig(b'changed',paramiko.Message(signature.asbytes()))
 
 
 def test_real_ssh_transport_password_and_pinned_key():
