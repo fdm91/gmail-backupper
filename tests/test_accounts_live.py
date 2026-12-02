@@ -132,7 +132,7 @@ def test_add_account_preserves_existing_and_isolates_jobs(instance, monkeypatch)
     state=parse_qs(urlsplit(start.headers['location']).query)['state'][0]
     renewed=client.get('/setup/oauth/callback',params={'state':state,'code':'second-renew'},follow_redirects=False)
     assert renewed.headers['location']==prefix+'/settings?oauth=ok'
-    assert b'second-renew' in other.oauth_token.read_bytes() and original_token==primary.oauth_token.read_bytes()
+    assert b'second-renew' in account_config(path, key).oauth_token.read_bytes() and original_token==primary.oauth_token.read_bytes()
     # Root form token still logs out from any account page.
     assert client.post('/logout',data={'token':main_csrf},follow_redirects=False).status_code==303
     assert client.get(prefix+'/',follow_redirects=False).headers['location']=='/login'

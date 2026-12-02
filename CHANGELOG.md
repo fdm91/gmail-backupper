@@ -6,6 +6,7 @@
 - Per-account daily, hourly, weekly, monthly and minute-polling schedules with persisted slot deduplication.
 - Explicit label exclusion review, optional queued local deletion of the reviewed copies and persistent tombstones; no Gmail mutations.
 - Account-local recent failed operations in a top-right notification panel.
+- Explicit per-account Google consent renewal or full OAuth Web client replacement, with offline identity validation and atomic selection of a verified private credential generation; no archive reset or restart.
 - Added regression tests; full integration and release security gate pending. Native PST export and genuine Gmail push are not yet implemented.
 
 

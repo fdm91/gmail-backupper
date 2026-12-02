@@ -174,9 +174,12 @@ def make_draft(form, origin, state_dir):
 
 def auth_url(draft):
     challenge=base64.urlsafe_b64encode(hashlib.sha256(draft['verifier'].encode()).digest()).decode().rstrip('=')
-    return AUTH_URL+'?'+urlencode({'client_id':draft['client_id'],'redirect_uri':draft['redirect_uri'],
+    params={'client_id':draft['client_id'],'redirect_uri':draft['redirect_uri'],
         'response_type':'code','scope':GMAIL_SCOPE,'access_type':'offline','prompt':'consent',
-        'state':draft['state'],'code_challenge':challenge,'code_challenge_method':'S256'})
+        'state':draft['state'],'code_challenge':challenge,'code_challenge_method':'S256'}
+    if draft.get('login_hint'):
+        params['login_hint']=draft['login_hint']
+    return AUTH_URL+'?'+urlencode(params)
 
 
 def exchange_code(draft,code):

@@ -106,8 +106,8 @@ def start_add(primary: Path, form):
         client_id = str(form.get('client_id', '')).strip()
         client_secret = str(form.get('client_secret', '')).strip()
         if not client_id and not client_secret:
-            current = json.loads(base.oauth_client.read_text())['web']
-            client_id, client_secret = current['client_id'], current['client_secret']
+            from .oauth_renewal import current_client_credentials
+            client_id, client_secret = current_client_credentials(base)
         if not re.fullmatch(r'[A-Za-z0-9_.-]{10,250}\.apps\.googleusercontent\.com', client_id) or not 8 <= len(client_secret) <= 512:
             raise ArchiveError('Inserire entrambe le credenziali OAuth oppure lasciare entrambi i campi vuoti.')
         storage = storage_fields(form)

@@ -693,8 +693,6 @@ class GmailAPI:
     def __init__(self, cfg: Config):
         if Credentials is None:
             raise ArchiveError('Librerie Google OAuth non installate')
-        if not cfg.oauth_token.is_file():
-            raise ArchiveError(f'Token OAuth assente: {cfg.oauth_token}')
         # Serialize token read/refresh with GUI reauthorization in managed instances.
         guard = contextlib.nullcontext()
         if cfg.storage is not None:
@@ -705,6 +703,12 @@ class GmailAPI:
                     yield
             guard = token_lock()
         with guard:
+            # A request may have read the config before a credential rotation.
+            # Resolve the current generation only after taking the token lock.
+            if cfg.storage is not None and cfg.config_source is not None:
+                cfg = load_config(cfg.config_source)
+            if not cfg.oauth_token.is_file():
+                raise ArchiveError('Token OAuth assente')
             creds = Credentials.from_authorized_user_file(str(cfg.oauth_token), scopes=[GMAIL_SCOPE])
             if not creds.valid:
                 try:

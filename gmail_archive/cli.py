@@ -40,6 +40,8 @@ def main():
 
     cfg = load_config(args.config)
     if args.command == 'oauth':
+        if cfg.storage is not None:
+            raise ArchiveError('Use Settings > Google authorization for managed accounts')
         from google_auth_oauthlib.flow import InstalledAppFlow
         if not cfg.oauth_client.is_file():
             raise ArchiveError('OAuth client JSON non presente')

@@ -2246,5 +2246,60 @@
     "en": "Local deletion",
     "es": "Eliminación local",
     "fr": "Suppression locale"
+  },
+  "Rinnovo annullato. La configurazione locale precedente è stata conservata.": {
+    "en": "Renewal cancelled. The previous local configuration was preserved.",
+    "es": "Renovación cancelada. Se conservó la configuración local anterior.",
+    "fr": "Renouvellement annulé. La configuration locale précédente a été conservée."
+  },
+  "Errore di scrittura durante il rinnovo: verifica lo stato locale e i log prima di riprovare. Le coppie di credenziali sono state conservate.": {
+    "en": "Write error during renewal: check local state and logs before retrying. Credential pairs were retained.",
+    "es": "Error de escritura durante la renovación: revisa el estado local y los registros antes de reintentar. Se conservaron los pares de credenciales.",
+    "fr": "Erreur d’écriture pendant le renouvellement : vérifiez l’état local et les journaux avant de réessayer. Les paires d’identifiants ont été conservées."
+  },
+  "Rinnova il consenso per lo stesso account Gmail, senza cambiare archivio, storico o etichette.": {
+    "en": "Renew consent for the same Gmail account without changing the archive, history or labels.",
+    "es": "Renueva el consentimiento de la misma cuenta Gmail sin cambiar el archivo, el historial ni las etiquetas.",
+    "fr": "Renouvelez le consentement du même compte Gmail sans modifier l’archive, l’historique ni les libellés."
+  },
+  "Attendi la fine di eventuali operazioni in corso. Il nuovo token viene attivato solo dopo la verifica dell'identità Gmail e dell'accesso offline.": {
+    "en": "Wait for any running operation to finish. The new token is activated only after Gmail identity and offline access are verified.",
+    "es": "Espera a que terminen las operaciones en curso. El nuevo token solo se activa tras verificar la identidad de Gmail y el acceso sin conexión.",
+    "fr": "Attendez la fin des opérations en cours. Le nouveau jeton n’est activé qu’après vérification de l’identité Gmail et de l’accès hors connexion."
+  },
+  "Rinnova consenso con il client attuale": {
+    "en": "Renew consent with current client",
+    "es": "Renovar consentimiento con el cliente actual",
+    "fr": "Renouveler le consentement avec le client actuel"
+  },
+  "Sostituisci client OAuth": {
+    "en": "Replace OAuth client",
+    "es": "Sustituir cliente OAuth",
+    "fr": "Remplacer le client OAuth"
+  },
+  "In Google Cloud Console abilita Gmail API e configura un client OAuth di tipo Applicazione web con l'URI di reindirizzamento sopra indicato. Inserisci entrambe le credenziali del nuovo client.": {
+    "en": "Enable Gmail API in Google Cloud Console and configure a Web application OAuth client with the redirect URI above. Enter both credentials for the new client.",
+    "es": "Habilita Gmail API en Google Cloud Console y configura un cliente OAuth de tipo aplicación web con la URI de redirección indicada arriba. Introduce ambas credenciales del cliente nuevo.",
+    "fr": "Activez Gmail API dans Google Cloud Console et configurez un client OAuth de type application Web avec l’URI de redirection ci-dessus. Saisissez les deux identifiants du nouveau client."
+  },
+  "Nuovo Client ID": {
+    "en": "New Client ID",
+    "es": "Nuevo Client ID",
+    "fr": "Nouvel ID client"
+  },
+  "Nuovo Client secret": {
+    "en": "New Client secret",
+    "es": "Nuevo Client secret",
+    "fr": "Nouveau secret client"
+  },
+  "Salva nuovo client e autorizza su Google": {
+    "en": "Save new client and authorize with Google",
+    "es": "Guardar nuevo cliente y autorizar con Google",
+    "fr": "Enregistrer le nouveau client et autoriser avec Google"
+  },
+  "Non revocare il vecchio client finché il rinnovo e una sincronizzazione di prova non sono riusciti. Potrebbe essere condiviso con altri account.": {
+    "en": "Do not revoke the previous client until renewal and a test synchronization have succeeded. Other accounts may share it.",
+    "es": "No revoques el cliente anterior hasta que la renovación y una sincronización de prueba hayan finalizado correctamente. Puede estar compartido con otras cuentas.",
+    "fr": "Ne révoquez pas l’ancien client avant la réussite du renouvellement et d’une synchronisation de test. Il peut être partagé avec d’autres comptes."
   }
 }

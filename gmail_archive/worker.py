@@ -236,6 +236,9 @@ def worker_forever(cfg):
                         maybe_schedule(db, current)
                         if time.monotonic() - maintenance.get(current.db_path, -3600) > 3600:
                             prune_logs(db, current.archive_history_days)
+                            if managed:
+                                from .oauth_renewal import discard_expired_renewal
+                                discard_expired_renewal(current)
                             maintenance[current.db_path] = time.monotonic()
                         if int(time.time()) % 60 < 10:
                             publish_health(db, current)

@@ -303,7 +303,7 @@ def test_first_run_setup_and_settings_web(tmp_path,monkeypatch,auto_lan,origin):
         assert client.get('/setup/oauth/callback?state=bad&code=x').status_code==403
         renewed=client.get('/setup/oauth/callback',params={'state':q['state'][0],'code':'renewed'})
         assert 'Autorizzazione Google rinnovata' in renewed.text
-        assert json.loads((state/'token.json').read_text())['token']=='test-access-renewed'
+        assert json.loads(core.load_config(path).oauth_token.read_text())['token']=='test-access-renewed'
         assert not (state/'oauth.pending.json').exists()
         r=client.post('/settings',data={'token':csrf(settings),'storage_kind':'local','storage_path':'other','timezone':'Europe/Rome','run_at':'04:00'})
         assert 'Configurazione verificata' in r.text

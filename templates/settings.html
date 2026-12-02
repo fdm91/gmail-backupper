@@ -5,7 +5,7 @@
 <div class="headline"><div><h1>{{ tr("Impostazioni") }}</h1><p>{{ tr("La modifica dei parametri viene verificata prima del salvataggio. Le credenziali salvate non vengono visualizzate.") }}</p></div></div>
 {% if request.query_params.get('added') == '1' %}<div class="alert success">{{ tr("Account aggiunto. Controlla le etichette e avvia il primo backup completo.") }}</div>{% endif %}
 {% if error %}<div class="alert danger">{{error|tr}}</div>{% endif %}
-{% if request.query_params.get('oauth') == 'ok' %}<div class="alert success">{{ tr("Autorizzazione Google rinnovata.") }}</div>{% elif request.query_params.get('oauth') == 'failed' %}<div class="alert danger">{{ tr("Autorizzazione non rinnovata. Verifica le credenziali e attendi la fine di eventuali processi attivi.") }}</div>{% endif %}
+{% if request.query_params.get('oauth') == 'ok' %}<div class="alert success">{{ tr("Autorizzazione Google rinnovata.") }}</div>{% elif request.query_params.get('oauth') == 'cancelled' %}<div class="alert info">{{ tr("Rinnovo annullato. La configurazione locale precedente è stata conservata.") }}</div>{% elif request.query_params.get('oauth') == 'uncertain' %}<div class="alert danger">{{ tr("Errore di scrittura durante il rinnovo: verifica lo stato locale e i log prima di riprovare. Le coppie di credenziali sono state conservate.") }}</div>{% elif request.query_params.get('oauth') == 'failed' %}<div class="alert danger">{{ tr("Autorizzazione non rinnovata. Verifica le credenziali e attendi la fine di eventuali processi attivi.") }}</div>{% endif %}
 {% if saved %}<div class="alert success">{{ tr("Configurazione verificata e salvata. Le modifiche valgono dalla prossima operazione.") }}</div>{% endif %}
 <section class="panel setup-panel"><p><a href="/security">{{ tr("Sicurezza e autenticazione a due fattori") }}</a></p>
   <p>{{ tr("Account:") }} <strong>{{account}}</strong></p><p class="muted">{{ tr("La destinazione è modificabile solo prima del primo backup o della prima verifica. In seguito puoi aggiornare le credenziali per lo stesso archivio; per spostare i dati occorre una migrazione esplicita, non ancora disponibile. Lascia vuoti i campi delle credenziali che vuoi mantenere.") }}</p>
@@ -18,13 +18,28 @@
   </form>
 </section>
 <section class="panel setup-panel">
-  <h2>{{ tr("Autorizzazione Google") }}</h2><p>{{ tr("Rinnova il consenso per lo stesso account Gmail. Lascia vuoti i campi per utilizzare il client OAuth attuale.") }}</p>
+  <h2>{{ tr("Autorizzazione Google") }}</h2>
+  <p>{{ tr("Rinnova il consenso per lo stesso account Gmail, senza cambiare archivio, storico o etichette.") }}</p>
+  <p class="muted">{{ tr("URI di reindirizzamento OAuth") }}</p>
+  <code class="setup-uri">{{oauth_origin}}/setup/oauth/callback</code>
   {% if oauth_available %}
+  <p>{{ tr("Attendi la fine di eventuali operazioni in corso. Il nuovo token viene attivato solo dopo la verifica dell'identità Gmail e dell'accesso offline.") }}</p>
   <form class="setup-form" method="post" action="{{ account_prefix|default('') }}/settings/oauth/start">
     <input type="hidden" name="token" value="{{csrf}}">
-    <label>{{ tr("Nuovo Client ID (facoltativo)") }}<input name="client_id" autocomplete="off"></label>
-    <label>{{ tr("Nuovo Client secret (facoltativo)") }}<input name="client_secret" type="password" autocomplete="new-password"></label>
-    <button class="btn primary">{{ tr("Autorizza di nuovo su Google") }}</button>
+    <input type="hidden" name="mode" value="renew">
+    <button class="btn primary" type="submit">{{ tr("Rinnova consenso con il client attuale") }}</button>
+  </form>
+  <form class="setup-form" method="post" action="{{ account_prefix|default('') }}/settings/oauth/start" autocomplete="off">
+    <input type="hidden" name="token" value="{{csrf}}">
+    <input type="hidden" name="mode" value="replace">
+    <fieldset class="setup-fields">
+      <legend>{{ tr("Sostituisci client OAuth") }}</legend>
+      <p>{{ tr("In Google Cloud Console abilita Gmail API e configura un client OAuth di tipo Applicazione web con l'URI di reindirizzamento sopra indicato. Inserisci entrambe le credenziali del nuovo client.") }}</p>
+      <label>{{ tr("Nuovo Client ID") }}<input name="client_id" required maxlength="280" autocomplete="off"></label>
+      <label>{{ tr("Nuovo Client secret") }}<input name="client_secret" type="password" required maxlength="512" autocomplete="new-password"></label>
+      <button class="btn secondary" type="submit">{{ tr("Salva nuovo client e autorizza su Google") }}</button>
+      <p class="muted">{{ tr("Non revocare il vecchio client finché il rinnovo e una sincronizzazione di prova non sono riusciti. Potrebbe essere condiviso con altri account.") }}</p>
+    </fieldset>
   </form>
   {% else %}
   <p>{{ tr("Per rinnovare il consenso apri") }} <code>{{oauth_origin}}</code> {{ tr("tramite localhost/tunnel SSH oppure configura il dominio HTTPS dell'istanza. Google non accetta il callback su IP LAN.") }}</p>
