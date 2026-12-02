@@ -5,6 +5,8 @@ set +x
 umask 077
 revision=${1:?Exact develop commit required}
 version=${2:?Release version required}
+mode=${3:-}
+[[ $# -le 3 && ( -z "$mode" || "$mode" == --collect-only ) ]] || { echo 'Usage: audit-release.sh REVISION VERSION [--collect-only]' >&2; exit 1; }
 [[ "$revision" =~ ^[a-f0-9]{40}$ && "$version" =~ ^[0-9]+\.[0-9]+\.[0-9]+$ ]] || { echo "Invalid revision or release version" >&2; exit 1; }
 for cmd in docker git python3 tar df awk mktemp seq sed tee; do command -v "$cmd" >/dev/null || { echo "Missing command: $cmd" >&2; exit 1; }; done
 docker info >/dev/null
@@ -37,7 +39,9 @@ printf 'Candidate: %s\nRevision: %s\nUTC: %s\n' "$version" "$revision" "$(date -
 git clone --depth 1 --branch develop https://github.com/fdm91github/gmail-backupper.git "$scratch/git"
 [[ "$(git -C "$scratch/git" rev-parse HEAD)" == "$revision" ]] || { echo 'Develop changed; refusing to build a different revision.' >&2; exit 1; }
 git -C "$scratch/git" archive HEAD | tar -xf - -C "$scratch/source"
-# Ensure the scope is reviewed before starting a build. No live project .env is used.
+# Normal gate mode still requires the tracked, reviewed approval before building.
+# Collection mode gathers evidence for a new version and NEVER creates gate.json.
+if [[ "$mode" != --collect-only ]]; then
 python3 - "$scratch/source" "$version" <<'PY_SCOPE'
 import sys,json,pathlib
 root=pathlib.Path(sys.argv[1]);sys.path.insert(0,str(root/'security'))
@@ -46,6 +50,9 @@ p=g.read_json(root/'security/approved-risk.json')
 g.require(p['version']==sys.argv[2] and g.source_scope(root)==p['source_scope'], 'Source or version is outside approved scope')
 g.require(g.instant(p['valid_from']) <= g.datetime.now(g.timezone.utc) < g.instant(p['expires_at']), 'Approval not effective or expired')
 PY_SCOPE
+else
+  printf 'EVIDENCE COLLECTION ONLY - not a release-security pass or risk acceptance.\n' | tee -a "$report/inventory.txt"
+fi
 # Validate all supported Compose configurations without starting any stack.
 (
   cd "$scratch/source"
@@ -57,7 +64,22 @@ PY_SCOPE
   docker compose -f compose.yaml -f compose.local.yaml config --format json > "$report/compose-local.json"
   docker compose -f compose.yaml -f compose.local.yaml -f compose.nfs.yaml config --format json > "$report/compose-combined.json"
   docker compose -f compose.portainer.yaml -f compose.local.yaml -f compose.nfs.yaml config --format json > "$report/compose-image-combined.json"
+  if [[ -f compose.dockerhub.yaml ]]; then
+    docker compose -f compose.dockerhub.yaml config --format json > "$report/compose-dockerhub-volume.json"
+    docker compose -f compose.dockerhub.local.yaml config --format json > "$report/compose-dockerhub-local.json"
+    docker compose -f compose.dockerhub.nfs.yaml config --format json > "$report/compose-dockerhub-nfs.json"
+    docker compose -f compose.dockerhub.local-nfs.yaml config --format json > "$report/compose-dockerhub-combined.json"
+  fi
 )
+python3 - "$scratch/source" "$report" <<'PY_COMPOSE'
+import pathlib,sys
+source,report=map(pathlib.Path,sys.argv[1:])
+sys.path.insert(0,str(source/'security'))
+import release_gate as gate
+for path in sorted(report.glob('compose-*.json')):
+    gate.compose_ok(gate.read_json(path))
+print('All rendered Compose variants satisfy the baseline isolation checks.')
+PY_COMPOSE
 
 # Never build from the running Compose project or tag its local image name.
 candidate="gmail-backupper-security:$version-${scratch##*-}"
@@ -74,38 +96,11 @@ docker image inspect --format '{{.Id}} {{.Os}}/{{.Architecture}} {{.Config.User}
 [[ "$(docker image inspect --format '{{.Config.User}}' "$image")" == '10001:10001' ]] || { echo 'Unexpected runtime user.' >&2; exit 1; }
 platform=$(docker image inspect --format '{{.Os}}/{{.Architecture}}' "$image")
 [[ "$platform" == linux/amd64 ]] || { echo 'This audit is prepared for linux/amd64 only.' >&2; exit 1; }
-cat > "$scratch/config_digest.py" <<'PY'
-import hashlib,json,pathlib,re,sys,tarfile
-archive,revision,version,platform=sys.argv[1:5]
-with tarfile.open(archive,mode='r:*') as tar:
-    def read(name):
-        entry=tar.getmember(name)
-        if not entry.isfile() or not 0<entry.size<=16*1024*1024:
-            raise SystemExit('Invalid image archive metadata member: '+name)
-        with tar.extractfile(entry) as f:return f.read()
-    manifests=json.loads(read('manifest.json'))
-    if not isinstance(manifests,list) or len(manifests)!=1:
-        raise SystemExit('Expected exactly one image in Docker save archive.')
-    m=manifests[0]
-    raw=read(m['Config']); cfg=json.loads(raw)
-    digest='sha256:'+hashlib.sha256(raw).hexdigest()
-    rootfs=cfg.get('rootfs') or {}; layers=rootfs.get('diff_ids') or []
-    if rootfs.get('type')!='layers' or not layers or len(layers)!=len(m.get('Layers') or []) or not all(re.fullmatch(r'sha256:[a-f0-9]{64}',x) for x in layers):
-        raise SystemExit('Image archive layer metadata invalid.')
-    config=cfg.get('config') or {}; labels=config.get('Labels') or {}
-    if config.get('User')!='10001:10001' or cfg.get('os','')+'/'+cfg.get('architecture','')!=platform:
-        raise SystemExit('Image archive user/platform mismatch.')
-    expected={'org.opencontainers.image.source':'https://github.com/fdm91github/gmail-backupper','org.opencontainers.image.revision':revision,'org.opencontainers.image.version':version}
-    if any(labels.get(k)!=v for k,v in expected.items()):
-        raise SystemExit('Image archive provenance labels mismatch.')
-    if json.loads(pathlib.Path(sys.argv[5]).read_text())!=layers:
-        raise SystemExit('Image archive rootfs differs from Docker inspect.')
-    print(digest)
-PY
 docker image inspect --format '{{json .RootFS.Layers}}' "$image" > "$scratch/layers.json"
 docker image save -o "$scratch/image.tar" "$image"
-config_digest=$(python3 "$scratch/config_digest.py" "$scratch/image.tar" "$revision" "$version" "$platform" "$scratch/layers.json")
+config_digest=$(python3 "$scratch/source/security/image_identity.py" "$scratch/image.tar" "$revision" "$version" "$platform" "$scratch/layers.json" "$image" "$report/archive-identity.json")
 printf 'Candidate config digest: %s\n' "$config_digest" | tee -a "$report/inventory.txt"
+printf 'Engine image ID and saved config/layer identity verified.\n' | tee -a "$report/inventory.txt"
 # Use dedicated, empty random-named volumes and no network or published ports.
 name="gb-audit-${scratch##*-}"
 state_name="$name-state"; archive_name="$name-archive"
@@ -186,6 +181,21 @@ trivy --version > "$report/trivy-version.txt"
 # Retain unfiltered raw results, scanner metadata and independent image identities.
 cp "$scratch/cache/db/metadata.json" "$report/db-metadata.json"
 cp "$scratch/layers.json" "$report/layers.json"
+python3 - "$scratch/source" "$report" "$revision" "$version" "$candidate" "$image" "$config_digest" "$(git -C "$scratch/git" rev-parse 'HEAD^{tree}')" <<'PY_IDENTITY'
+import json,pathlib,sys
+source,report=map(pathlib.Path,sys.argv[1:3])
+revision,version,tag,image,digest,tree=sys.argv[3:]
+sys.path.insert(0,str(source/'security'))
+import release_gate as gate
+identity={'revision':revision,'version':version,'candidate_tag':tag,'image_id':image,'config_digest':digest,'source_tree':tree,'diff_ids':gate.read_json(report/'layers.json'),'source_scope':gate.source_scope(source)}
+(report/'identity.json').write_text(json.dumps(identity,indent=2,sort_keys=True)+'\n')
+PY_IDENTITY
+if [[ "$mode" == --collect-only ]]; then
+  python3 "$scratch/source/security/candidate_summary.py" "$report" | tee "$report/summary.txt"
+  test ! -e "$report/gate.json"
+  printf 'COLLECTED_NOT_APPROVED: %s\nRetain exact image: %s (%s)\nNo release-security success, registry push, merge, or live changes performed.\n' "$report" "$candidate" "$image"
+  exit 0
+fi
 python3 "$scratch/source/security/release_gate.py" --source "$scratch/source" --report "$report" \
   --revision "$revision" --config-digest "$config_digest" --layers "$report/layers.json" 2>&1 | tee "$report/summary.txt"
 printf 'Candidate audit complete: %s\nNo registry push or production changes performed.\n' "$candidate"

@@ -6,7 +6,9 @@ google-auth>=2.35,<3
 google-auth-oauthlib>=1.2,<2
 requests>=2.32,<3
 itsdangerous>=2.2,<3
-paramiko>=3.5,<5
+paramiko>=5.0.1,<5.1
+# The 51.0.0 official Linux wheels contain OpenSSL 4.1.1.
+cryptography>=51.0.0,<52
 boto3>=1.36,<2
 qrcode>=8,<9
 # Security floor for the runtime HTTP client; tracked in #16.

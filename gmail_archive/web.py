@@ -274,9 +274,17 @@ def validate_csrf(request: Request, token: str) -> bool:
 def page(request: Request, template: str, **items):
     from . import __version__
     key = request.scope.get('gb_account_id', '')
+    authenticated = authorized(request)
+    failures = None
+    if authenticated:
+        from .notifications import recent_failures
+        try:
+            failures = recent_failures(CFG)
+        except sqlite3.Error:
+            pass
     return TEMPLATES.TemplateResponse(request, template, {'csrf': csrf(request), 'account': CFG.account,
         'account_prefix': '/a/' + key if key else '', 'root_csrf': request.session['csrf'], 'managed': INITIAL_CFG.storage is not None,
-        'version': __version__, 'is_authenticated': authorized(request), **items})
+        'version': __version__, 'is_authenticated': authenticated, 'failures': failures, **items})
 
 
 def login_redirect():
@@ -620,10 +628,40 @@ def labels(request: Request):
     return page(request, 'labels.html', labels=items, dirty=bool(dirty and str(dirty[0]) == '1'), error=request.query_params.get('error', ''), notice=request.query_params.get('notice', ''))
 
 
+@app.get('/labels/{label_id}/disable', response_class=HTMLResponse)
+def review_label_disable(request: Request, label_id: str):
+    if not authorized(request):
+        return login_redirect()
+    if INITIAL_CFG.storage is None:
+        return RedirectResponse('/labels', status_code=303)
+    from .label_actions import label_review, LabelSelectionChanged
+    try:
+        review = label_review(CFG, label_id)
+    except LabelSelectionChanged:
+        return RedirectResponse('/labels?error=stale', status_code=303)
+    return page(request, 'label_disable.html', label=review)
+
+
 @app.post('/labels/{label_id}/toggle')
-def toggle_label(request: Request, label_id: str, token: str = Form(...)):
+def toggle_label(request: Request, label_id: str, token: str = Form(...),
+                 decision: str = Form(''), snapshot: str = Form(''), confirm: str = Form('')):
     if not authorized(request) or not validate_csrf(request, token):
         return bad_request()
+    if INITIAL_CFG.storage is not None:
+        from .label_actions import change_managed_label, LabelSelectionChanged
+        if not decision:
+            from .core import ID_RE
+            if not ID_RE.fullmatch(label_id):
+                return RedirectResponse('/labels?error=unknown', status_code=303)
+            return RedirectResponse('/labels/' + label_id + '/disable', status_code=303)
+        try:
+            request_id = change_managed_label(CFG, label_id, decision, snapshot, confirm)
+        except LabelSelectionChanged:
+            return RedirectResponse('/labels?error=stale', status_code=303)
+        except ArchiveError:
+            return RedirectResponse('/labels?error=busy', status_code=303)
+        notice = 'enabled' if decision == 'enable' else ('cleanup-queued' if request_id else 'filtered')
+        return RedirectResponse('/labels?notice=' + notice, status_code=303)
     try:
         with contextlib.closing(connection(CFG)) as db:
             row = db.execute('SELECT enabled FROM label_prefs WHERE label_id=?', (label_id,)).fetchone()
@@ -889,9 +927,11 @@ def settings_page(request:Request):
     if not authorized(request):return login_redirect()
     if INITIAL_CFG.storage is None:return HTMLResponse(tr('Configurazione non gestita dalla GUI'),404)
     from .setup import storage_public, public_origin
+    from .oauth_renewal import discard_expired_renewal
+    discard_expired_renewal(CFG)
     oauth_origin=public_origin()
     return page(request,'settings.html',oauth_origin=oauth_origin,oauth_available=request.headers.get('host','').lower()==urlsplit(oauth_origin).netloc.lower(),storage=storage_public(CFG.storage),auth='key' if CFG.storage.get('private_key') else 'password',
-                run_at=CFG.run_at,timezone=CFG.timezone,schedule_enabled=CFG.schedule_enabled,saved=request.query_params.get('saved')=='1',error='')
+                run_at=CFG.run_at,timezone=CFG.timezone,schedule_enabled=CFG.schedule_enabled,schedule_mode=CFG.schedule_mode,schedule_weekday=CFG.schedule_weekday,schedule_monthday=CFG.schedule_monthday,saved=request.query_params.get('saved')=='1',error='')
 
 
 @app.post('/settings')
@@ -914,42 +954,34 @@ async def settings_save(request:Request):
     except (ArchiveError,OSError,ValueError,KeyError,ImportError) as e:
         oauth_origin=public_origin()
         return page(request,'settings.html',oauth_origin=oauth_origin,oauth_available=request.headers.get('host','').lower()==urlsplit(oauth_origin).netloc.lower(),storage=storage_public(CFG.storage),auth='key' if CFG.storage.get('private_key') else 'password',
-                    run_at=CFG.run_at,timezone=CFG.timezone,schedule_enabled=CFG.schedule_enabled,saved=False,
+                    run_at=CFG.run_at,timezone=CFG.timezone,schedule_enabled=CFG.schedule_enabled,schedule_mode=CFG.schedule_mode,schedule_weekday=CFG.schedule_weekday,schedule_monthday=CFG.schedule_monthday,saved=False,
                     error=str(e) if isinstance(e,ArchiveError) else 'Modifica non applicata. Controlla destinazione, permessi e credenziali.')
     return RedirectResponse('/settings?saved=1',303)
 
 
 @app.post('/settings/oauth/start')
-def oauth_start(request:Request,token:str=Form(...),client_id:str=Form(''),client_secret:str=Form('')):
-    if not authorized(request) or INITIAL_CFG.storage is None or not validate_csrf(request,token):return bad_request()
-    from .setup import auth_url,public_origin,save_json,exclusive
+def oauth_start(request:Request,token:str=Form(...),client_id:str=Form(''),
+                client_secret:str=Form(''),mode:str=Form('')):
+    if not authorized(request) or INITIAL_CFG.storage is None or not validate_csrf(request,token):
+        return bad_request()
+    from .oauth_renewal import start_renewal
+    key = request.scope.get('gb_account_id', '')
     try:
-        import fcntl
-        with exclusive(CFG.db_path.parent/'oauth-setup.lock'):
-            with (CFG.db_path.parent/'oauth-token.lock').open('a+') as handle:
-                fcntl.flock(handle,fcntl.LOCK_EX)
-                current=json.loads(CFG.oauth_token.read_text())
-            client_id=client_id.strip() or current['client_id']
-            client_secret=client_secret.strip() or current['client_secret']
-            if not re.fullmatch(r'[A-Za-z0-9_.-]{10,250}\.apps\.googleusercontent\.com',client_id) or not 8<=len(client_secret)<=512:
-                raise ArchiveError('Invalid OAuth credentials')
-            draft={'id':secrets.token_urlsafe(24),'created':time.time(),'conf':{'account':CFG.account},
-                   'client_id':client_id,'client_secret':client_secret,'redirect_uri':public_origin()+'/setup/oauth/callback',
-                   'state':secrets.token_urlsafe(32),'verifier':secrets.token_urlsafe(64)}
-            save_json(CFG.db_path.parent/'oauth.pending.json',draft)
-            request.session.pop('account_add_draft', None)
-            request.session['oauth_draft']=draft['id']
-            request.session['oauth_account_id']=request.scope.get('gb_account_id', '')
-            return RedirectResponse(auth_url(draft),303)
-    except (OSError,ValueError,ArchiveError,KeyError):
+        draft, url = start_renewal(INITIAL_CFG.config_source, key, mode, client_id, client_secret)
+    except (ArchiveError, OSError, ValueError, KeyError, TypeError, sqlite3.Error):
         return RedirectResponse('/settings?oauth=failed',303)
+    request.session.pop('account_add_draft', None)
+    request.session['oauth_draft'] = draft
+    request.session['oauth_account_id'] = key
+    return RedirectResponse(url,303)
 
 
 @app.get('/setup/oauth/callback')
 def oauth_renew_callback(request:Request,state:str='',code:str='',error:str=''):
-    if not authorized(request) or INITIAL_CFG.storage is None:return bad_request()
-    from .setup import exchange_code,exclusive,save_json,AUTH_URL,TOKEN_URL
-    from .accounts import account_config, complete_add
+    if not authorized(request) or INITIAL_CFG.storage is None:
+        return bad_request()
+    from .accounts import complete_add
+    from .oauth_renewal import complete_renewal, RenewalStateError, RenewalCommitUncertain
     if request.session.get('account_add_draft'):
         try:
             key=complete_add(INITIAL_CFG.config_source, request.session['account_add_draft'], state, code, error)
@@ -957,39 +989,21 @@ def oauth_renew_callback(request:Request,state:str='',code:str='',error:str=''):
             return RedirectResponse('/accounts?error=add',303)
         request.session.pop('account_add_draft',None)
         return RedirectResponse('/a/'+key+'/settings?added=1',303)
-    key=request.session.get('oauth_account_id','')
-    prefix='/a/'+key if key else ''
+    key = request.session.get('oauth_account_id', '')
+    prefix = '/a/' + key if key else ''
     try:
-        target=account_config(INITIAL_CFG.config_source,key)
-    except (ArchiveError,OSError,ValueError,KeyError):
+        outcome = complete_renewal(INITIAL_CFG.config_source, key, request.session.get('oauth_draft'),
+                                   state, code, error)
+    except RenewalStateError:
+        # A foreign or replayed callback must not consume another tab's session.
         return bad_request()
-    pending=target.db_path.parent/'oauth.pending.json'
-    try:
-        with exclusive(target.db_path.parent/'oauth-setup.lock'):
-            draft=json.loads(pending.read_text())
-            if (draft.get('id')!=request.session.get('oauth_draft') or time.time()-draft['created']>1800 or
-                not state or not draft.get('state') or not hmac.compare_digest(draft['state'],state)):
-                return bad_request()
-            # Consume state before the exchange; replay cannot replace credentials.
-            draft.pop('state',None);save_json(pending,draft)
-            if error or not code:raise ArchiveError('OAuth consent not granted')
-            with exclusive(target.db_path.parent/'gmail-sync.lock'):
-                with contextlib.closing(connection(target)) as db:
-                    if db.execute("SELECT 1 FROM requests WHERE state IN ('QUEUED','RUNNING') LIMIT 1").fetchone():
-                        raise ArchiveError('Active job; retry after completion')
-                token,catalog=exchange_code(draft,code)
-                import fcntl
-                with (target.db_path.parent/'oauth-token.lock').open('a+') as handle:
-                    fcntl.flock(handle,fcntl.LOCK_EX)
-                    save_json(target.oauth_client,{'web':{'client_id':draft['client_id'],'client_secret':draft['client_secret'],
-                         'auth_uri':AUTH_URL,'token_uri':TOKEN_URL,'redirect_uris':[draft['redirect_uri']]}})
-                    save_json(target.oauth_token,token)
-            pending.unlink(missing_ok=True)
-            request.session.pop('oauth_draft',None)
-            request.session.pop('oauth_account_id',None)
-        return RedirectResponse(prefix+'/settings?oauth=ok',303)
-    except (ArchiveError,OSError,ValueError,KeyError):
-        return RedirectResponse(prefix+'/settings?oauth=failed',303)
+    except RenewalCommitUncertain:
+        outcome = 'uncertain'
+    except (ArchiveError, OSError, ValueError, KeyError, TypeError, sqlite3.Error, ImportError):
+        outcome = 'failed'
+    request.session.pop('oauth_draft', None)
+    request.session.pop('oauth_account_id', None)
+    return RedirectResponse(prefix + '/settings?oauth=' + outcome,303)
 
 
 @app.get('/accounts', response_class=HTMLResponse)

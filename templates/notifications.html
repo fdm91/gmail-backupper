@@ -1,0 +1,20 @@
+<details class="notification-picker" id="gb-notifications">
+  <summary aria-label="{{tr('Notifiche operazioni')}}"><span aria-hidden="true">&#128276;</span><span>{{tr("Notifiche")}}</span>{% if failures and failures.count %}<b class="notification-count">{{failures.count}}</b>{% endif %}</summary>
+  <section class="notification-list">
+    <strong>{{tr("Operazioni in errore")}}</strong>
+    {% if failures is none %}
+      <p class="muted">{{tr("Notifiche non disponibili")}}</p>
+    {% elif not failures['items'] %}
+      <p class="muted">{{tr("Nessuna operazione in errore")}}</p>
+    {% else %}
+      <p class="muted">{{tr("Ultime 20 operazioni nello storico dell'account")}} ({{failures.count}})</p>
+      {% for failure in failures['items'] %}
+      <div class="notification-entry">
+        {% if failure.run_id %}<a href="{{account_prefix|default('')}}/runs/{{failure.run_id}}">{{tr(failure.operation)}} #{{failure.id}}</a>{% else %}<strong>{{tr(failure.operation)}} · {{tr("Richiesta")}} #{{failure.id}}</strong>{% endif %}
+        <small>{% if failure.kind == 'request' %}{{tr("Accodata il")}} {% endif %}{{failure.stamp|fmtdate}}</small>
+      </div>
+      {% endfor %}
+    {% endif %}
+    <a href="{{account_prefix|default('')}}/runs">{{tr("Storico")}}</a>
+  </section>
+</details>

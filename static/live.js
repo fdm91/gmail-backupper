@@ -34,6 +34,14 @@
         if (!incoming) throw new Error('Missing region');
         if (current.innerHTML !== incoming.innerHTML) current.replaceChildren(...Array.from(incoming.childNodes).map(node => document.importNode(node, true)));
       }
+      // Preserve the open/closed state of the notification dropdown.
+      if (typeof document.getElementById === 'function' && typeof next.getElementById === 'function') {
+        const panel = document.getElementById('gb-notifications');
+        const incoming = next.getElementById('gb-notifications');
+        if (panel && incoming && panel.innerHTML !== incoming.innerHTML) {
+          panel.replaceChildren(...Array.from(incoming.childNodes).map(node => document.importNode(node, true)));
+        }
+      }
       status.textContent = strings.updated + ' ' + new Date().toLocaleTimeString(strings.lang);
     } catch (_) {
       status.textContent = strings.unavailable;

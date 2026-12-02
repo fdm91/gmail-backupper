@@ -2041,5 +2041,265 @@
     "en": "← HISTORY",
     "es": "← HISTORIAL",
     "fr": "← HISTORIQUE"
+  },
+  "Pianificazione non valida.": {
+    "en": "Invalid schedule.",
+    "es": "Programación no válida.",
+    "fr": "Planification invalide."
+  },
+  "Frequenza": {
+    "en": "Frequency",
+    "es": "Frecuencia",
+    "fr": "Fréquence"
+  },
+  "Quasi in tempo reale (ogni minuto)": {
+    "en": "Near real-time (every minute)",
+    "es": "Casi en tiempo real (cada minuto)",
+    "fr": "Quasi temps réel (chaque minute)"
+  },
+  "Oraria": {
+    "en": "Hourly",
+    "es": "Cada hora",
+    "fr": "Horaire"
+  },
+  "Giornaliera": {
+    "en": "Daily",
+    "es": "Diaria",
+    "fr": "Quotidienne"
+  },
+  "Settimanale": {
+    "en": "Weekly",
+    "es": "Semanal",
+    "fr": "Hebdomadaire"
+  },
+  "Mensile": {
+    "en": "Monthly",
+    "es": "Mensual",
+    "fr": "Mensuelle"
+  },
+  "Giorno della settimana": {
+    "en": "Day of the week",
+    "es": "Día de la semana",
+    "fr": "Jour de la semaine"
+  },
+  "Giorno del mese": {
+    "en": "Day of the month",
+    "es": "Día del mes",
+    "fr": "Jour du mois"
+  },
+  "Lunedì": {
+    "en": "Monday",
+    "es": "Lunes",
+    "fr": "Lundi"
+  },
+  "Martedì": {
+    "en": "Tuesday",
+    "es": "Martes",
+    "fr": "Mardi"
+  },
+  "Mercoledì": {
+    "en": "Wednesday",
+    "es": "Miércoles",
+    "fr": "Mercredi"
+  },
+  "Giovedì": {
+    "en": "Thursday",
+    "es": "Jueves",
+    "fr": "Jeudi"
+  },
+  "Venerdì": {
+    "en": "Friday",
+    "es": "Viernes",
+    "fr": "Vendredi"
+  },
+  "Sabato": {
+    "en": "Saturday",
+    "es": "Sábado",
+    "fr": "Samedi"
+  },
+  "Domenica": {
+    "en": "Sunday",
+    "es": "Domingo",
+    "fr": "Dimanche"
+  },
+  "Abilita la sincronizzazione automatica": {
+    "en": "Enable automatic sync",
+    "es": "Activar la sincronización automática",
+    "fr": "Activer la synchronisation automatique"
+  },
+  "Per la frequenza oraria vale solo il minuto; per quella settimanale o mensile anche il giorno. Nei mesi più corti si usa l'ultimo giorno. Il polling ogni minuto non è una notifica push e può subire ritardi se il worker è occupato.": {
+    "en": "Hourly uses the minute; weekly and monthly also use the day. Short months use their last day. Minute polling is not push and may be delayed by a busy worker.",
+    "es": "La frecuencia horaria usa el minuto; la semanal y mensual también el día. Los meses más cortos usan su último día. El sondeo cada minuto no es push y puede retrasarse si el proceso está ocupado.",
+    "fr": "La fréquence horaire utilise la minute ; les fréquences hebdomadaire et mensuelle utilisent aussi le jour. Les mois courts utilisent leur dernier jour. L’interrogation chaque minute n’est pas une notification push et peut être retardée si le worker est occupé."
+  },
+  "Un'etichetta disabilitata esclude i nuovi download. Scegli se conservare o eliminare le copie già archiviate. Gmail resta invariato.": {
+    "en": "A disabled label excludes new downloads. Choose whether to keep or delete archived copies. Gmail is unchanged.",
+    "es": "Una etiqueta desactivada excluye nuevas descargas. Elige conservar o eliminar las copias archivadas. Gmail no cambia.",
+    "fr": "Un libellé désactivé exclut les nouveaux téléchargements. Choisissez de conserver ou de supprimer les copies archivées. Gmail reste inchangé."
+  },
+  "La selezione o l'etichetta è cambiata. Controlla nuovamente prima di confermare.": {
+    "en": "The selection or label changed. Review it again before confirming.",
+    "es": "La selección o la etiqueta ha cambiado. Revísala antes de confirmar.",
+    "fr": "La sélection ou le libellé a changé. Vérifiez à nouveau avant de confirmer."
+  },
+  "Se un messaggio ha anche una sola etichetta esclusa, non viene scaricato. Le copie esistenti sono conservate salvo conferma esplicita di eliminazione locale. Le copie eliminate non vengono riscaricate automaticamente riattivando l'etichetta.": {
+    "en": "Messages with any excluded label are not downloaded. Existing copies are kept unless local deletion is explicitly confirmed. Re-enabling a label does not automatically download deleted copies again.",
+    "es": "Los mensajes con alguna etiqueta excluida no se descargan. Las copias existentes se conservan salvo confirmación explícita de eliminación local. Reactivar la etiqueta no vuelve a descargar automáticamente las copias eliminadas.",
+    "fr": "Les messages portant un libellé exclu ne sont pas téléchargés. Les copies existantes sont conservées sauf confirmation explicite de suppression locale. Réactiver le libellé ne retélécharge pas automatiquement les copies supprimées."
+  },
+  "Escludi etichetta": {
+    "en": "Exclude label",
+    "es": "Excluir etiqueta",
+    "fr": "Exclure le libellé"
+  },
+  "I nuovi messaggi con questa etichetta non saranno sincronizzati. Scegli cosa fare delle copie locali esistenti.": {
+    "en": "New messages with this label will not be synchronized. Choose what to do with existing local copies.",
+    "es": "Los mensajes nuevos con esta etiqueta no se sincronizarán. Elige qué hacer con las copias locales existentes.",
+    "fr": "Les nouveaux messages portant ce libellé ne seront pas synchronisés. Choisissez quoi faire des copies locales existantes."
+  },
+  "copie locali": {
+    "en": "local copies",
+    "es": "copias locales",
+    "fr": "copies locales"
+  },
+  "con più etichette": {
+    "en": "with multiple labels",
+    "es": "con varias etiquetas",
+    "fr": "avec plusieurs libellés"
+  },
+  "non più presenti su Gmail secondo il catalogo locale": {
+    "en": "no longer on Gmail according to the local catalogue",
+    "es": "ya no presentes en Gmail según el catálogo local",
+    "fr": "absents de Gmail selon le catalogue local"
+  },
+  "Escludi e conserva le copie": {
+    "en": "Exclude and keep copies",
+    "es": "Excluir y conservar copias",
+    "fr": "Exclure et conserver les copies"
+  },
+  "Eliminazione locale irreversibile": {
+    "en": "Irreversible local deletion",
+    "es": "Eliminación local irreversible",
+    "fr": "Suppression locale irréversible"
+  },
+  "Verranno eliminate tutte le copie locali mostrate, anche se hanno altre etichette. Gmail non viene modificato. Se la mail non esiste più su Gmail, potresti perdere l'unica copia. La riattivazione dell'etichetta non annulla la cancellazione.": {
+    "en": "All shown local copies will be deleted, including those with other labels. Gmail is unchanged. If a message no longer exists on Gmail, you may lose its only copy. Re-enabling the label does not undo deletion.",
+    "es": "Se eliminarán todas las copias locales mostradas, incluidas las que tengan otras etiquetas. Gmail no cambia. Si un mensaje ya no existe en Gmail, podrías perder su única copia. Reactivar la etiqueta no deshace la eliminación.",
+    "fr": "Toutes les copies locales affichées seront supprimées, y compris celles portant d'autres libellés. Gmail reste inchangé. Si un message n'existe plus sur Gmail, vous pourriez perdre son unique copie. Réactiver le libellé n'annule pas la suppression."
+  },
+  "Confermo l'eliminazione di queste copie locali": {
+    "en": "I confirm deletion of these local copies",
+    "es": "Confirmo la eliminación de estas copias locales",
+    "fr": "Je confirme la suppression de ces copies locales"
+  },
+  "Escludi ed elimina le copie": {
+    "en": "Exclude and delete copies",
+    "es": "Excluir y eliminar copias",
+    "fr": "Exclure et supprimer les copies"
+  },
+  "Notifiche operazioni": {
+    "en": "Operation notifications",
+    "es": "Notificaciones de operaciones",
+    "fr": "Notifications des opérations"
+  },
+  "Notifiche": {
+    "en": "Notifications",
+    "es": "Notificaciones",
+    "fr": "Notifications"
+  },
+  "Operazioni in errore": {
+    "en": "Failed operations",
+    "es": "Operaciones con errores",
+    "fr": "Opérations en erreur"
+  },
+  "Notifiche non disponibili": {
+    "en": "Notifications unavailable",
+    "es": "Notificaciones no disponibles",
+    "fr": "Notifications indisponibles"
+  },
+  "Nessuna operazione in errore": {
+    "en": "No failed operations",
+    "es": "Ninguna operación con errores",
+    "fr": "Aucune opération en erreur"
+  },
+  "Ultime 20 operazioni nello storico dell'account": {
+    "en": "Latest 20 operations in this account's history",
+    "es": "Últimas 20 operaciones del historial de esta cuenta",
+    "fr": "20 dernières opérations dans l'historique du compte"
+  },
+  "Richiesta": {
+    "en": "Request",
+    "es": "Solicitud",
+    "fr": "Demande"
+  },
+  "Accodata il": {
+    "en": "Queued at",
+    "es": "En cola desde",
+    "fr": "Mise en file le"
+  },
+  "Modifica etichette": {
+    "en": "Label change",
+    "es": "Cambio de etiquetas",
+    "fr": "Modification des libellés"
+  },
+  "Eliminazione locale": {
+    "en": "Local deletion",
+    "es": "Eliminación local",
+    "fr": "Suppression locale"
+  },
+  "Rinnovo annullato. La configurazione locale precedente è stata conservata.": {
+    "en": "Renewal cancelled. The previous local configuration was preserved.",
+    "es": "Renovación cancelada. Se conservó la configuración local anterior.",
+    "fr": "Renouvellement annulé. La configuration locale précédente a été conservée."
+  },
+  "Errore di scrittura durante il rinnovo: verifica lo stato locale e i log prima di riprovare. Le coppie di credenziali sono state conservate.": {
+    "en": "Write error during renewal: check local state and logs before retrying. Credential pairs were retained.",
+    "es": "Error de escritura durante la renovación: revisa el estado local y los registros antes de reintentar. Se conservaron los pares de credenciales.",
+    "fr": "Erreur d’écriture pendant le renouvellement : vérifiez l’état local et les journaux avant de réessayer. Les paires d’identifiants ont été conservées."
+  },
+  "Rinnova il consenso per lo stesso account Gmail, senza cambiare archivio, storico o etichette.": {
+    "en": "Renew consent for the same Gmail account without changing the archive, history or labels.",
+    "es": "Renueva el consentimiento de la misma cuenta Gmail sin cambiar el archivo, el historial ni las etiquetas.",
+    "fr": "Renouvelez le consentement du même compte Gmail sans modifier l’archive, l’historique ni les libellés."
+  },
+  "Attendi la fine di eventuali operazioni in corso. Il nuovo token viene attivato solo dopo la verifica dell'identità Gmail e dell'accesso offline.": {
+    "en": "Wait for any running operation to finish. The new token is activated only after Gmail identity and offline access are verified.",
+    "es": "Espera a que terminen las operaciones en curso. El nuevo token solo se activa tras verificar la identidad de Gmail y el acceso sin conexión.",
+    "fr": "Attendez la fin des opérations en cours. Le nouveau jeton n’est activé qu’après vérification de l’identité Gmail et de l’accès hors connexion."
+  },
+  "Rinnova consenso con il client attuale": {
+    "en": "Renew consent with current client",
+    "es": "Renovar consentimiento con el cliente actual",
+    "fr": "Renouveler le consentement avec le client actuel"
+  },
+  "Sostituisci client OAuth": {
+    "en": "Replace OAuth client",
+    "es": "Sustituir cliente OAuth",
+    "fr": "Remplacer le client OAuth"
+  },
+  "In Google Cloud Console abilita Gmail API e configura un client OAuth di tipo Applicazione web con l'URI di reindirizzamento sopra indicato. Inserisci entrambe le credenziali del nuovo client.": {
+    "en": "Enable Gmail API in Google Cloud Console and configure a Web application OAuth client with the redirect URI above. Enter both credentials for the new client.",
+    "es": "Habilita Gmail API en Google Cloud Console y configura un cliente OAuth de tipo aplicación web con la URI de redirección indicada arriba. Introduce ambas credenciales del cliente nuevo.",
+    "fr": "Activez Gmail API dans Google Cloud Console et configurez un client OAuth de type application Web avec l’URI de redirection ci-dessus. Saisissez les deux identifiants du nouveau client."
+  },
+  "Nuovo Client ID": {
+    "en": "New Client ID",
+    "es": "Nuevo Client ID",
+    "fr": "Nouvel ID client"
+  },
+  "Nuovo Client secret": {
+    "en": "New Client secret",
+    "es": "Nuevo Client secret",
+    "fr": "Nouveau secret client"
+  },
+  "Salva nuovo client e autorizza su Google": {
+    "en": "Save new client and authorize with Google",
+    "es": "Guardar nuevo cliente y autorizar con Google",
+    "fr": "Enregistrer le nouveau client et autoriser avec Google"
+  },
+  "Non revocare il vecchio client finché il rinnovo e una sincronizzazione di prova non sono riusciti. Potrebbe essere condiviso con altri account.": {
+    "en": "Do not revoke the previous client until renewal and a test synchronization have succeeded. Other accounts may share it.",
+    "es": "No revoques el cliente anterior hasta que la renovación y una sincronización de prueba hayan finalizado correctamente. Puede estar compartido con otras cuentas.",
+    "fr": "Ne révoquez pas l’ancien client avant la réussite du renouvellement et d’une synchronisation de test. Il peut être partagé avec d’autres comptes."
   }
 }

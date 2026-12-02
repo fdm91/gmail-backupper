@@ -104,26 +104,30 @@ def request_gmail_restore(cfg, msg_id: str) -> tuple[bool, int]:
         return True, int(cur.lastrowid)
 
 
-def maybe_schedule(db, cfg):
-    if not cfg.schedule_enabled:
+def maybe_schedule(db, cfg, instant=None):
+    from .scheduling import due_slot
+    instant = instant if instant is not None else dt.datetime.now(dt.timezone.utc)
+    slot = due_slot(cfg, instant)
+    if slot is None:
         return
-    local = dt.datetime.now(ZoneInfo(cfg.timezone))
-    stamp = local.strftime('%Y-%m-%d')
-    if local.strftime('%H:%M') < cfg.run_at or get_state(db, 'schedule_day') == stamp:
-        return
+    key, stamp = slot
     db.execute('BEGIN IMMEDIATE')
-    if get_state(db, 'schedule_day') != stamp:
-        # I job locali (delete/cleanup label) possono stare davanti allo scheduled:
-        # non devono far saltare la sincronizzazione giornaliera.
-        queued_sync = db.execute("""SELECT 1 FROM requests
-            WHERE state IN ('QUEUED','RUNNING')
-              AND reason IN ('scheduled','manual-web','manual-web-full')
-            LIMIT 1""").fetchone()
-        if not queued_sync:
-            db.execute('INSERT INTO requests(requested_at,reason,state) VALUES(?,?,?)',
-                       (int(time.time()), 'scheduled', 'QUEUED'))
-        set_state(db, 'schedule_day', stamp)
-    db.commit()
+    try:
+        # Keep the existing daily state key, including on upgrade. Never replay
+        # older slots after a wall-clock correction, restart or DST fall-back.
+        if get_state(db, key) < stamp:
+            queued_sync = db.execute("""SELECT 1 FROM requests
+                WHERE state IN ('QUEUED','RUNNING')
+                  AND reason IN ('scheduled','manual-web','manual-web-full','manual')
+                LIMIT 1""").fetchone()
+            if not queued_sync:
+                db.execute('INSERT INTO requests(requested_at,reason,state) VALUES(?,?,?)',
+                           (int(instant.timestamp()), 'scheduled', 'QUEUED'))
+            set_state(db, key, stamp)
+        db.commit()
+    except Exception:
+        db.rollback()
+        raise
 
 
 def recover_interrupted(db):
@@ -151,6 +155,12 @@ def execute_job(cfg, reason: str, job_id: int | None = None) -> tuple[int, int |
                 "SELECT gmail_id FROM request_items WHERE request_id=? AND action='local-delete' ORDER BY gmail_id",
                 (job_id,)).fetchall()]
         delete_local_messages(cfg, ids)
+        return 0, None
+    if reason.startswith('label-delete:'):
+        if job_id is None:
+            raise ArchiveError('Label deletion job has no request ID')
+        from .label_actions import execute_label_delete
+        execute_label_delete(cfg, reason.split(':', 1)[1], job_id)
         return 0, None
     if reason.startswith('label-cleanup:'):
         purge_disabled_label(cfg, reason.split(':', 1)[1])
@@ -226,6 +236,9 @@ def worker_forever(cfg):
                         maybe_schedule(db, current)
                         if time.monotonic() - maintenance.get(current.db_path, -3600) > 3600:
                             prune_logs(db, current.archive_history_days)
+                            if managed:
+                                from .oauth_renewal import discard_expired_renewal
+                                discard_expired_renewal(current)
                             maintenance[current.db_path] = time.monotonic()
                         if int(time.time()) % 60 < 10:
                             publish_health(db, current)

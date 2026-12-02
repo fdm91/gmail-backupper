@@ -2,6 +2,26 @@
 
 The 1.1.2 policy is a narrow, temporary maintainer decision approved on 2026-12-01. It expires on 2026-12-31 at 12:20 UTC (30 days from the reviewed runtime evidence). It is **not** a declaration that all vulnerabilities are fixed. Five reported records refer to absent components (four IDs); 57 are residual risks accepted only within the reviewed deployment profile. The raw report remains unfiltered. See `approved-risk.json` for each record, package, version, severity, vendor status, rationale and exact source/inventory scope. The 1.1.2 policy must not be copied forward to a different version or renewed automatically.
 
+## Collect evidence for a new release (including 1.2.0)
+
+The tracked 1.1.2 approval is retained as historical evidence and **cannot** authorize a new version. On the designated build host, run `bash security/audit-release.sh <exact-develop-commit> 1.2.0 --collect-only` from the exact reviewed checkout. This performs the same isolated image build, full regression suite, baseline Compose checks and raw Trivy scans without requiring a previous approval for the new version. It also checks the four standalone Docker Hub Compose files and records native wheel inventory and the OpenSSL version reported by cryptography. `COLLECTED_NOT_APPROVED` and `candidate-summary.json` mean only that diagnostic evidence was collected. The command never writes `gate.json`, sets `release-security`, merges or pushes. Keep the candidate image ID/tag and private report directory; share only the sanitized summary or approved, redacted diagnostic data. A failed test or scanner command stops collection. Review the actual reports, vendor fixes, native libraries and distribution obligations, and prepare a version-specific fail-closed policy before any promotion. Never copy the previous exceptions, infer approval from the collection status, or publish a candidate based on this summary.
+
+Docker image store compatibility: the local engine Image ID may identify a classic config or a containerd OCI manifest/index. The audit verifies the saved config, exact OCI descriptor chain when required, platform, provenance and ordered diff IDs, and retains `archive-identity.json`. The Trivy report is checked against the independently hashed configuration and diff IDs, not blindly against the engine ID. A differing local ID is never accepted merely because containerd is enabled.
+
+## Approve the exact collected 1.2.0 candidate
+
+Use a separate private, explicitly approved schema-2 JSON policy only after review. The historical tracked policy stays unchanged; a policy-only approval must not cause another build or change the audited Git tree. The new policy must bind the exact revision, source tree, configuration digest, ordered diff IDs, manifest identity, source scope, package and native wheel inventory, actual embedded OpenSSL version and complete raw finding fingerprint. It must include the maintainer's explicit approval reference, separate native dependency review, conditions, record-specific decisions and an expiry no longer than 30 days. An approval for 1.1.2 is not a valid input. The gate continues to reject CRITICAL findings, secrets, blocking misconfigurations, unapproved or fixable blocking findings, incomplete evidence, drift and expired scans. A changed LOW/MEDIUM inventory also requires review. Only the previously evidenced five component-absence pairs are eligible for absence decisions, subject to fresh evidence.
+
+Evaluate the already collected image without rebuilding, from the pristine source tree of its exact revision:
+
+```bash
+python3 security/release_gate.py --source "$SOURCE" --report "$REPORT" \
+  --revision "$REV" --config-digest "$CONFIG" --layers "$REPORT/layers.json" \
+  --policy "$PRIVATE_APPROVED_POLICY"
+```
+
+The external file is not generated or accepted automatically. Review the real gate result before granting an external status. Keep the approved policy with the private report and the public redacted version-specific decisions, not in the application image. The source and image remain unchanged; a stale scan must be refreshed against those exact identities.
+
 ## Required release procedure
 
 1. Review vendor advisories and available security updates. Keep the official supported base, version lock and package inventory under review. Do not mix unstable distro packages, delete scanner metadata or apply `--ignore-unfixed`. The lock pins the reviewed 42 Python package versions (not wheel hashes); available Debian updates are still installed at build time. Any inventory drift requires re-review, including beneficial updates. The pinned base is not a permanent update strategy.

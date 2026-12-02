@@ -21,3 +21,8 @@ state/
 *.bak
 *.zip
 *.tar.gz
+
+# Private managed OAuth credential generations and pending authorizations.
+oauth-client-*.json
+oauth-token-*.json
+*.pending.json

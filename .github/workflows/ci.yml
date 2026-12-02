@@ -20,7 +20,7 @@ jobs:
       - run: python -m pip install 'pytest>=8,<10'
       - run: python -m compileall -q gmail_archive security
       - run: bash -n security/audit-release.sh
-      - run: python -m pytest -q -p no:cacheprovider tests/test_release_gate.py
+      - run: python -m pytest -q -p no:cacheprovider tests/test_release_gate.py tests/test_candidate_summary.py tests/test_image_identity.py
       - run: node tests/live.test.js
       - name: Gate boundary
         run: echo 'Policy regression only. The real release-security check requires the exact image audit on the designated build host.'
