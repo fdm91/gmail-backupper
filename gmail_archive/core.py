@@ -69,6 +69,9 @@ class Config:
     timezone: str = "Europe/Rome"
     secure_cookie: bool = False
     schedule_enabled: bool = True
+    schedule_mode: str = 'daily'
+    schedule_weekday: int = 0
+    schedule_monthday: int = 1
     config_source: Path | None = field(default=None, repr=False)
 
 
@@ -86,6 +89,12 @@ def load_config(config_file: str | Path | None = None) -> Config:
             raise ArchiveError(f'Percorso non sicuro: {k}')
         return val
 
+    from .scheduling import normalize_schedule
+    try:
+        schedule_mode, schedule_weekday, schedule_monthday = normalize_schedule(
+            c.get('schedule_mode', 'daily'), c.get('schedule_weekday', 0), c.get('schedule_monthday', 1))
+    except ValueError as exc:
+        raise ArchiveError('Pianificazione non valida.') from exc
     cfg = Config(
         account=account,
         archive_root=p('archive_root'),
@@ -109,6 +118,7 @@ def load_config(config_file: str | Path | None = None) -> Config:
         timezone=str(c.get("timezone", "Europe/Rome")),
         secure_cookie=c.get("secure_cookie", False) is True,
         schedule_enabled=c.get("schedule_enabled", True) is True,
+        schedule_mode=schedule_mode, schedule_weekday=schedule_weekday, schedule_monthday=schedule_monthday,
         config_source=path,
     )
     if cfg.retention_years != 2 or not 1 <= cfg.max_trash_per_run <= 2000:

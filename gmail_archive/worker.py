@@ -104,26 +104,30 @@ def request_gmail_restore(cfg, msg_id: str) -> tuple[bool, int]:
         return True, int(cur.lastrowid)
 
 
-def maybe_schedule(db, cfg):
-    if not cfg.schedule_enabled:
+def maybe_schedule(db, cfg, instant=None):
+    from .scheduling import due_slot
+    instant = instant if instant is not None else dt.datetime.now(dt.timezone.utc)
+    slot = due_slot(cfg, instant)
+    if slot is None:
         return
-    local = dt.datetime.now(ZoneInfo(cfg.timezone))
-    stamp = local.strftime('%Y-%m-%d')
-    if local.strftime('%H:%M') < cfg.run_at or get_state(db, 'schedule_day') == stamp:
-        return
+    key, stamp = slot
     db.execute('BEGIN IMMEDIATE')
-    if get_state(db, 'schedule_day') != stamp:
-        # I job locali (delete/cleanup label) possono stare davanti allo scheduled:
-        # non devono far saltare la sincronizzazione giornaliera.
-        queued_sync = db.execute("""SELECT 1 FROM requests
-            WHERE state IN ('QUEUED','RUNNING')
-              AND reason IN ('scheduled','manual-web','manual-web-full')
-            LIMIT 1""").fetchone()
-        if not queued_sync:
-            db.execute('INSERT INTO requests(requested_at,reason,state) VALUES(?,?,?)',
-                       (int(time.time()), 'scheduled', 'QUEUED'))
-        set_state(db, 'schedule_day', stamp)
-    db.commit()
+    try:
+        # Keep the existing daily state key, including on upgrade. Never replay
+        # older slots after a wall-clock correction, restart or DST fall-back.
+        if get_state(db, key) < stamp:
+            queued_sync = db.execute("""SELECT 1 FROM requests
+                WHERE state IN ('QUEUED','RUNNING')
+                  AND reason IN ('scheduled','manual-web','manual-web-full','manual')
+                LIMIT 1""").fetchone()
+            if not queued_sync:
+                db.execute('INSERT INTO requests(requested_at,reason,state) VALUES(?,?,?)',
+                           (int(instant.timestamp()), 'scheduled', 'QUEUED'))
+            set_state(db, key, stamp)
+        db.commit()
+    except Exception:
+        db.rollback()
+        raise
 
 
 def recover_interrupted(db):

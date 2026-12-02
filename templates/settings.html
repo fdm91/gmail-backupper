@@ -12,7 +12,7 @@
   <form class="setup-form" method="post" action="{{ account_prefix|default('') }}/settings">
     <input type="hidden" name="token" value="{{csrf}}">
     {{storage_fields(storage,auth)}}
-    {{schedule_fields(run_at,timezone,schedule_enabled)}}
+    {{schedule_fields(run_at,timezone,schedule_enabled,schedule_mode|default('daily'),schedule_weekday|default(0),schedule_monthday|default(1))}}
     <fieldset class="setup-fields"><legend>{{ tr("Cancellazione automatica da Gmail") }}</legend><p>{{ tr("Disattivata in questa versione.") }}</p></fieldset>
     <button class="btn primary">{{ tr("Verifica e salva") }}</button>
   </form>

@@ -134,7 +134,15 @@ def schedule_fields(form):
     if len(timezone)>100:
         raise ArchiveError('Fuso orario non valido.')
     ZoneInfo(timezone)
-    return {'run_at':run_at,'timezone':timezone,'schedule_enabled':form.get('schedule_enabled')=='on'}
+    from .scheduling import normalize_schedule
+    try:
+        mode, weekday, monthday = normalize_schedule(
+            form.get('schedule_mode','daily'), form.get('schedule_weekday','0'),
+            form.get('schedule_monthday','1'))
+    except ValueError as exc:
+        raise ArchiveError('Pianificazione non valida.') from exc
+    return {'run_at':run_at,'timezone':timezone,'schedule_enabled':form.get('schedule_enabled')=='on',
+            'schedule_mode':mode,'schedule_weekday':weekday,'schedule_monthday':monthday}
 
 
 def make_draft(form, origin, state_dir):
@@ -283,7 +291,7 @@ def create_setup_app(path=None, origin=None):
             try:
                 d=draft_for(request)
                 if d.get('authorized'):
-                    return render(request,'finish',catalog=d['catalog'],account=d['conf']['account'],storage=storage_public(d['conf']['storage']),auth='key' if d['conf']['storage'].get('private_key') else 'password',run_at=d['conf']['run_at'],timezone=d['conf']['timezone'],schedule_enabled=d['conf']['schedule_enabled'])
+                    return render(request,'finish',catalog=d['catalog'],account=d['conf']['account'],storage=storage_public(d['conf']['storage']),auth='key' if d['conf']['storage'].get('private_key') else 'password',run_at=d['conf']['run_at'],timezone=d['conf']['timezone'],schedule_enabled=d['conf']['schedule_enabled'],schedule_mode=d['conf'].get('schedule_mode','daily'),schedule_weekday=d['conf'].get('schedule_weekday',0),schedule_monthday=d['conf'].get('schedule_monthday',1))
             except (OSError,ValueError,ArchiveError,KeyError): pass
         return render(request,'configure')
     @app.post('/setup/unlock')
@@ -373,6 +381,6 @@ def create_setup_app(path=None, origin=None):
         except (ArchiveError,OSError,ValueError,KeyError,ImportError) as e:
             try:
                 d=draft_for(request)
-                return render(request,'finish',str(e) if isinstance(e,ArchiveError) else 'Configurazione non completata. Verificare destinazione, permessi e credenziali.',catalog=d.get('catalog',{}),account=d['conf']['account'],storage=storage_public(d['conf']['storage']),auth='key' if d['conf']['storage'].get('private_key') else 'password',run_at=d['conf']['run_at'],timezone=d['conf']['timezone'],schedule_enabled=d['conf']['schedule_enabled'])
+                return render(request,'finish',str(e) if isinstance(e,ArchiveError) else 'Configurazione non completata. Verificare destinazione, permessi e credenziali.',catalog=d.get('catalog',{}),account=d['conf']['account'],storage=storage_public(d['conf']['storage']),auth='key' if d['conf']['storage'].get('private_key') else 'password',run_at=d['conf']['run_at'],timezone=d['conf']['timezone'],schedule_enabled=d['conf']['schedule_enabled'],schedule_mode=d['conf'].get('schedule_mode','daily'),schedule_weekday=d['conf'].get('schedule_weekday',0),schedule_monthday=d['conf'].get('schedule_monthday',1))
             except Exception:return render(request,'configure','Configurazione scaduta o non valida.')
     return app

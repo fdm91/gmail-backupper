@@ -42,13 +42,23 @@
   </details>
 </fieldset>
 {% endmacro %}
-{% macro schedule_fields(run_at='03:45',timezone='UTC',enabled=false) %}
+{% macro schedule_fields(run_at='03:45',timezone='UTC',enabled=false,mode='daily',weekday=0,monthday=1) %}
 <fieldset class="setup-fields">
   <legend>{{ tr("Pianificazione") }}</legend>
   <div class="setup-grid">
-    <label>{{ tr("Orario giornaliero") }}<input name="run_at" type="time" required value="{{run_at}}"></label>
+    <label>{{ tr("Frequenza") }}<select name="schedule_mode">
+      {% for value, label in [('realtime','Quasi in tempo reale (ogni minuto)'),('hourly','Oraria'),('daily','Giornaliera'),('weekly','Settimanale'),('monthly','Mensile')] %}
+      <option value="{{value}}" {% if mode==value %}selected{% endif %}>{{tr(label)}}</option>{% endfor %}
+    </select></label>
+    <label>{{ tr("Orario") }}<input name="run_at" type="time" required value="{{run_at}}"></label>
+    <label>{{ tr("Giorno della settimana") }}<select name="schedule_weekday">
+      {% for day in ['Lunedì','Martedì','Mercoledì','Giovedì','Venerdì','Sabato','Domenica'] %}
+      <option value="{{loop.index0}}" {% if weekday==loop.index0 %}selected{% endif %}>{{tr(day)}}</option>{% endfor %}
+    </select></label>
+    <label>{{ tr("Giorno del mese") }}<input name="schedule_monthday" type="number" min="1" max="31" required value="{{monthday}}"></label>
     <label>{{ tr("Fuso orario IANA") }}<input name="timezone" value="{{timezone}}" required placeholder="Europe/Rome"></label>
   </div>
-  <label class="setup-check"><input type="checkbox" name="schedule_enabled" {% if enabled %}checked{% endif %}> {{ tr("Abilita la sincronizzazione automatica giornaliera") }}</label>
+  <p class="muted">{{tr("Per la frequenza oraria vale solo il minuto; per quella settimanale o mensile anche il giorno. Nei mesi più corti si usa l'ultimo giorno. Il polling ogni minuto non è una notifica push e può subire ritardi se il worker è occupato.")}}</p>
+  <label class="setup-check"><input type="checkbox" name="schedule_enabled" {% if enabled %}checked{% endif %}> {{ tr("Abilita la sincronizzazione automatica") }}</label>
 </fieldset>
 {% endmacro %}

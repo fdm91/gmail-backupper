@@ -39,7 +39,7 @@
     <input type="hidden" name="token" value="{{csrf}}">
     <fieldset class="setup-fields"><legend>{{ tr("Etichette da sincronizzare") }}</legend><p class="muted">{{ tr("Se un messaggio ha anche una sola etichetta disabilitata, non verrà scaricato. Le copie esistenti non vengono eliminate automaticamente in questa build.") }}</p><div class="label-grid">
     {% for id,item in catalog.items() %}<label class="setup-check"><input type="checkbox" name="label" value="{{id}}" {% if id not in ['SPAM','TRASH','DRAFT'] %}checked{% endif %}> {{item.name}}</label>{% endfor %}</div></fieldset>
-    <details><summary>{{ tr("Modifica destinazione e pianificazione (facoltativo)") }}</summary>{{storage_fields(storage,auth)}}{{schedule_fields(run_at,timezone,schedule_enabled)}}<p class="muted">{{ tr("Lascia vuoti i campi delle credenziali che vuoi mantenere. Se cambi destinazione, inserisci le nuove credenziali.") }}</p></details>
+    <details><summary>{{ tr("Modifica destinazione e pianificazione (facoltativo)") }}</summary>{{storage_fields(storage,auth)}}{{schedule_fields(run_at,timezone,schedule_enabled,schedule_mode|default('daily'),schedule_weekday|default(0),schedule_monthday|default(1))}}<p class="muted">{{ tr("Lascia vuoti i campi delle credenziali che vuoi mantenere. Se cambi destinazione, inserisci le nuove credenziali.") }}</p></details>
     <p>{{ tr("Il test controlla l'identità dell'archivio, la scrittura, la rilettura e la rimozione di un oggetto di prova. Nessun messaggio Gmail verrà modificato.") }}</p>
     <button class="btn primary" type="submit">{{ tr("Verifica storage e completa configurazione") }}</button>
   </form>

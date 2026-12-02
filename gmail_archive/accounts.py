@@ -10,6 +10,7 @@ import uuid
 from pathlib import Path, PurePosixPath
 
 from .core import ArchiveError, connection, init_db, load_config, refresh_label_preferences, set_state
+from .scheduling import MODE_LABELS
 from .setup import AUTH_URL, TOKEN_URL, auth_url, exclusive, private_once, public_origin, save_json, schedule_fields, storage_fields
 from .storage import initialize_archive
 
@@ -55,7 +56,10 @@ def account_list(primary: Path):
             cfg = account_config(primary, key)
             result.append({'id': key, 'email': cfg.account, 'prefix': '/a/' + key if key else '',
                            'storage': cfg.storage['kind'].upper() if cfg.storage else 'LOCALE',
-                           'schedule': cfg.run_at + ' ' + cfg.timezone if cfg.schedule_enabled else 'Manuale'})
+                           'schedule': MODE_LABELS[cfg.schedule_mode] if cfg.schedule_enabled else 'Manuale',
+                           'schedule_detail': (('' if cfg.schedule_mode == 'realtime' else ((':' + cfg.run_at[-2:]) if cfg.schedule_mode == 'hourly' else cfg.run_at) + ' ' + cfg.timezone) if cfg.schedule_enabled else ''),
+                           'schedule_weekday': cfg.schedule_weekday if cfg.schedule_enabled and cfg.schedule_mode == 'weekly' else None,
+                           'schedule_monthday': cfg.schedule_monthday if cfg.schedule_enabled and cfg.schedule_mode == 'monthly' else None})
         except (ArchiveError, OSError, ValueError, KeyError):
             if not key:
                 raise

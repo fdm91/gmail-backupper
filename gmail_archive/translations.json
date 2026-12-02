@@ -2041,5 +2041,95 @@
     "en": "← HISTORY",
     "es": "← HISTORIAL",
     "fr": "← HISTORIQUE"
+  },
+  "Pianificazione non valida.": {
+    "en": "Invalid schedule.",
+    "es": "Programación no válida.",
+    "fr": "Planification invalide."
+  },
+  "Frequenza": {
+    "en": "Frequency",
+    "es": "Frecuencia",
+    "fr": "Fréquence"
+  },
+  "Quasi in tempo reale (ogni minuto)": {
+    "en": "Near real-time (every minute)",
+    "es": "Casi en tiempo real (cada minuto)",
+    "fr": "Quasi temps réel (chaque minute)"
+  },
+  "Oraria": {
+    "en": "Hourly",
+    "es": "Cada hora",
+    "fr": "Horaire"
+  },
+  "Giornaliera": {
+    "en": "Daily",
+    "es": "Diaria",
+    "fr": "Quotidienne"
+  },
+  "Settimanale": {
+    "en": "Weekly",
+    "es": "Semanal",
+    "fr": "Hebdomadaire"
+  },
+  "Mensile": {
+    "en": "Monthly",
+    "es": "Mensual",
+    "fr": "Mensuelle"
+  },
+  "Giorno della settimana": {
+    "en": "Day of the week",
+    "es": "Día de la semana",
+    "fr": "Jour de la semaine"
+  },
+  "Giorno del mese": {
+    "en": "Day of the month",
+    "es": "Día del mes",
+    "fr": "Jour du mois"
+  },
+  "Lunedì": {
+    "en": "Monday",
+    "es": "Lunes",
+    "fr": "Lundi"
+  },
+  "Martedì": {
+    "en": "Tuesday",
+    "es": "Martes",
+    "fr": "Mardi"
+  },
+  "Mercoledì": {
+    "en": "Wednesday",
+    "es": "Miércoles",
+    "fr": "Mercredi"
+  },
+  "Giovedì": {
+    "en": "Thursday",
+    "es": "Jueves",
+    "fr": "Jeudi"
+  },
+  "Venerdì": {
+    "en": "Friday",
+    "es": "Viernes",
+    "fr": "Vendredi"
+  },
+  "Sabato": {
+    "en": "Saturday",
+    "es": "Sábado",
+    "fr": "Samedi"
+  },
+  "Domenica": {
+    "en": "Sunday",
+    "es": "Domingo",
+    "fr": "Dimanche"
+  },
+  "Abilita la sincronizzazione automatica": {
+    "en": "Enable automatic sync",
+    "es": "Activar la sincronización automática",
+    "fr": "Activer la synchronisation automatique"
+  },
+  "Per la frequenza oraria vale solo il minuto; per quella settimanale o mensile anche il giorno. Nei mesi più corti si usa l'ultimo giorno. Il polling ogni minuto non è una notifica push e può subire ritardi se il worker è occupato.": {
+    "en": "Hourly uses the minute; weekly and monthly also use the day. Short months use their last day. Minute polling is not push and may be delayed by a busy worker.",
+    "es": "La frecuencia horaria usa el minuto; la semanal y mensual también el día. Los meses más cortos usan su último día. El sondeo cada minuto no es push y puede retrasarse si el proceso está ocupado.",
+    "fr": "La fréquence horaire utilise la minute ; les fréquences hebdomadaire et mensuelle utilisent aussi le jour. Les mois courts utilisent leur dernier jour. L’interrogation chaque minute n’est pas une notification push et peut être retardée si le worker est occupé."
   }
 }

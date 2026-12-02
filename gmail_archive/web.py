@@ -891,7 +891,7 @@ def settings_page(request:Request):
     from .setup import storage_public, public_origin
     oauth_origin=public_origin()
     return page(request,'settings.html',oauth_origin=oauth_origin,oauth_available=request.headers.get('host','').lower()==urlsplit(oauth_origin).netloc.lower(),storage=storage_public(CFG.storage),auth='key' if CFG.storage.get('private_key') else 'password',
-                run_at=CFG.run_at,timezone=CFG.timezone,schedule_enabled=CFG.schedule_enabled,saved=request.query_params.get('saved')=='1',error='')
+                run_at=CFG.run_at,timezone=CFG.timezone,schedule_enabled=CFG.schedule_enabled,schedule_mode=CFG.schedule_mode,schedule_weekday=CFG.schedule_weekday,schedule_monthday=CFG.schedule_monthday,saved=request.query_params.get('saved')=='1',error='')
 
 
 @app.post('/settings')
@@ -914,7 +914,7 @@ async def settings_save(request:Request):
     except (ArchiveError,OSError,ValueError,KeyError,ImportError) as e:
         oauth_origin=public_origin()
         return page(request,'settings.html',oauth_origin=oauth_origin,oauth_available=request.headers.get('host','').lower()==urlsplit(oauth_origin).netloc.lower(),storage=storage_public(CFG.storage),auth='key' if CFG.storage.get('private_key') else 'password',
-                    run_at=CFG.run_at,timezone=CFG.timezone,schedule_enabled=CFG.schedule_enabled,saved=False,
+                    run_at=CFG.run_at,timezone=CFG.timezone,schedule_enabled=CFG.schedule_enabled,schedule_mode=CFG.schedule_mode,schedule_weekday=CFG.schedule_weekday,schedule_monthday=CFG.schedule_monthday,saved=False,
                     error=str(e) if isinstance(e,ArchiveError) else 'Modifica non applicata. Controlla destinazione, permessi e credenziali.')
     return RedirectResponse('/settings?saved=1',303)
 
