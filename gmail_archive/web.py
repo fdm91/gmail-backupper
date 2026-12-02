@@ -274,9 +274,17 @@ def validate_csrf(request: Request, token: str) -> bool:
 def page(request: Request, template: str, **items):
     from . import __version__
     key = request.scope.get('gb_account_id', '')
+    authenticated = authorized(request)
+    failures = None
+    if authenticated:
+        from .notifications import recent_failures
+        try:
+            failures = recent_failures(CFG)
+        except sqlite3.Error:
+            pass
     return TEMPLATES.TemplateResponse(request, template, {'csrf': csrf(request), 'account': CFG.account,
         'account_prefix': '/a/' + key if key else '', 'root_csrf': request.session['csrf'], 'managed': INITIAL_CFG.storage is not None,
-        'version': __version__, 'is_authenticated': authorized(request), **items})
+        'version': __version__, 'is_authenticated': authenticated, 'failures': failures, **items})
 
 
 def login_redirect():
@@ -620,10 +628,40 @@ def labels(request: Request):
     return page(request, 'labels.html', labels=items, dirty=bool(dirty and str(dirty[0]) == '1'), error=request.query_params.get('error', ''), notice=request.query_params.get('notice', ''))
 
 
+@app.get('/labels/{label_id}/disable', response_class=HTMLResponse)
+def review_label_disable(request: Request, label_id: str):
+    if not authorized(request):
+        return login_redirect()
+    if INITIAL_CFG.storage is None:
+        return RedirectResponse('/labels', status_code=303)
+    from .label_actions import label_review, LabelSelectionChanged
+    try:
+        review = label_review(CFG, label_id)
+    except LabelSelectionChanged:
+        return RedirectResponse('/labels?error=stale', status_code=303)
+    return page(request, 'label_disable.html', label=review)
+
+
 @app.post('/labels/{label_id}/toggle')
-def toggle_label(request: Request, label_id: str, token: str = Form(...)):
+def toggle_label(request: Request, label_id: str, token: str = Form(...),
+                 decision: str = Form(''), snapshot: str = Form(''), confirm: str = Form('')):
     if not authorized(request) or not validate_csrf(request, token):
         return bad_request()
+    if INITIAL_CFG.storage is not None:
+        from .label_actions import change_managed_label, LabelSelectionChanged
+        if not decision:
+            from .core import ID_RE
+            if not ID_RE.fullmatch(label_id):
+                return RedirectResponse('/labels?error=unknown', status_code=303)
+            return RedirectResponse('/labels/' + label_id + '/disable', status_code=303)
+        try:
+            request_id = change_managed_label(CFG, label_id, decision, snapshot, confirm)
+        except LabelSelectionChanged:
+            return RedirectResponse('/labels?error=stale', status_code=303)
+        except ArchiveError:
+            return RedirectResponse('/labels?error=busy', status_code=303)
+        notice = 'enabled' if decision == 'enable' else ('cleanup-queued' if request_id else 'filtered')
+        return RedirectResponse('/labels?notice=' + notice, status_code=303)
     try:
         with contextlib.closing(connection(CFG)) as db:
             row = db.execute('SELECT enabled FROM label_prefs WHERE label_id=?', (label_id,)).fetchone()

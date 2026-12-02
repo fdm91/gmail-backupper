@@ -1,0 +1,26 @@
+{% extends "base.html" %}
+{% block title %}{{tr("Escludi etichetta")}} · Gmail Backupper{% endblock %}
+{% block content %}
+<div class="headline"><div><h1>{{tr("Escludi etichetta")}}</h1><p>{{label.name}}</p></div></div>
+<section class="panel setup-panel">
+  <p>{{tr("I nuovi messaggi con questa etichetta non saranno sincronizzati. Scegli cosa fare delle copie locali esistenti.")}}</p>
+  <div class="policy-mark"><div><strong>{{label.count}} {{tr("copie locali")}}</strong><p>{{label.shared}} {{tr("con più etichette")}} · {{label.absent}} {{tr("non più presenti su Gmail secondo il catalogo locale")}}</p></div></div>
+  <form method="post" action="{{account_prefix|default('')}}/labels/{{label.id|urlencode}}/toggle">
+    <input type="hidden" name="token" value="{{csrf}}">
+    <input type="hidden" name="decision" value="keep">
+    <button class="btn primary" type="submit">{{tr("Escludi e conserva le copie")}}</button>
+  </form>
+  {% if label.count %}
+  <form class="setup-form" method="post" action="{{account_prefix|default('')}}/labels/{{label.id|urlencode}}/toggle">
+    <input type="hidden" name="token" value="{{csrf}}">
+    <input type="hidden" name="decision" value="delete">
+    <input type="hidden" name="snapshot" value="{{label.snapshot}}">
+    <div class="danger-zone"><strong>{{tr("Eliminazione locale irreversibile")}}</strong><p>{{tr("Verranno eliminate tutte le copie locali mostrate, anche se hanno altre etichette. Gmail non viene modificato. Se la mail non esiste più su Gmail, potresti perdere l'unica copia. La riattivazione dell'etichetta non annulla la cancellazione.")}}</p>
+      <label class="setup-check"><input type="checkbox" name="confirm" value="delete-local" required>{{tr("Confermo l'eliminazione di queste copie locali")}}</label>
+      <button class="btn danger" type="submit">{{tr("Escludi ed elimina le copie")}}</button>
+    </div>
+  </form>
+  {% endif %}
+  <p><a href="{{account_prefix|default('')}}/labels">{{tr("Annulla")}}</a></p>
+</section>
+{% endblock %}

@@ -5,6 +5,9 @@
 [English guide](#english-guide) · [Guida italiana](#guida-italiana)
 
 
+
+> **Development / sviluppo (non pubblicato):** the `develop` branch adds configurable polling schedules, explicit label exclusion with optional confirmed local deletion, and account-local operation notifications. These changes require regression tests and an exact-candidate security audit before a new image or release. The published `1.1.2` image does not contain them. True Gmail push and native PST export remain open work.
+
 ## Docker Hub installation — copy/paste Compose / Installazione Docker Hub
 
 No Git clone, GHCR credentials or local build is required for a public image. / Nessun clone, credenziale GHCR o compilazione locale è necessario per un'immagine pubblica.

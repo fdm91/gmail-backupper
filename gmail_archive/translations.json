@@ -2131,5 +2131,120 @@
     "en": "Hourly uses the minute; weekly and monthly also use the day. Short months use their last day. Minute polling is not push and may be delayed by a busy worker.",
     "es": "La frecuencia horaria usa el minuto; la semanal y mensual también el día. Los meses más cortos usan su último día. El sondeo cada minuto no es push y puede retrasarse si el proceso está ocupado.",
     "fr": "La fréquence horaire utilise la minute ; les fréquences hebdomadaire et mensuelle utilisent aussi le jour. Les mois courts utilisent leur dernier jour. L’interrogation chaque minute n’est pas une notification push et peut être retardée si le worker est occupé."
+  },
+  "Un'etichetta disabilitata esclude i nuovi download. Scegli se conservare o eliminare le copie già archiviate. Gmail resta invariato.": {
+    "en": "A disabled label excludes new downloads. Choose whether to keep or delete archived copies. Gmail is unchanged.",
+    "es": "Una etiqueta desactivada excluye nuevas descargas. Elige conservar o eliminar las copias archivadas. Gmail no cambia.",
+    "fr": "Un libellé désactivé exclut les nouveaux téléchargements. Choisissez de conserver ou de supprimer les copies archivées. Gmail reste inchangé."
+  },
+  "La selezione o l'etichetta è cambiata. Controlla nuovamente prima di confermare.": {
+    "en": "The selection or label changed. Review it again before confirming.",
+    "es": "La selección o la etiqueta ha cambiado. Revísala antes de confirmar.",
+    "fr": "La sélection ou le libellé a changé. Vérifiez à nouveau avant de confirmer."
+  },
+  "Se un messaggio ha anche una sola etichetta esclusa, non viene scaricato. Le copie esistenti sono conservate salvo conferma esplicita di eliminazione locale. Le copie eliminate non vengono riscaricate automaticamente riattivando l'etichetta.": {
+    "en": "Messages with any excluded label are not downloaded. Existing copies are kept unless local deletion is explicitly confirmed. Re-enabling a label does not automatically download deleted copies again.",
+    "es": "Los mensajes con alguna etiqueta excluida no se descargan. Las copias existentes se conservan salvo confirmación explícita de eliminación local. Reactivar la etiqueta no vuelve a descargar automáticamente las copias eliminadas.",
+    "fr": "Les messages portant un libellé exclu ne sont pas téléchargés. Les copies existantes sont conservées sauf confirmation explicite de suppression locale. Réactiver le libellé ne retélécharge pas automatiquement les copies supprimées."
+  },
+  "Escludi etichetta": {
+    "en": "Exclude label",
+    "es": "Excluir etiqueta",
+    "fr": "Exclure le libellé"
+  },
+  "I nuovi messaggi con questa etichetta non saranno sincronizzati. Scegli cosa fare delle copie locali esistenti.": {
+    "en": "New messages with this label will not be synchronized. Choose what to do with existing local copies.",
+    "es": "Los mensajes nuevos con esta etiqueta no se sincronizarán. Elige qué hacer con las copias locales existentes.",
+    "fr": "Les nouveaux messages portant ce libellé ne seront pas synchronisés. Choisissez quoi faire des copies locales existantes."
+  },
+  "copie locali": {
+    "en": "local copies",
+    "es": "copias locales",
+    "fr": "copies locales"
+  },
+  "con più etichette": {
+    "en": "with multiple labels",
+    "es": "con varias etiquetas",
+    "fr": "avec plusieurs libellés"
+  },
+  "non più presenti su Gmail secondo il catalogo locale": {
+    "en": "no longer on Gmail according to the local catalogue",
+    "es": "ya no presentes en Gmail según el catálogo local",
+    "fr": "absents de Gmail selon le catalogue local"
+  },
+  "Escludi e conserva le copie": {
+    "en": "Exclude and keep copies",
+    "es": "Excluir y conservar copias",
+    "fr": "Exclure et conserver les copies"
+  },
+  "Eliminazione locale irreversibile": {
+    "en": "Irreversible local deletion",
+    "es": "Eliminación local irreversible",
+    "fr": "Suppression locale irréversible"
+  },
+  "Verranno eliminate tutte le copie locali mostrate, anche se hanno altre etichette. Gmail non viene modificato. Se la mail non esiste più su Gmail, potresti perdere l'unica copia. La riattivazione dell'etichetta non annulla la cancellazione.": {
+    "en": "All shown local copies will be deleted, including those with other labels. Gmail is unchanged. If a message no longer exists on Gmail, you may lose its only copy. Re-enabling the label does not undo deletion.",
+    "es": "Se eliminarán todas las copias locales mostradas, incluidas las que tengan otras etiquetas. Gmail no cambia. Si un mensaje ya no existe en Gmail, podrías perder su única copia. Reactivar la etiqueta no deshace la eliminación.",
+    "fr": "Toutes les copies locales affichées seront supprimées, y compris celles portant d'autres libellés. Gmail reste inchangé. Si un message n'existe plus sur Gmail, vous pourriez perdre son unique copie. Réactiver le libellé n'annule pas la suppression."
+  },
+  "Confermo l'eliminazione di queste copie locali": {
+    "en": "I confirm deletion of these local copies",
+    "es": "Confirmo la eliminación de estas copias locales",
+    "fr": "Je confirme la suppression de ces copies locales"
+  },
+  "Escludi ed elimina le copie": {
+    "en": "Exclude and delete copies",
+    "es": "Excluir y eliminar copias",
+    "fr": "Exclure et supprimer les copies"
+  },
+  "Notifiche operazioni": {
+    "en": "Operation notifications",
+    "es": "Notificaciones de operaciones",
+    "fr": "Notifications des opérations"
+  },
+  "Notifiche": {
+    "en": "Notifications",
+    "es": "Notificaciones",
+    "fr": "Notifications"
+  },
+  "Operazioni in errore": {
+    "en": "Failed operations",
+    "es": "Operaciones con errores",
+    "fr": "Opérations en erreur"
+  },
+  "Notifiche non disponibili": {
+    "en": "Notifications unavailable",
+    "es": "Notificaciones no disponibles",
+    "fr": "Notifications indisponibles"
+  },
+  "Nessuna operazione in errore": {
+    "en": "No failed operations",
+    "es": "Ninguna operación con errores",
+    "fr": "Aucune opération en erreur"
+  },
+  "Ultime 20 operazioni nello storico dell'account": {
+    "en": "Latest 20 operations in this account's history",
+    "es": "Últimas 20 operaciones del historial de esta cuenta",
+    "fr": "20 dernières opérations dans l'historique du compte"
+  },
+  "Richiesta": {
+    "en": "Request",
+    "es": "Solicitud",
+    "fr": "Demande"
+  },
+  "Accodata il": {
+    "en": "Queued at",
+    "es": "En cola desde",
+    "fr": "Mise en file le"
+  },
+  "Modifica etichette": {
+    "en": "Label change",
+    "es": "Cambio de etiquetas",
+    "fr": "Modification des libellés"
+  },
+  "Eliminazione locale": {
+    "en": "Local deletion",
+    "es": "Eliminación local",
+    "fr": "Suppression locale"
   }
 }

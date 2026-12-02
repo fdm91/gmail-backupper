@@ -156,6 +156,12 @@ def execute_job(cfg, reason: str, job_id: int | None = None) -> tuple[int, int |
                 (job_id,)).fetchall()]
         delete_local_messages(cfg, ids)
         return 0, None
+    if reason.startswith('label-delete:'):
+        if job_id is None:
+            raise ArchiveError('Label deletion job has no request ID')
+        from .label_actions import execute_label_delete
+        execute_label_delete(cfg, reason.split(':', 1)[1], job_id)
+        return 0, None
     if reason.startswith('label-cleanup:'):
         purge_disabled_label(cfg, reason.split(':', 1)[1])
         return 0, None
