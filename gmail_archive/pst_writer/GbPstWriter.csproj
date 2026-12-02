@@ -9,6 +9,7 @@
     <SelfContained>true</SelfContained>
     <RuntimeFrameworkVersion>10.0.15</RuntimeFrameworkVersion>
     <RestorePackagesWithLockFile>true</RestorePackagesWithLockFile>
+    <RestoreLockedMode>true</RestoreLockedMode>
     <NuGetAudit>true</NuGetAudit>
     <NuGetAuditMode>all</NuGetAuditMode>
     <NuGetAuditLevel>low</NuGetAuditLevel>

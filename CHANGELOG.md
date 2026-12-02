@@ -2,6 +2,8 @@
 
 ## Unreleased
 
+- Retain the successful synthetic Unicode PST and large multi-part export checks (80 messages, two parts, 80 native attachment digests). Commit the observed NuGet dependency lock and pin the SDK image digest; require locked-mode restore with audit enabled. Outlook acceptance, runtime-pack integrity, complete notices/source review and the final exact-image release gate remain mandatory. (#19)
+
 - Populate the Unicode PST Name-to-ID map with a stable application-owned `GmailMessageId` named property on every exported message. The independent libpff reader rejected the previous mail-only export at open with `missing name to id map entries data`; the new property is meaningful archive metadata and populates the GUID, entry and string streams without dummy messages. Retain the mandatory count/folder/original-MIME and metadata hash readback and Outlook acceptance. Reject missing nested MIME messages rather than dereferencing null. (#19)
 
 - Retain the successful PKCS 10.0.15 dependency fix. Add synthetic-only PST readback diagnostics and private sample evidence when the independent reader fails. Keep the unvalidated probe image separate, never mark it validated or publish it, and require the complete independent readback before building the validated development target. Normal worker diagnostics remain sanitized. (#19)

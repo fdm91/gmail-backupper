@@ -1,12 +1,12 @@
 # Use the same supported Debian/Python base for dependencies and runtime.
 ARG PYTHON_IMAGE=python:3.13-slim-trixie@sha256:168d3a5d10f2152f8e8d77b6843ac82c22a846cfefeef7afdf9aa630404e82a7
-# Prototype only: pin the SDK digest via the isolated probe command. No PST
-# engine is installed in the normal runtime until integration is accepted.
-ARG PST_SDK_IMAGE=mcr.microsoft.com/dotnet/sdk:10.0
+# Reviewed SDK 10.0.404 / .NET 10.0.15. Keep the immutable build input
+# aligned with the committed NuGet lock and verify fresh security advisories.
+ARG PST_SDK_IMAGE=mcr.microsoft.com/dotnet/sdk@sha256:046c6df62a10abcd536338aeefa0aba0faa63d028f35250e50ef62feb2a034db
 FROM ${PST_SDK_IMAGE} AS pst-build
 WORKDIR /src
 COPY gmail_archive/pst_writer/ ./
-RUN dotnet restore GbPstWriter.csproj --runtime linux-x64 --use-lock-file && \
+RUN dotnet restore GbPstWriter.csproj --runtime linux-x64 --locked-mode && \
     dotnet publish GbPstWriter.csproj -c Release --runtime linux-x64 --self-contained true --no-restore -o /out && \
     cp packages.lock.json /out/packages.lock.json && dotnet --info > /out/sdk-build-info.txt
 

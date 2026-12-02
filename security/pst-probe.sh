@@ -14,11 +14,9 @@ free=$(df -Pk "$root" | awk 'NR==2 {print $4}')
 scratch=$(mktemp -d)
 trap 'rm -rf -- "$scratch"' EXIT
 git archive "$revision" | tar -xf - -C "$scratch"
-sdk_tag=mcr.microsoft.com/dotnet/sdk:10.0
-docker pull --platform linux/amd64 "$sdk_tag"
-sdk=$(docker image inspect "$sdk_tag" --format '{{range .RepoDigests}}{{println .}}{{end}}' |
-    grep -m1 '^mcr\.microsoft\.com/dotnet/sdk@sha256:[0-9a-f]\{64\}$')
+sdk=$(sed -n 's/^ARG PST_SDK_IMAGE=//p' "$scratch/Dockerfile")
 [[ "$sdk" =~ ^mcr\.microsoft\.com/dotnet/sdk@sha256:[0-9a-f]{64}$ ]]
+docker pull --platform linux/amd64 "$sdk"
 tag="gmail-backupper-pst-probe:${revision:0:12}"
 diagnostic="gmail-backupper-pst-unvalidated:${revision:0:12}"
 # Only this freshly created directory is writable by the synthetic container.
