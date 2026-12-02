@@ -1,8 +1,8 @@
 # Changelog
 
-## Unreleased
+## 1.3.0 — release candidate; publication requires verified security gate
 
-- Retain the successful synthetic Unicode PST and large multi-part export checks (80 messages, two parts, 80 native attachment digests). Commit the observed NuGet dependency lock and pin the SDK image digest; require locked-mode restore with audit enabled. Outlook acceptance, runtime-pack integrity, complete notices/source review and the final exact-image release gate remain mandatory. (#19)
+- Retain the successful synthetic Unicode PST and large multi-part export checks (80 messages, two parts, 80 native attachment digests). Commit the observed NuGet dependency lock and pin the SDK image digest; require locked-mode restore with audit enabled. Classic Outlook acceptance confirmed; runtime-pack integrity, complete notices/source review and the final exact-image release gate remain mandatory. (#19)
 
 - Populate the Unicode PST Name-to-ID map with a stable application-owned `GmailMessageId` named property on every exported message. The independent libpff reader rejected the previous mail-only export at open with `missing name to id map entries data`; the new property is meaningful archive metadata and populates the GUID, entry and string streams without dummy messages. Retain the mandatory count/folder/original-MIME and metadata hash readback and Outlook acceptance. Reject missing nested MIME messages rather than dereferencing null. (#19)
 
@@ -10,7 +10,7 @@
 
 - Fix PST probe NuGet restore: pin System.Security.Cryptography.Pkcs and the self-contained .NET 10 runtime to 10.0.15. CVE-2026-70162 / CVE-2026-84008 are fixed starting with 10.0.13. Keep all dependency audit severities fatal, explicitly include transitives and fail on audit-data retrieval failures. Real PST build/readback and exact release audit remain required. (#19)
 
-- Development-only genuine Unicode PST export: queued, account-scoped export of all locally archived EMLs including protected and remote-absent mail, with independent original MIME and metadata readback; disabled when validated writer is absent. Large archives split into parts; pending real writer/Outlook integration and fresh security/source review. (#19)
+- Genuine Unicode PST export: queued, account-scoped export of all locally archived EMLs including protected and remote-absent mail, with independent original MIME and metadata readback; disabled when validated writer is absent. Large archives split into parts; synthetic single- and multi-part readback and classic Outlook acceptance passed. Final exact-image audit and source/notice review remain required. (#19)
 
 - Optional account-specific Gmail Trash cleanup by age in days, disabled by default, with live RAW SHA-256 verification, bounded batches, permanent durable local protection before remote mutation, and deletion guards in all supported app paths. Old image rollback is unsafe after protection has been created (#27).
 - Dismiss individual account-local notifications or all current notifications without deleting operational history. Persist dismissals, protect mutations with account-scoped CSRF and preserve new failures (#26).

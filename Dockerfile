@@ -55,7 +55,7 @@ RUN test "$(id -un)" = gmailbackupper && test "$(id -u)" = 10001 && test "$(id -
 EXPOSE 8766
 CMD ["python", "-m", "gmail_archive.runtime"]
 
-# Development-only integration target. Real writer and independent reader.
+# PST integration stage. Real writer and independent reader.
 # The build fails if the synthetic account export cannot be independently read.
 FROM app-runtime AS pst-probe-base
 USER root
@@ -71,6 +71,6 @@ USER root
 RUN touch /opt/gb-pst/validated && chmod 0444 /opt/gb-pst/validated
 USER 10001:10001
 
-# Default release/audit remains the ordinary runtime. Do not publish it as
-# PST-capable: the prototype must be reviewed, locked and audited first.
-FROM app-runtime AS runtime
+# The final release target includes the exact locked and independently
+# tested PST engine. Publication still requires the separate release gate.
+FROM pst-candidate AS runtime
