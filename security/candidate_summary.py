@@ -10,6 +10,7 @@ from pathlib import Path
 import sys
 
 import release_gate as gate
+from image_identity import verify_identity_record
 
 
 def summarize_findings(image, source):
@@ -51,7 +52,9 @@ def collect(report):
     cfg = meta['ImageConfig']
     layers = gate.read_json(report/'layers.json')
     digest = identity['config_digest']
-    gate.require(identity['image_id'] == digest == meta['ImageID'] == image['ArtifactID']
+    archive = gate.read_json(report/'archive-identity.json')
+    verify_identity_record(identity, archive)
+    gate.require(digest == meta['ImageID'] == image['ArtifactID']
                  and identity['diff_ids'] == layers == meta['DiffIDs'] == cfg['rootfs']['diff_ids'],
                  'Image identity mismatch')
     labels = cfg['config']['Labels']
@@ -86,7 +89,8 @@ def collect(report):
                  'Missing regression logs')
     return {'status':'COLLECTED_NOT_APPROVED','version':identity['version'],
             'revision':identity['revision'],'source_tree':identity['source_tree'],
-            'candidate_tag':identity['candidate_tag'],'image_id':digest,
+            'candidate_tag':identity['candidate_tag'],'image_id':identity['image_id'],
+            'config_digest':digest,'manifest_digest':archive['manifest_digest'],
             'scan_fresh_until_utc':deadline.isoformat(),
             'scanner_version':image['Trivy']['Version'],
             'os':meta['OS'],'python_ssl':app['openssl_version'],

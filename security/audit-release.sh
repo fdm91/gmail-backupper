@@ -96,39 +96,11 @@ docker image inspect --format '{{.Id}} {{.Os}}/{{.Architecture}} {{.Config.User}
 [[ "$(docker image inspect --format '{{.Config.User}}' "$image")" == '10001:10001' ]] || { echo 'Unexpected runtime user.' >&2; exit 1; }
 platform=$(docker image inspect --format '{{.Os}}/{{.Architecture}}' "$image")
 [[ "$platform" == linux/amd64 ]] || { echo 'This audit is prepared for linux/amd64 only.' >&2; exit 1; }
-cat > "$scratch/config_digest.py" <<'PY'
-import hashlib,json,pathlib,re,sys,tarfile
-archive,revision,version,platform=sys.argv[1:5]
-with tarfile.open(archive,mode='r:*') as tar:
-    def read(name):
-        entry=tar.getmember(name)
-        if not entry.isfile() or not 0<entry.size<=16*1024*1024:
-            raise SystemExit('Invalid image archive metadata member: '+name)
-        with tar.extractfile(entry) as f:return f.read()
-    manifests=json.loads(read('manifest.json'))
-    if not isinstance(manifests,list) or len(manifests)!=1:
-        raise SystemExit('Expected exactly one image in Docker save archive.')
-    m=manifests[0]
-    raw=read(m['Config']); cfg=json.loads(raw)
-    digest='sha256:'+hashlib.sha256(raw).hexdigest()
-    rootfs=cfg.get('rootfs') or {}; layers=rootfs.get('diff_ids') or []
-    if rootfs.get('type')!='layers' or not layers or len(layers)!=len(m.get('Layers') or []) or not all(re.fullmatch(r'sha256:[a-f0-9]{64}',x) for x in layers):
-        raise SystemExit('Image archive layer metadata invalid.')
-    config=cfg.get('config') or {}; labels=config.get('Labels') or {}
-    if config.get('User')!='10001:10001' or cfg.get('os','')+'/'+cfg.get('architecture','')!=platform:
-        raise SystemExit('Image archive user/platform mismatch.')
-    expected={'org.opencontainers.image.source':'https://github.com/fdm91github/gmail-backupper','org.opencontainers.image.revision':revision,'org.opencontainers.image.version':version}
-    if any(labels.get(k)!=v for k,v in expected.items()):
-        raise SystemExit('Image archive provenance labels mismatch.')
-    if json.loads(pathlib.Path(sys.argv[5]).read_text())!=layers:
-        raise SystemExit('Image archive rootfs differs from Docker inspect.')
-    print(digest)
-PY
 docker image inspect --format '{{json .RootFS.Layers}}' "$image" > "$scratch/layers.json"
 docker image save -o "$scratch/image.tar" "$image"
-config_digest=$(python3 "$scratch/config_digest.py" "$scratch/image.tar" "$revision" "$version" "$platform" "$scratch/layers.json")
+config_digest=$(python3 "$scratch/source/security/image_identity.py" "$scratch/image.tar" "$revision" "$version" "$platform" "$scratch/layers.json" "$image" "$report/archive-identity.json")
 printf 'Candidate config digest: %s\n' "$config_digest" | tee -a "$report/inventory.txt"
-[[ "$image" == "$config_digest" ]] || { echo 'Docker image ID differs from saved config digest' >&2; exit 1; }
+printf 'Engine image ID and saved config/layer identity verified.\n' | tee -a "$report/inventory.txt"
 # Use dedicated, empty random-named volumes and no network or published ports.
 name="gb-audit-${scratch##*-}"
 state_name="$name-state"; archive_name="$name-archive"
