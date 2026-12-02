@@ -103,7 +103,7 @@ ABSENCE_PAIRS = {('CVE-2026-91094','dpkg'),('CVE-2026-16742','libsystemd0'),
 
 def exact_candidate_policy(policy, report, revision, digest, layers):
     from image_identity import verify_identity_record
-    require(policy['version']=='1.2.0' and policy['approval']=='maintainer-approved-1.2.0',
+    require(policy['version'] in ('1.2.0','1.3.0') and policy['approval']=='maintainer-approved-'+policy['version'],
             'Explicit version-specific maintainer approval required')
     require(isinstance(policy.get('approval_reference'),str) and policy['approval_reference'].strip(),
             'Missing maintainer approval reference')
@@ -206,6 +206,17 @@ def evaluate(policy, root, report, revision, digest, layers, now=None):
     require(sbom.get('bomFormat')=='CycloneDX' and isinstance(sbom.get('components'),list) and sbom['components'], 'SBOM missing/invalid')
     for service in ('app','worker'):
         evidence_ok(read_json(report/(service+'-evidence.json')),policy)
+    pst_files=[]
+    if policy['version']=='1.3.0':
+        require(policy['schema']==2,'PST release requires exact-candidate policy')
+        from pst_evidence import check_report
+        pst=check_report(report,data,source,sha256(Path(root)/'gmail_archive/pst_writer/packages.lock.json'))
+        require(isinstance(policy.get('pst_review'),str) and policy['pst_review'].strip(),
+                'Missing separate PST binary provenance and distribution review')
+        require(pst['evidence_sha256']==policy.get('reviewed_pst_evidence_sha256')
+                and pst['scan_inventory']==policy.get('reviewed_pst_scan_inventory'),
+                'PST evidence or scan inventory changed; new review required')
+        pst_files=[report/'pst-app-evidence.json',report/'pst-worker-evidence.json',report/'pst-probe.log']
     configs=sorted(report.glob('compose-*.json'))
     expected_configs={'compose-base.json','compose-image.json','compose-nfs.json','compose-local.json','compose-combined.json','compose-image-combined.json'}
     if tuple(map(int,policy['version'].split('.'))) >= (1,2,0):
@@ -266,7 +277,7 @@ def evaluate(policy, root, report, revision, digest, layers, now=None):
             'config_digest':digest,'checked_at':now.isoformat(),'expires_at':policy['expires_at'],
             'raw_counts':{':'.join(k):v for k,v in sorted(counts.items())},'decisions':decisions,
             'note':'Exceptions are not fixes. Conditional decisions require the documented runtime profile. No host-runtime assurance.',
-            'evidence_sha256':{p.name:sha256(p) for p in [report/'image.json',report/'source.json',report/'db-metadata.json',report/'sbom.cdx.json',report/'app-evidence.json',report/'worker-evidence.json',report/'debian-packages.txt',report/'inventory.txt',report/'pytest.log',report/'node.log',*configs]}}
+            'evidence_sha256':{p.name:sha256(p) for p in [report/'image.json',report/'source.json',report/'db-metadata.json',report/'sbom.cdx.json',report/'app-evidence.json',report/'worker-evidence.json',report/'debian-packages.txt',report/'inventory.txt',report/'pytest.log',report/'node.log',*configs,*pst_files]}}
 
 
 def main():

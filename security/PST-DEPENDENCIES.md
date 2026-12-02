@@ -1,6 +1,6 @@
 # PST dependency review (development)
 
-The synthetic single-part and multi-part tests of c787ed5f7d3f3c860b0e6d8f8209f7340f2e33c5 passed independent libpff readback. The latter verified 80 messages and all 80 native attachments in two Unicode PST files. This is not Outlook acceptance or release approval.
+The synthetic single-part and multi-part tests of c787ed5f7d3f3c860b0e6d8f8209f7340f2e33c5 passed independent libpff readback. The latter verified 80 messages and all 80 native attachments in two Unicode PST files. Classic Outlook acceptance of the small synthetic file has since been confirmed by the maintainer. The tested writer and lock are retained. This is not a security or distribution approval.
 
 ## Locked inputs
 
@@ -22,4 +22,4 @@ The synthetic single-part and multi-part tests of c787ed5f7d3f3c860b0e6d8f8209f7
 
 The listed license metadata is preliminary, not a substitute for the actual package copyright/license/notice files. Before publishing, verify official package bytes and their exact source revisions, collect the runtime and Bouncy Castle third-party notices and Apache obligations, and include corresponding source and notices for all added native Debian packages and their static dependencies. Preserve the existing release distribution requirements for the complete final image. Do not copy previous exception approvals forward. No source reconstruction or universal legal/security certification is claimed.
 
-The ordinary runtime remains PST-disabled pending actual Outlook acceptance, full locked candidate regression and fresh Trivy review. Do not publish the development image as a release.
+The 1.3.0 candidate includes the validated PST stage by default. The release audit inventories and hashes the actual published files and reader independently in both service containers, runs the small synthetic readback on the final image and requires Trivy package coverage for the five locked libraries plus the bundled runtime. The exact policy binds these inventories. Official original package/host/runtime bytes and complete notices/source review are still required before approval; this evidence is not a substitute for them. Do not publish the development probe image as a release.

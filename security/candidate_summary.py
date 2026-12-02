@@ -87,6 +87,10 @@ def collect(report):
                  and 'Full Python and JavaScript regressions: PASS' in inv, 'Missing test completion evidence')
     gate.require((report/'pytest.log').stat().st_size>0 and (report/'node.log').stat().st_size>0,
                  'Missing regression logs')
+    pst={}
+    if identity['version']=='1.3.0':
+        from pst_evidence import check_report
+        pst={'pst':check_report(report,image,source,identity['source_scope']['gmail_archive/pst_writer/packages.lock.json'])}
     return {'status':'COLLECTED_NOT_APPROVED','version':identity['version'],
             'revision':identity['revision'],'source_tree':identity['source_tree'],
             'candidate_tag':identity['candidate_tag'],'image_id':identity['image_id'],
@@ -97,7 +101,7 @@ def collect(report):
             'os':meta['OS'],'python_ssl':app['openssl_version'],
             'cryptography_openssl':app['cryptography_openssl_version'],
             'native_wheels':[{'name':item['name'],'version':item['version']} for item in app['native_wheels']],
-            **summarize_findings(image,source),
+            **pst, **summarize_findings(image,source),
             'note':'Fresh evidence only. No risk acceptance, release gate success or native-linkage/legal certification.'}
 
 
