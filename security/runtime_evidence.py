@@ -31,6 +31,16 @@ def evidence():
         changeset = hasattr(db, 'changeset_apply')
         query = db.execute('SELECT ? LIKE ?', ('test','t%')).fetchone()[0]
     distributions = sorted((d.metadata['Name'],d.version) for d in md.distributions())
+    from cryptography.hazmat.backends.openssl.backend import backend as crypto_backend
+    native_wheels = []
+    for dist in md.distributions():
+        wheel = dist.read_text('WHEEL') or ''
+        shared = sorted(str(p) for p in (dist.files or ()) if p.name.endswith('.so') or '.so.' in p.name)
+        if shared or 'Root-Is-Purelib: false' in wheel:
+            native_wheels.append({'name':dist.metadata['Name'],'version':dist.version,
+                'wheel_tags':[line[5:].strip() for line in wheel.splitlines() if line.startswith('Tag: ')],
+                'shared_objects':shared})
+    native_wheels.sort(key=lambda item:item['name'].lower())
     return {
         'version': __version__, 'status': status,
         'uid': [os.getuid(),os.geteuid(),os.getgid(),os.getegid()],
@@ -49,6 +59,8 @@ def evidence():
         'sqlite_version': sqlite3.sqlite_version, 'sqlite_options': opts, 'sqlite_modules': sql_modules,
         'changeset_exposed': changeset, 'ordinary_query': query,
         'openssl_version': ssl.OPENSSL_VERSION, 'urllib3_version': urllib3.__version__,
+        'cryptography_openssl_version': crypto_backend.openssl_version_text(),
+        'native_wheels': native_wheels,
     }
 
 if __name__ == '__main__':

@@ -15,7 +15,8 @@ SEVERITIES = {'UNKNOWN','LOW','MEDIUM','HIGH','CRITICAL'}
 BLOCKING = {'UNKNOWN','HIGH','CRITICAL'}
 PREFIXES = ('gmail_archive/', 'templates/', 'static/', 'tests/', 'security/')
 SCOPE_FILES = {'.dockerignore','Dockerfile','requirements.txt','requirements-dev.txt','requirements-runtime.lock',
-               'compose.yaml','compose.portainer.yaml','compose.local.yaml','compose.nfs.yaml'}
+               'compose.yaml','compose.portainer.yaml','compose.local.yaml','compose.nfs.yaml',
+               'compose.dockerhub.yaml','compose.dockerhub.local.yaml','compose.dockerhub.nfs.yaml','compose.dockerhub.local-nfs.yaml'}
 # Policy includes runtime, test and audit sources, excluding the policy itself.
 SCOPE_EXCLUDED = {'security/approved-risk.json'}
 
@@ -150,7 +151,10 @@ def evaluate(policy, root, report, revision, digest, layers, now=None):
     for service in ('app','worker'):
         evidence_ok(read_json(report/(service+'-evidence.json')),policy)
     configs=sorted(report.glob('compose-*.json'))
-    require({p.name for p in configs}=={'compose-base.json','compose-image.json','compose-nfs.json','compose-local.json','compose-combined.json','compose-image-combined.json'}, 'Missing Compose variants')
+    expected_configs={'compose-base.json','compose-image.json','compose-nfs.json','compose-local.json','compose-combined.json','compose-image-combined.json'}
+    if tuple(map(int,policy['version'].split('.'))) >= (1,2,0):
+        expected_configs.update({'compose-dockerhub-volume.json','compose-dockerhub-local.json','compose-dockerhub-nfs.json','compose-dockerhub-combined.json'})
+    require({p.name for p in configs}==expected_configs, 'Missing Compose variants')
     for p in configs: compose_ok(read_json(p))
     entries={tuple(e['key']):e for e in policy['exceptions']}
     require(len(entries)==len(policy['exceptions']), 'Duplicate exception scope')
