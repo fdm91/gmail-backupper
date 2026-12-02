@@ -1,0 +1,44 @@
+x-service: &service
+  image: ${GB_IMAGE:-docker.io/fdm91/gmail-backupper:1.1.2}
+  restart: unless-stopped
+  init: true
+  read_only: true
+  cap_drop: [ALL]
+  security_opt:
+    - no-new-privileges:true
+  tmpfs:
+    - /tmp:mode=1777,size=256m
+  environment:
+    GB_PUBLIC_URL: ${GB_PUBLIC_URL:-}
+    GB_PORT: ${GB_PORT:-8766}
+    GB_DEFAULT_LANGUAGE: ${GB_DEFAULT_LANGUAGE:-en}
+  volumes:
+    - state:/data
+    - nfs:/storage/nfs
+    - type: bind
+      source: ${GB_ARCHIVE_PATH:?Set GB_ARCHIVE_PATH to an existing absolute directory}
+      target: /storage/local
+      bind:
+        create_host_path: false
+services:
+  app:
+    <<: *service
+    ports:
+      - "${GB_BIND:-127.0.0.1}:${GB_PORT:-8766}:8766"
+    healthcheck:
+      test: [CMD, python, -c, "import urllib.request,urllib.parse; from gmail_archive.setup import public_origin; host=urllib.parse.urlsplit(public_origin()).netloc; urllib.request.urlopen(urllib.request.Request('http://127.0.0.1:8766/healthz',headers={'Host':host}),timeout=5).read()"]
+      interval: 30s
+      timeout: 10s
+      retries: 3
+  worker:
+    <<: *service
+    command: [python, -m, gmail_archive.runtime, worker]
+    stop_grace_period: 2m
+volumes:
+  state:
+  nfs:
+    driver: local
+    driver_opts:
+      type: nfs
+      o: "addr=${GB_NFS_SERVER:?Set GB_NFS_SERVER},nfsvers=4,rw,hard,timeo=600,retrans=2"
+      device: ":${GB_NFS_EXPORT:?Set GB_NFS_EXPORT}"

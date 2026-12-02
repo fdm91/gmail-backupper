@@ -1,8 +1,206 @@
-> **Release security / Sicurezza della release:** These instructions describe 1.1.2. Until the verified v1.1.2 release is published, use the existing stable tag, not develop. The temporary, reviewed security policy is conditional on the documented hardened Compose profile; it does not claim zero vulnerabilities. See [release security gate](security/RELEASE-GATE.md). / Queste istruzioni descrivono la 1.1.2. Fino alla pubblicazione verificata del tag v1.1.2, usare il tag stabile esistente, non develop. La policy di sicurezza temporanea presuppone il profilo Compose protetto documentato e non certifica zero vulnerabilità. Consultare il [security gate](security/RELEASE-GATE.md).
+> **Stable Docker Hub deployment / Installazione stabile:** examples pin `docker.io/fdm91/gmail-backupper:1.1.2`. Confirm that the public tag is available with `docker pull` before deployment. The reviewed 1.1.2 risk acceptance is temporary, limited to the hardened Compose profile below, and is not a declaration of zero vulnerabilities. See [security policy](security/RELEASE-GATE.md) and [corresponding source and notices](https://github.com/fdm91github/gmail-backupper-distribution/releases/tag/v1.1.2). Development changes are not part of this published tag. / Gli esempi fissano la versione stabile 1.1.2: verificare il pull prima del deploy. Le modifiche di sviluppo non fanno parte di questo tag. L'accettazione del rischio è temporanea e circoscritta al profilo protetto.
 
 # Gmail Backupper
 
 [English guide](#english-guide) · [Guida italiana](#guida-italiana)
+
+
+## Docker Hub installation — copy/paste Compose / Installazione Docker Hub
+
+No Git clone, GHCR credentials or local build is required for a public image. / Nessun clone, credenziale GHCR o compilazione locale è necessario per un'immagine pubblica.
+
+1. Read the English or Italian preparation guide below (network origin, backend, Google OAuth and permissions). / Leggi la guida per rete, storage, OAuth e permessi.
+2. Choose exactly one complete Compose below. For CLI save it as `compose.yaml` in a dedicated directory and set `COMPOSE_PROJECT_NAME=gmail-backupper` in `.env` for a new installation. In Portainer choose **Stacks → Add stack → Web editor**, name the stack, paste the complete file and enter the required environment variables. Existing installations must keep their actual stack name, all existing mounts and settings. / Scegli un solo Compose completo; conserva nome e mount effettivi se aggiorni.
+3. Run `docker pull docker.io/fdm91/gmail-backupper:1.1.2`, then `docker compose config --quiet`, `docker compose pull` and `docker compose up -d --no-build` (or **Deploy the stack** in Portainer). Keep schedules disabled until storage, OAuth, backup and recovery checks pass. / Verifica pull, configurazione, storage e ripristino prima di abilitare la pianificazione.
+
+| Storage / Destinazione | Complete file / File completo | Required extra variables / Variabili |
+| --- | --- | --- |
+| Docker volume, SFTP or S3 | [compose.dockerhub.yaml](compose.dockerhub.yaml) | none / nessuna |
+| Existing host directory | [compose.dockerhub.local.yaml](compose.dockerhub.local.yaml) | `GB_ARCHIVE_PATH` |
+| NFS/NAS plus Docker volume | [compose.dockerhub.nfs.yaml](compose.dockerhub.nfs.yaml) | `GB_NFS_SERVER`, `GB_NFS_EXPORT` |
+| Host directory plus NFS/NAS | [compose.dockerhub.local-nfs.yaml](compose.dockerhub.local-nfs.yaml) | all three / tutte e tre |
+
+All variants use a private local state volume, the same image for app and worker, non-root image defaults, read-only root filesystem, dropped capabilities, no-new-privileges and the application health check. `GB_BIND` defaults to loopback; do not expose the HTTP port to the Internet. SFTP/S3 credentials belong in the application's wizard, not the Compose file. / Tutte le varianti mantengono il profilo protetto; credenziali SFTP/S3 nel wizard.
+
+### A. Docker volume / SFTP / S3
+
+```yaml
+x-service: &service
+  image: ${GB_IMAGE:-docker.io/fdm91/gmail-backupper:1.1.2}
+  restart: unless-stopped
+  init: true
+  read_only: true
+  cap_drop: [ALL]
+  security_opt:
+    - no-new-privileges:true
+  tmpfs:
+    - /tmp:mode=1777,size=256m
+  environment:
+    GB_PUBLIC_URL: ${GB_PUBLIC_URL:-}
+    GB_PORT: ${GB_PORT:-8766}
+    GB_DEFAULT_LANGUAGE: ${GB_DEFAULT_LANGUAGE:-en}
+  volumes:
+    - state:/data
+    - archive:/storage/local
+services:
+  app:
+    <<: *service
+    ports:
+      - "${GB_BIND:-127.0.0.1}:${GB_PORT:-8766}:8766"
+    healthcheck:
+      test: [CMD, python, -c, "import urllib.request,urllib.parse; from gmail_archive.setup import public_origin; host=urllib.parse.urlsplit(public_origin()).netloc; urllib.request.urlopen(urllib.request.Request('http://127.0.0.1:8766/healthz',headers={'Host':host}),timeout=5).read()"]
+      interval: 30s
+      timeout: 10s
+      retries: 3
+  worker:
+    <<: *service
+    command: [python, -m, gmail_archive.runtime, worker]
+    stop_grace_period: 2m
+volumes:
+  state:
+  archive:
+```
+
+### B. Host directory / Directory host
+
+Create a dedicated directory with correct UID/GID access first (section 3B); never change ownership of a populated archive blindly. / Prepara la directory e verifica i permessi prima del deploy.
+
+```yaml
+x-service: &service
+  image: ${GB_IMAGE:-docker.io/fdm91/gmail-backupper:1.1.2}
+  restart: unless-stopped
+  init: true
+  read_only: true
+  cap_drop: [ALL]
+  security_opt:
+    - no-new-privileges:true
+  tmpfs:
+    - /tmp:mode=1777,size=256m
+  environment:
+    GB_PUBLIC_URL: ${GB_PUBLIC_URL:-}
+    GB_PORT: ${GB_PORT:-8766}
+    GB_DEFAULT_LANGUAGE: ${GB_DEFAULT_LANGUAGE:-en}
+  volumes:
+    - state:/data
+    - type: bind
+      source: ${GB_ARCHIVE_PATH:?Set GB_ARCHIVE_PATH to an existing absolute directory}
+      target: /storage/local
+      bind:
+        create_host_path: false
+services:
+  app:
+    <<: *service
+    ports:
+      - "${GB_BIND:-127.0.0.1}:${GB_PORT:-8766}:8766"
+    healthcheck:
+      test: [CMD, python, -c, "import urllib.request,urllib.parse; from gmail_archive.setup import public_origin; host=urllib.parse.urlsplit(public_origin()).netloc; urllib.request.urlopen(urllib.request.Request('http://127.0.0.1:8766/healthz',headers={'Host':host}),timeout=5).read()"]
+      interval: 30s
+      timeout: 10s
+      retries: 3
+  worker:
+    <<: *service
+    command: [python, -m, gmail_archive.runtime, worker]
+    stop_grace_period: 2m
+volumes:
+  state:
+```
+
+### C. NFS / NAS
+
+Configure the dedicated export first (section 3C). Keep the same volume driver options during upgrades. / Prepara l'export prima del deploy.
+
+```yaml
+x-service: &service
+  image: ${GB_IMAGE:-docker.io/fdm91/gmail-backupper:1.1.2}
+  restart: unless-stopped
+  init: true
+  read_only: true
+  cap_drop: [ALL]
+  security_opt:
+    - no-new-privileges:true
+  tmpfs:
+    - /tmp:mode=1777,size=256m
+  environment:
+    GB_PUBLIC_URL: ${GB_PUBLIC_URL:-}
+    GB_PORT: ${GB_PORT:-8766}
+    GB_DEFAULT_LANGUAGE: ${GB_DEFAULT_LANGUAGE:-en}
+  volumes:
+    - state:/data
+    - nfs:/storage/nfs
+    - archive:/storage/local
+services:
+  app:
+    <<: *service
+    ports:
+      - "${GB_BIND:-127.0.0.1}:${GB_PORT:-8766}:8766"
+    healthcheck:
+      test: [CMD, python, -c, "import urllib.request,urllib.parse; from gmail_archive.setup import public_origin; host=urllib.parse.urlsplit(public_origin()).netloc; urllib.request.urlopen(urllib.request.Request('http://127.0.0.1:8766/healthz',headers={'Host':host}),timeout=5).read()"]
+      interval: 30s
+      timeout: 10s
+      retries: 3
+  worker:
+    <<: *service
+    command: [python, -m, gmail_archive.runtime, worker]
+    stop_grace_period: 2m
+volumes:
+  state:
+  archive:
+  nfs:
+    driver: local
+    driver_opts:
+      type: nfs
+      o: "addr=${GB_NFS_SERVER:?Set GB_NFS_SERVER},nfsvers=4,rw,hard,timeo=600,retrans=2"
+      device: ":${GB_NFS_EXPORT:?Set GB_NFS_EXPORT}"
+```
+
+### D. Host directory + NFS / Directory host + NFS
+
+```yaml
+x-service: &service
+  image: ${GB_IMAGE:-docker.io/fdm91/gmail-backupper:1.1.2}
+  restart: unless-stopped
+  init: true
+  read_only: true
+  cap_drop: [ALL]
+  security_opt:
+    - no-new-privileges:true
+  tmpfs:
+    - /tmp:mode=1777,size=256m
+  environment:
+    GB_PUBLIC_URL: ${GB_PUBLIC_URL:-}
+    GB_PORT: ${GB_PORT:-8766}
+    GB_DEFAULT_LANGUAGE: ${GB_DEFAULT_LANGUAGE:-en}
+  volumes:
+    - state:/data
+    - nfs:/storage/nfs
+    - type: bind
+      source: ${GB_ARCHIVE_PATH:?Set GB_ARCHIVE_PATH to an existing absolute directory}
+      target: /storage/local
+      bind:
+        create_host_path: false
+services:
+  app:
+    <<: *service
+    ports:
+      - "${GB_BIND:-127.0.0.1}:${GB_PORT:-8766}:8766"
+    healthcheck:
+      test: [CMD, python, -c, "import urllib.request,urllib.parse; from gmail_archive.setup import public_origin; host=urllib.parse.urlsplit(public_origin()).netloc; urllib.request.urlopen(urllib.request.Request('http://127.0.0.1:8766/healthz',headers={'Host':host}),timeout=5).read()"]
+      interval: 30s
+      timeout: 10s
+      retries: 3
+  worker:
+    <<: *service
+    command: [python, -m, gmail_archive.runtime, worker]
+    stop_grace_period: 2m
+volumes:
+  state:
+  nfs:
+    driver: local
+    driver_opts:
+      type: nfs
+      o: "addr=${GB_NFS_SERVER:?Set GB_NFS_SERVER},nfsvers=4,rw,hard,timeo=600,retrans=2"
+      device: ":${GB_NFS_EXPORT:?Set GB_NFS_EXPORT}"
+```
 
 ## English guide
 
@@ -15,14 +213,7 @@ Gmail Backupper is a self-hosted application for keeping complete EML messages a
 - Linux host with Docker Engine and Compose v2 (a recent version supporting bind `create_host_path`), or Portainer Docker Standalone. Both services run as non-root UID/GID `10001:10001` with no Docker socket or mount privileges.
 - Sufficient space, inodes and RAM (individual EML limit 150 MiB). Each Gmail account needs a dedicated initially empty archive directory/prefix.
 - Outbound Google HTTPS access, a Google Cloud project and OAuth Web client. Keep the primary state volume on a private local filesystem, not NFS. It contains catalog(s), OAuth/storage secrets, settings, administrator security database and session key; back it up separately from EML/metadata. Secrets are not encrypted by the app; protect state and backups with host/storage encryption and permissions as needed.
-- No Docker Hub/registry image is advertised until publication is verified. Build from the Git source on the target host. Do not copy runtime data into the build context. License selection remains pending; no open-source license grant is implied.
-
-Clone the exact published version (for a Git stack, use the same repository and reference in section 5). This command only retrieves source, it does not deploy:
-
-```bash
-git clone --branch v1.1.2 https://github.com/fdm91github/gmail-backupper.git
-cd gmail-backupper
-```
+- Use the public Docker Hub image with the complete image-only Compose above. Confirm the exact tag is pullable; retain its digest for reproducibility. The public corresponding-source and third-party notice package is linked above. No broader license grant is implied.
 
 ### 2. Configure access and environment before deployment
 
@@ -37,18 +228,18 @@ GB_DEFAULT_LANGUAGE=en
 
 | Variable | Default | Purpose |
 | --- | --- | --- |
-| `GB_BIND` | `0.0.0.0` | Host publication interface. Restrict to loopback or a trusted private interface. |
+| `GB_BIND` | `127.0.0.1` | Host publication interface. Restrict to loopback or a trusted private interface. |
 | `GB_PORT` | `8766` | Host port and automatic localhost OAuth port. Container port is always 8766. |
 | `GB_PUBLIC_URL` | empty | Canonical HTTPS origin, or an explicit HTTP loopback origin. No path, query or trailing callback. |
 | `GB_DEFAULT_LANGUAGE` | `en` | Fallback UI language (`en`, `es`, `fr`, `it`); browser preference or explicit selection takes precedence. |
-| `GB_ARCHIVE_PATH` | unset | Absolute existing host directory, used only with `compose.local.yaml`. |
-| `GB_NFS_SERVER` / `GB_NFS_EXPORT` | unset | NAS address and export, used only with `compose.nfs.yaml`. |
-| `GB_IMAGE` | `gmail-backupper:1.1.2` | Image-only Compose variant; use a locally built/trusted image. |
+| `GB_ARCHIVE_PATH` | unset | Absolute existing host directory, used with variants B/D. |
+| `GB_NFS_SERVER` / `GB_NFS_EXPORT` | unset | NAS address and export, used with variants C/D. |
+| `GB_IMAGE` | `docker.io/fdm91/gmail-backupper:1.1.2` | Pin a published version or verified digest for both services. |
 
 **Access choices:**
 
 - Same-host browser or SSH tunnel: bind `127.0.0.1`; canonical URL `http://localhost:8766`. From a remote computer, keep the tunnel open during Google consent and use that URL on your computer. Add `-i /path/to/private-key` if necessary; never use the public key as the private identity file.
-- Trusted LAN: bind the host's private IP (or default all interfaces, with Docker-aware firewall filtering); leave `GB_PUBLIC_URL` empty. The LAN page works but OAuth must be completed from localhost or a tunnel to a loopback-accessible published port. The app validates literal private Host values and direct peer IPs; arbitrary DNS hosts are rejected. Raw HTTP is not encrypted. Never expose port 8766 directly to the Internet.
+- Trusted LAN: bind the host's private IP (or explicitly all interfaces, with Docker-aware firewall filtering); leave `GB_PUBLIC_URL` empty. The LAN page works but OAuth must be completed from localhost or a tunnel to a loopback-accessible published port. The app validates literal private Host values and direct peer IPs; arbitrary DNS hosts are rejected. Raw HTTP is not encrypted. Never expose port 8766 directly to the Internet.
 - HTTPS reverse proxy: choose a real DNS name and valid TLS certificate. For a proxy on the same host network, use the settings below and forward `https://backup.example.net` to `http://127.0.0.1:8766`. Preserve the original Host and forwarded protocol, do not rewrite the callback or put the app under a path prefix. A separate proxy container needs a reachable private host IP or shared network; its own loopback is not the Docker host. A remote proxy must use a trusted private/VPN route and backend firewall limited to the proxy. Enable HTTPS redirection and restrict administrator access. The browser must be able to reach the OAuth callback. Avoid logging callback query strings.
 
 SSH tunnel example (run on your computer after deployment):
@@ -89,7 +280,7 @@ Add to `.env` or Portainer environment:
 GB_ARCHIVE_PATH=/backup/custom/gmail
 ```
 
-Select `compose.local.yaml` as an additional Compose file (section 5). It replaces the archive mount in **both** `app` and `worker` with this absolute host directory, while leaving `state:/data` unchanged. The bind uses `create_host_path: false`: a missing path fails instead of silently creating another directory. Ensure the host filesystem is mounted and available before containers start. Do not select this override merely by setting the variable; the additional file is required. For a manually edited Compose stack merge the following in both services' existing `volumes` list, replacing only `archive:/storage/local`:
+Select the complete host-directory Compose B (or D for combined storage) above. It replaces the archive mount in **both** `app` and `worker` with this absolute host directory, while leaving `state:/data` unchanged. The bind uses `create_host_path: false`: a missing path fails instead of silently creating another directory. Ensure the host filesystem is mounted and available before containers start. Setting the variable alone does not change mounts; use the complete matching file. For a manually edited Compose stack merge the following in both services' existing `volumes` list, replacing only `archive:/storage/local`:
 
 ```yaml
 - type: bind
@@ -104,7 +295,7 @@ Later choose **Local**, directory `gmail-backup`. The actual host archive is `/b
 #### 3C. NFS / NAS
 
 1. Enable NFS on the NAS, create/select a dedicated export (example `/GmailArchive`), authorize only the actual Docker host's source IP, allow read/write on a trusted LAN/VPN. Use NFSv4 over TCP 2049; keep root squash. Grant UID/GID `10001:10001` write/traverse rights or map all users to a dedicated authorized NAS identity. Do not change unrelated files' permissions.
-2. Add these variables before deployment and select `compose.nfs.yaml` as an additional Compose file. Its Docker local driver mounts a hard NFSv4 export into both containers at `/storage/nfs`; minor version is negotiated. Hard mounts may block during an outage until the server returns.
+2. Add these variables before deployment and select the complete NFS Compose C or D above. Its Docker local driver mounts a hard NFSv4 export into both containers at `/storage/nfs`; minor version is negotiated. Hard mounts may block during an outage until the server returns.
 
 ```dotenv
 GB_NFS_SERVER=nas.example.net
@@ -200,40 +391,15 @@ Match scheme, hostname, port and path exactly. No raw non-loopback LAN IP or wil
 
 ### 5. Choose Compose files and validate configuration before deployment
 
-All preparation is now complete. For Docker Compose CLI on Linux, add the appropriate `COMPOSE_FILE` to `.env` (choose one line only). Multiple backends can coexist when both local and NFS mounts are needed. SFTP/S3 need no override.
-
-| Storage | `COMPOSE_FILE` |
-| --- | --- |
-| Default Local / SFTP / S3 | `compose.yaml` |
-| Local custom host directory | `compose.yaml:compose.local.yaml` |
-| NFS | `compose.yaml:compose.nfs.yaml` |
-| Local custom + NFS | `compose.yaml:compose.local.yaml:compose.nfs.yaml` |
-
-Compose project names scope named volumes. For a fresh install choose a stable project name (e.g. `COMPOSE_PROJECT_NAME=gmail-backupper` in `.env`). For an existing installation **keep its actual name**, not this example. For a custom directory check it exists, is absolute and accessible to the service identity; verify the NAS export and all environment variables. Run:
-
-```bash
-docker compose config --quiet
-docker compose config --services
-```
-
-Inspect the resolved mounts if necessary with `docker compose config` (do not publish configurations containing secrets). On Portainer choose **Stacks → Add stack → Git repository**, enter:
-
-| Field | Value |
-| --- | --- |
-| Repository URL | `https://github.com/fdm91github/gmail-backupper.git` |
-| Repository reference | `refs/tags/v1.1.2` |
-| Compose path | `compose.yaml` |
-| Additional paths | `compose.local.yaml` and/or `compose.nfs.yaml` when selected |
-| Environment variables | values prepared in sections 2–3 |
-
-If your Portainer version lacks additional paths, paste a merged Compose file using the exact mounts from section 3 in both services; preserve the rest of the base definitions. Do not set both an NFS driver volume and a host NFS bind for the same target. If the endpoint cannot build from Git, build `gmail-backupper:1.1.2` on the target Docker engine with `docker compose -f compose.yaml build app worker`, then use `compose.portainer.yaml` as the primary file, the same storage overlays and `GB_IMAGE=gmail-backupper:1.1.2`. This is a local image, not a Docker Hub reference. Do not deploy with a guessed remote build path.
+Select the matching complete Docker Hub Compose A–D above. Save it as `compose.yaml` or paste it into Portainer's **Web editor**. Do not choose Git repository or add a build context for an image-only deployment. Preserve the existing project name and resolved mounts when updating. Configure the environment variables from sections 2–3. Validate with `docker compose config --quiet` and `docker compose config --services`. Review mounts privately before deployment.
 
 ### 6. Deploy once, then verify both services
 
-Only now start the containers. On CLI use the selected Compose configuration from `.env`; on Portainer click Deploy the stack. For an image-only local stack use `up -d --no-build` rather than `--build`.
+Only now start the containers. On CLI use the chosen image-only Compose; on Portainer click Deploy the stack. Never build locally for this installation.
 
 ```bash
-docker compose up -d --build
+docker compose pull
+docker compose up -d --no-build
 docker compose ps
 docker compose exec app python -c "import gmail_archive; print(gmail_archive.__version__)"
 docker compose exec worker python -c "import gmail_archive; print(gmail_archive.__version__)"
@@ -302,33 +468,33 @@ docker compose up -d app
 
 ### 10. Upgrade, backup, migration and troubleshooting
 
-For an existing 1.0.0, 1.1.0 or 1.1.1 deployment do **not** change storage or stack name merely to upgrade. Complete active/queued jobs, disable schedules temporarily, quiesce services and take a consistent restricted backup of the entire state volume and every archive. Preserve original image/tag, Compose configuration, environment, NFS/local mounts and data. Upgrading from 1.0.0 requires signing in again; existing 1.1.0 MFA enrollment and security state remain unchanged. MFA is never enabled automatically. No wizard, catalog reset or new backup is required merely to upgrade. Pin the version tag rather than tracking main. Example source upgrade from the same existing checkout, keeping its Compose project/configuration:
+For an existing 1.0.0, 1.1.0 or 1.1.1 deployment do **not** change storage or stack name merely to upgrade. Complete active/queued jobs, disable schedules temporarily, quiesce services and take a consistent restricted backup of the entire state volume and every archive. Preserve original image/tag, Compose configuration, environment, NFS/local mounts and data. Upgrading from 1.0.0 requires signing in again; existing 1.1.0 MFA enrollment and security state remain unchanged. MFA is never enabled automatically. No wizard, catalog reset or new backup is required merely to upgrade. Pin the version tag rather than tracking main. Example image-only upgrade, keeping the existing Compose project and storage configuration:
 
 ```bash
 docker compose stop app worker
 # Take a consistent state/archive backup now / Crea ora un backup coerente state/archivi
-git fetch --tags origin
-git checkout --detach v1.1.2
+# Set GB_IMAGE=docker.io/fdm91/gmail-backupper:1.1.2 in .env (or pin its verified digest).
 docker compose config --quiet
-docker compose up -d --build
+docker compose pull
+docker compose up -d --no-build
 ```
 
-For Portainer, keep the existing stack and volume mappings and change the reference to `refs/tags/v1.1.2`. Verify both containers really use the rebuilt version, health, login and archive integrity. Re-enable schedules after checks. Never use `docker compose down -v` on production data. With MFA enabled, downgrading to a version without MFA removes that protection; do not expose the old application as a normal rollback. Use a private maintenance window, preserve the complete state and security database, and restore the consistent previous backup only if required. Test recovery independently.
+For Portainer, keep the existing stack and volume mappings and set `GB_IMAGE` to `docker.io/fdm91/gmail-backupper:1.1.2` (or its verified digest), then enable re-pull and redeploy. For an existing Git-managed stack, save the original Compose/environment, inspect all actual mounts and preserve any additional Compose overlays before detaching from Git; detach is not directly reversible. Verify both containers really use the pulled version, health, login and archive integrity. Re-enable schedules after checks. Never use `docker compose down -v` on production data. With MFA enabled, downgrading to a version without MFA removes that protection; do not expose the old application as a normal rollback. Use a private maintenance window, preserve the complete state and security database, and restore the consistent previous backup only if required. Test recovery independently.
 
-**Migrating a populated local volume to a host directory:** this is not automatic. Quiesce both services, back up state and all archives, identify the actual old volume using container inspect, copy the complete archive tree including hidden identity markers, objects and metadata to the dedicated new path (preserving all account-relative paths and ownership), compare file inventories and SHA-256, verify UID/GID access. Apply `compose.local.yaml` and `GB_ARCHIVE_PATH` only after verification; retain the old volume read-only/intact for rollback. Do not edit the archive identity, SQLite paths or account destination to force adoption. Start and audit each account before resuming jobs. If any verification fails, restore the previous mount with the same preserved state. Legacy-format import is a different task and is not included.
+**Migrating a populated local volume to a host directory:** this is not automatic. Quiesce both services, back up state and all archives, identify the actual old volume using container inspect, copy the complete archive tree including hidden identity markers, objects and metadata to the dedicated new path (preserving all account-relative paths and ownership), compare file inventories and SHA-256, verify UID/GID access. Apply the matching host-directory Compose B/D and `GB_ARCHIVE_PATH` only after verification; retain the old volume read-only/intact for rollback. Do not edit the archive identity, SQLite paths or account destination to force adoption. Start and audit each account before resuming jobs. If any verification fails, restore the previous mount with the same preserved state. Legacy-format import is a different task and is not included.
 
 **Troubleshooting:**
 
 | Symptom | Check |
 | --- | --- |
 | Host rejected / LAN OAuth unavailable | Correct `GB_PUBLIC_URL`, Host, port, trusted peer and exact callback. Start OAuth at canonical localhost/tunnel or HTTPS origin. |
-| OAuth 303 blocked by CSP | Rebuild current version; Google OAuth form redirect origin is allowed only on relevant setup/settings routes. Never disable CSP or CSRF. |
+| OAuth 303 blocked by CSP | Pull the verified current version; Google OAuth form redirect origin is allowed only on relevant setup/settings routes. Never disable CSP or CSRF. |
 | Storage probe fails | Inspect both mounts, UID mapping, NFS type, server connectivity, TLS, pinned SFTP fingerprint, S3 permissions and archive marker. Do not reset state or delete marker. |
 | Login/MFA fails | Correct password, clock sync, fresh unused TOTP or recovery code; wait on rate limit. Authorized local reset only as section 8. |
 | Backup fails | Inspect History, worker logs and API errors. Preserve data/checkpoint; do not reset SQLite. |
-| Portainer shows old version | Rebuild local image on the target engine and recreate both services; a Git pull alone is insufficient. Preserve volumes. |
+| Portainer shows old version | Pull the pinned image and recreate both services; verify image IDs and digests. Preserve volumes. |
 
-**Developer validation:** use Python 3.13 and the test suite, including TOTP RFC vector, replay/concurrency, session revocation, recovery, cross-account isolation and localization. CI exercises Compose and clean setup; synthetic tests do not certify every external provider or a real authenticator/browser combination. Perform real recovery tests before relying on your installation.
+**Developer validation:** use Python 3.13 and the test suite, including TOTP RFC vector, replay/concurrency, session revocation, recovery, cross-account isolation and localization. The designated host release audit exercises Compose and clean setup; synthetic tests do not certify every external provider or a real authenticator/browser combination. Perform real recovery tests before relying on your installation.
 
 ```bash
 python -m venv .venv
@@ -352,14 +518,7 @@ Gmail Backupper è un’applicazione self-hosted per conservare messaggi EML com
 - Host Linux con Docker Engine e Compose v2 (versione recente che supporta `create_host_path` per i bind mount), oppure Portainer Docker Standalone. Entrambi i servizi operano senza root, come UID/GID `10001:10001`, senza Docker socket o privilegi di mount.
 - Spazio, inode e RAM sufficienti (limite 150 MiB per EML). Ogni account Gmail richiede una directory/prefisso di archivio dedicato e inizialmente vuoto.
 - Accesso HTTPS in uscita verso Google, progetto Google Cloud e client OAuth Web. Mantieni il volume state primario su filesystem locale privato, non NFS. Contiene cataloghi, segreti OAuth/storage, impostazioni, database di sicurezza amministratore e chiave di sessione; fanne il backup separatamente da EML/metadati. I segreti non sono cifrati dall’app; proteggi state e backup con cifratura e permessi del sistema/storage secondo necessità.
-- Nessuna immagine Docker Hub/registry viene indicata finché la pubblicazione non è verificata. Compila dai sorgenti Git sull’host di destinazione. Non copiare dati runtime nel contesto di build. La scelta della licenza è ancora pendente; non si presume alcuna licenza open source.
-
-Clona la versione esatta pubblicata (per uno stack Git usa lo stesso repository e riferimento della sezione 5). Il comando recupera solo i sorgenti, non esegue il deploy:
-
-```bash
-git clone --branch v1.1.2 https://github.com/fdm91github/gmail-backupper.git
-cd gmail-backupper
-```
+- Usa l'immagine Docker Hub pubblica e uno dei Compose completi qui sopra. Verifica che il tag sia scaricabile e conserva il digest per riproducibilità. I sorgenti corrispondenti e le informative di terze parti sono collegati sopra. Non si presume una licenza più ampia.
 
 ### 2. Configura accesso e ambiente prima del deploy
 
@@ -374,18 +533,18 @@ GB_DEFAULT_LANGUAGE=en
 
 | Variabile | Default | Funzione |
 | --- | --- | --- |
-| `GB_BIND` | `0.0.0.0` | Interfaccia di pubblicazione host. Limita al loopback o a un’interfaccia privata fidata. |
+| `GB_BIND` | `127.0.0.1` | Interfaccia di pubblicazione host. Limita al loopback o a un’interfaccia privata fidata. |
 | `GB_PORT` | `8766` | Porta host e porta OAuth localhost automatica. La porta container è sempre 8766. |
 | `GB_PUBLIC_URL` | vuoto | Origine HTTPS canonica, o origine HTTP loopback esplicita. Nessun path, query o callback finale. |
 | `GB_DEFAULT_LANGUAGE` | `en` | Lingua GUI di fallback (`en`, `es`, `fr`, `it`); prevalgono preferenza browser o selezione esplicita. |
-| `GB_ARCHIVE_PATH` | non impostata | Directory host assoluta esistente, utilizzata solo con `compose.local.yaml`. |
-| `GB_NFS_SERVER` / `GB_NFS_EXPORT` | non impostate | Indirizzo NAS ed export, usati solo con `compose.nfs.yaml`. |
-| `GB_IMAGE` | `gmail-backupper:1.1.2` | Variante Compose solo immagine; usa un’immagine compilata localmente/fidata. |
+| `GB_ARCHIVE_PATH` | non impostata | Directory host assoluta esistente, utilizzata nelle varianti B/D. |
+| `GB_NFS_SERVER` / `GB_NFS_EXPORT` | non impostate | Indirizzo NAS ed export, usati nelle varianti C/D. |
+| `GB_IMAGE` | `docker.io/fdm91/gmail-backupper:1.1.2` | Fissa una versione pubblicata o il digest verificato per entrambi i servizi. |
 
 **Modalità di accesso:**
 
 - Browser sullo stesso host o tunnel SSH: bind `127.0.0.1`; URL canonico `http://localhost:8766`. Da un computer remoto mantieni aperto il tunnel durante il consenso Google e usa tale URL sul tuo computer. Aggiungi `-i /path/to/private-key` se necessario; non usare la chiave pubblica come file di identità privato.
-- LAN fidata: bind sull’IP privato dell’host (oppure default tutte le interfacce, con firewall che tenga conto di Docker); lascia vuoto `GB_PUBLIC_URL`. La pagina LAN funziona, ma OAuth va completato da localhost o da un tunnel verso la porta pubblicata raggiungibile in loopback. L’app convalida Host IP privati letterali e IP del peer diretto; rifiuta nomi DNS arbitrari. HTTP non è cifrato. Non esporre direttamente la porta 8766 a Internet.
+- LAN fidata: bind sull’IP privato dell’host (oppure esplicitamente tutte le interfacce, con firewall che tenga conto di Docker); lascia vuoto `GB_PUBLIC_URL`. La pagina LAN funziona, ma OAuth va completato da localhost o da un tunnel verso la porta pubblicata raggiungibile in loopback. L’app convalida Host IP privati letterali e IP del peer diretto; rifiuta nomi DNS arbitrari. HTTP non è cifrato. Non esporre direttamente la porta 8766 a Internet.
 - Reverse proxy HTTPS: scegli un nome DNS reale e un certificato TLS valido. Per un proxy nella rete host dello stesso server, usa le impostazioni qui sotto e inoltra `https://backup.example.net` verso `http://127.0.0.1:8766`. Mantieni Host originale e protocollo inoltrato, non riscrivere il callback e non collocare l’app sotto un prefisso di percorso. Un proxy in container separato richiede un IP host privato raggiungibile o una rete condivisa; il suo loopback non è l’host Docker. Un proxy remoto deve usare una route privata/VPN fidata e firewall backend limitato al proxy. Abilita redirect HTTPS e limita l’accesso amministrativo. Il browser deve raggiungere il callback OAuth. Evita di registrare le query del callback nei log.
 
 Esempio tunnel SSH (da eseguire sul computer dopo il deploy):
@@ -426,7 +585,7 @@ Aggiungi a `.env` o alle variabili Portainer:
 GB_ARCHIVE_PATH=/backup/custom/gmail
 ```
 
-Seleziona `compose.local.yaml` come file Compose aggiuntivo (sezione 5). Sostituisce il mount archivio in **entrambi** i servizi `app` e `worker` con questa directory host assoluta, lasciando invariato `state:/data`. Il bind usa `create_host_path: false`: un percorso mancante provoca errore invece di creare silenziosamente un’altra directory. Assicurati che il filesystem host sia montato e disponibile prima dell’avvio. Impostare solo la variabile non basta: serve il file aggiuntivo. Per uno stack Compose editato manualmente integra il blocco seguente nella lista `volumes` esistente di entrambi i servizi, sostituendo solo `archive:/storage/local`:
+Scegli il Compose completo B (o D per storage combinato) qui sopra. Sostituisce il mount archivio in **entrambi** i servizi `app` e `worker` con questa directory host assoluta, lasciando invariato `state:/data`. Il bind usa `create_host_path: false`: un percorso mancante provoca errore invece di creare silenziosamente un’altra directory. Assicurati che il filesystem host sia montato e disponibile prima dell’avvio. Impostare solo la variabile non basta: usa il Compose completo corrispondente. Per uno stack Compose editato manualmente integra il blocco seguente nella lista `volumes` esistente di entrambi i servizi, sostituendo solo `archive:/storage/local`:
 
 ```yaml
 - type: bind
@@ -441,7 +600,7 @@ In seguito scegli **Locale**, directory `gmail-backup`. L’archivio host effett
 #### 3C. NFS / NAS
 
 1. Abilita NFS sul NAS, crea/seleziona un export dedicato (esempio `/GmailArchive`), autorizza solo l’IP sorgente effettivo dell’host Docker, consenti lettura/scrittura su LAN/VPN fidata. Usa NFSv4 su TCP 2049; mantieni root squash. Assegna a UID/GID `10001:10001` i diritti di scrittura/attraversamento oppure mappa tutti gli utenti a un’identità NAS dedicata autorizzata. Non modificare permessi di file estranei.
-2. Aggiungi queste variabili prima del deploy e seleziona `compose.nfs.yaml` come file Compose aggiuntivo. Il driver local di Docker monta un export NFSv4 hard in entrambi i container su `/storage/nfs`; la versione minor è negoziata. Un hard mount può bloccarsi durante un guasto fino al ritorno del server.
+2. Aggiungi queste variabili prima del deploy e seleziona il Compose completo NFS C o D qui sopra. Il driver local di Docker monta un export NFSv4 hard in entrambi i container su `/storage/nfs`; la versione minor è negoziata. Un hard mount può bloccarsi durante un guasto fino al ritorno del server.
 
 ```dotenv
 GB_NFS_SERVER=nas.example.net
@@ -537,40 +696,15 @@ Schema, hostname, porta e path devono coincidere esattamente. Niente IP LAN non 
 
 ### 5. Scegli file Compose e valida configurazione prima del deploy
 
-Tutta la preparazione è ora completata. Per Docker Compose CLI su Linux, aggiungi il `COMPOSE_FILE` appropriato a `.env` (scegli una sola riga). Più backend possono coesistere se servono entrambi i mount locale e NFS. SFTP/S3 non richiedono override.
-
-| Storage | `COMPOSE_FILE` |
-| --- | --- |
-| Locale default / SFTP / S3 | `compose.yaml` |
-| Locale directory host custom | `compose.yaml:compose.local.yaml` |
-| NFS | `compose.yaml:compose.nfs.yaml` |
-| Locale custom + NFS | `compose.yaml:compose.local.yaml:compose.nfs.yaml` |
-
-I nomi progetto Compose definiscono i volumi nominati. Per una nuova installazione scegli un nome stabile (es. `COMPOSE_PROJECT_NAME=gmail-backupper` in `.env`). Per un’installazione esistente **mantieni il suo nome effettivo**, non l’esempio. Per directory custom verifica che esista, sia assoluta e accessibile all’identità del servizio; verifica export NAS e tutte le variabili. Esegui:
-
-```bash
-docker compose config --quiet
-docker compose config --services
-```
-
-Ispeziona se necessario i mount risolti con `docker compose config` (non pubblicare configurazioni contenenti segreti). In Portainer scegli **Stacks → Add stack → Git repository**, inserisci:
-
-| Campo | Valore |
-| --- | --- |
-| Repository URL | `https://github.com/fdm91github/gmail-backupper.git` |
-| Repository reference | `refs/tags/v1.1.2` |
-| Compose path | `compose.yaml` |
-| Additional paths | `compose.local.yaml` e/o `compose.nfs.yaml` se selezionati |
-| Environment variables | valori preparati nelle sezioni 2–3 |
-
-Se la versione Portainer non dispone di additional paths, incolla un Compose unificato con i mount esatti della sezione 3 in entrambi i servizi; conserva il resto delle definizioni base. Non impostare contemporaneamente volume driver NFS e bind NFS host per lo stesso target. Se l’endpoint non compila da Git, compila `gmail-backupper:1.1.2` sul Docker engine di destinazione con `docker compose -f compose.yaml build app worker`, poi usa `compose.portainer.yaml` come file primario, gli stessi override storage e `GB_IMAGE=gmail-backupper:1.1.2`. È un’immagine locale, non un riferimento Docker Hub. Non eseguire il deploy con un build path remoto ipotizzato.
+Scegli il Compose Docker Hub completo A–D qui sopra. Salvalo come `compose.yaml` oppure incollalo nel **Web editor** di Portainer. Non selezionare Git repository o aggiungere un contesto di build. Conserva nome progetto e mount effettivi durante gli aggiornamenti. Configura le variabili delle sezioni 2–3; valida con `docker compose config --quiet` e `docker compose config --services`. Verifica i mount risolti privatamente.
 
 ### 6. Esegui il deploy una volta, poi verifica entrambi i servizi
 
-Solo ora avvia i container. Da CLI usa la configurazione Compose selezionata in `.env`; da Portainer premi Deploy the stack. Per stack solo immagine locale usa `up -d --no-build` invece di `--build`.
+Solo ora avvia i container. Da CLI usa il Compose solo immagine; da Portainer premi Deploy the stack. Non compilare localmente per questa installazione.
 
 ```bash
-docker compose up -d --build
+docker compose pull
+docker compose up -d --no-build
 docker compose ps
 docker compose exec app python -c "import gmail_archive; print(gmail_archive.__version__)"
 docker compose exec worker python -c "import gmail_archive; print(gmail_archive.__version__)"
@@ -639,33 +773,33 @@ docker compose up -d app
 
 ### 10. Aggiornamento, backup, migrazione e troubleshooting
 
-Per deploy 1.0.0, 1.1.0 o 1.1.1 esistente **non** cambiare storage o nome stack solo per aggiornare. Completa job attivi/in coda, disabilita temporaneamente pianificazioni, arresta i servizi e crea backup coerente ristretto di tutto state e ogni archivio. Conserva immagine/tag originale, configurazione Compose, ambiente, mount NFS/locali e dati. L’aggiornamento da 1.0.0 richiede un nuovo login; l’eventuale MFA già attivato in 1.1.0 e lo stato di sicurezza restano invariati. MFA non viene mai attivato automaticamente. Non serve wizard, reset catalogo o nuovo backup solo per aggiornare. Fissa il tag versione anziché seguire main. Esempio aggiornamento sorgente dallo stesso checkout esistente, mantenendo progetto/configurazione Compose:
+Per deploy 1.0.0, 1.1.0 o 1.1.1 esistente **non** cambiare storage o nome stack solo per aggiornare. Completa job attivi/in coda, disabilita temporaneamente pianificazioni, arresta i servizi e crea backup coerente ristretto di tutto state e ogni archivio. Conserva immagine/tag originale, configurazione Compose, ambiente, mount NFS/locali e dati. L’aggiornamento da 1.0.0 richiede un nuovo login; l’eventuale MFA già attivato in 1.1.0 e lo stato di sicurezza restano invariati. MFA non viene mai attivato automaticamente. Non serve wizard, reset catalogo o nuovo backup solo per aggiornare. Fissa il tag versione anziché seguire main. Esempio aggiornamento solo immagine, mantenendo progetto/configurazione e mount Compose:
 
 ```bash
 docker compose stop app worker
 # Take a consistent state/archive backup now / Crea ora un backup coerente state/archivi
-git fetch --tags origin
-git checkout --detach v1.1.2
+# Set GB_IMAGE=docker.io/fdm91/gmail-backupper:1.1.2 in .env (or pin its verified digest).
 docker compose config --quiet
-docker compose up -d --build
+docker compose pull
+docker compose up -d --no-build
 ```
 
-Per Portainer mantieni stack e mapping volumi esistenti e cambia il riferimento a `refs/tags/v1.1.2`. Verifica che entrambi i container usino davvero la versione ricompilata, health, login e integrità archivio. Riabilita le pianificazioni dopo i controlli. Non usare mai `docker compose down -v` sui dati di produzione. Con MFA attivo, il downgrade a versione senza MFA rimuove quella protezione; non esporre la vecchia app come normale rollback. Usa finestra di manutenzione privata, conserva state completo e database sicurezza e ripristina il backup precedente coerente solo se necessario. Testa il recupero indipendentemente.
+Per Portainer mantieni stack e mapping volumi esistenti, imposta `GB_IMAGE` a `docker.io/fdm91/gmail-backupper:1.1.2` (o al digest verificato), abilita re-pull e redeploy. Per stack gestito da Git, salva Compose/variabili, verifica i mount effettivi e preserva tutti gli override prima del detach; il detach non è direttamente reversibile. Verifica che entrambi i container usino davvero la versione scaricata, health, login e integrità archivio. Riabilita le pianificazioni dopo i controlli. Non usare mai `docker compose down -v` sui dati di produzione. Con MFA attivo, il downgrade a versione senza MFA rimuove quella protezione; non esporre la vecchia app come normale rollback. Usa finestra di manutenzione privata, conserva state completo e database sicurezza e ripristina il backup precedente coerente solo se necessario. Testa il recupero indipendentemente.
 
-**Migrare volume locale popolato verso directory host:** non è automatico. Arresta entrambi i servizi, fai backup state e tutti gli archivi, identifica il volume vecchio effettivo con inspect container, copia tutto l’albero archivio inclusi marker di identità nascosti, oggetti e metadati nella nuova directory dedicata (conservando tutti i path relativi account e proprietà), confronta inventari file e SHA-256, verifica accesso UID/GID. Applica `compose.local.yaml` e `GB_ARCHIVE_PATH` solo dopo verifica; conserva volume vecchio intatto/in sola lettura per rollback. Non modificare identità archivio, path SQLite o destinazione account per forzare l’adozione. Avvia e verifica integrità di ogni account prima di riprendere i job. Se una verifica fallisce, ripristina mount precedente con stesso stato conservato. L’import del formato legacy è un’attività diversa e non è incluso.
+**Migrare volume locale popolato verso directory host:** non è automatico. Arresta entrambi i servizi, fai backup state e tutti gli archivi, identifica il volume vecchio effettivo con inspect container, copia tutto l’albero archivio inclusi marker di identità nascosti, oggetti e metadati nella nuova directory dedicata (conservando tutti i path relativi account e proprietà), confronta inventari file e SHA-256, verifica accesso UID/GID. Applica il Compose host-directory B/D e `GB_ARCHIVE_PATH` solo dopo verifica; conserva volume vecchio intatto/in sola lettura per rollback. Non modificare identità archivio, path SQLite o destinazione account per forzare l’adozione. Avvia e verifica integrità di ogni account prima di riprendere i job. Se una verifica fallisce, ripristina mount precedente con stesso stato conservato. L’import del formato legacy è un’attività diversa e non è incluso.
 
 **Troubleshooting:**
 
 | Sintomo | Verifica |
 | --- | --- |
 | Host rifiutato / OAuth LAN indisponibile | Correggi `GB_PUBLIC_URL`, Host, porta, peer fidato e callback esatto. Avvia OAuth da localhost/tunnel canonico o origine HTTPS. |
-| OAuth 303 bloccato da CSP | Ricompila versione corrente; origine redirect form OAuth Google consentita solo nelle rotte setup/settings pertinenti. Non disabilitare CSP o CSRF. |
+| OAuth 303 bloccato da CSP | Scarica la versione corrente verificata; origine redirect form OAuth Google consentita solo nelle rotte setup/settings pertinenti. Non disabilitare CSP o CSRF. |
 | Probe storage fallisce | Ispeziona entrambi i mount, mapping UID, tipo NFS, connettività server, TLS, fingerprint SFTP fissata, permessi S3 e marker archivio. Non resettare state o eliminare marker. |
 | Login/MFA fallisce | Password corretta, orologio sincronizzato, TOTP nuovo inutilizzato o recovery code; attendi rate limit. Reset locale autorizzato solo come sezione 8. |
 | Backup fallisce | Controlla Storico, log worker ed errori API. Conserva dati/checkpoint; non resettare SQLite. |
-| Portainer mostra versione vecchia | Ricompila immagine locale sull’engine target e ricrea entrambi i servizi; il solo Git pull non basta. Conserva i volumi. |
+| Portainer mostra versione vecchia | Scarica l'immagine fissata e ricrea entrambi i servizi; verifica ID e digest. Conserva i volumi. |
 
-**Validazione sviluppo:** usa Python 3.13 e la suite di test, inclusi vettore RFC TOTP, replay/concorrenza, revoca sessione, recupero, isolamento account e localizzazione. CI verifica Compose e setup pulito; i test sintetici non certificano ogni provider esterno né combinazione browser/autenticatore reale. Esegui prove reali di recupero prima di fare affidamento sull’installazione.
+**Validazione sviluppo:** usa Python 3.13 e la suite di test, inclusi vettore RFC TOTP, replay/concorrenza, revoca sessione, recupero, isolamento account e localizzazione. L'audit sull'host di build verifica Compose e setup pulito; i test sintetici non certificano ogni provider esterno né combinazione browser/autenticatore reale. Esegui prove reali di recupero prima di fare affidamento sull’installazione.
 
 ```bash
 python -m venv .venv
