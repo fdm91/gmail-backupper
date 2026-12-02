@@ -205,7 +205,8 @@ def assert_language_menu(html,lang,path):
     assert [a['hreflang'] for a in menu.links]==['en','es','fr','it']
     assert [a['hreflang'] for a in menu.links if a.get('aria-current')=='true']==[lang]
     assert [a['href'] for a in menu.links]==[path+'?lang='+x for x in ('en','es','fr','it')]
-    assert '/static/app.css?v=1.1.1' in html
+    from gmail_archive import __version__
+    assert '/static/app.css?v='+__version__ in html
 
 
 def test_compact_language_menu_on_login_and_account_routes(instance):

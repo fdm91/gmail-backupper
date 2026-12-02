@@ -1,4 +1,4 @@
-> **Stable Docker Hub deployment / Installazione stabile:** examples pin `docker.io/fdm91/gmail-backupper:1.1.2`. Confirm that the public tag is available with `docker pull` before deployment. The reviewed 1.1.2 risk acceptance is temporary, limited to the hardened Compose profile below, and is not a declaration of zero vulnerabilities. See [security policy](security/RELEASE-GATE.md) and [corresponding source and notices](https://github.com/fdm91github/gmail-backupper-distribution/releases/tag/v1.1.2). Development changes are not part of this published tag. / Gli esempi fissano la versione stabile 1.1.2: verificare il pull prima del deploy. Le modifiche di sviluppo non fanno parte di questo tag. L'accettazione del rischio è temporanea e circoscritta al profilo protetto.
+> **Docker Hub installation / Installazione Docker Hub:** this guide targets version `1.2.0`. Deploy it only after the release, matching public image and corresponding-source package have been published and verified. Use the exact version or verified digest for both services. The temporary, narrowly scoped 1.1.2 risk acceptance does not apply to 1.2.0. See the [security release procedure](security/RELEASE-GATE.md). Version-specific corresponding source and notices must be available at [the 1.2.0 distribution release](https://github.com/fdm91github/gmail-backupper-distribution/releases/tag/v1.2.0) before the public image is pushed. / Questa guida riguarda la 1.2.0: installarla solo dopo la verifica della release, dell'immagine pubblica e dei sorgenti corrispondenti. L'approvazione temporanea 1.1.2 non si estende alla nuova versione.
 
 # Gmail Backupper
 
@@ -6,7 +6,7 @@
 
 
 
-> **Development / sviluppo (non pubblicato):** the `develop` branch adds configurable polling schedules, explicit label exclusion with optional confirmed local deletion, and account-local operation notifications. These changes require regression tests and an exact-candidate security audit before a new image or release. The published `1.1.2` image does not contain them. True Gmail push and native PST export remain open work.
+> **1.2.0 features / Funzionalità:** flexible per-account schedules (including minute polling), explicit label exclusion with optional confirmed local deletion, account-local failure notifications, and safe OAuth consent renewal or Web-client replacement. Native PST export and genuine Google Pub/Sub push are not included. Availability is subject to a verified release; the source branch by itself is not proof of a successful release audit.
 
 ## Docker Hub installation — copy/paste Compose / Installazione Docker Hub
 
@@ -14,7 +14,7 @@ No Git clone, GHCR credentials or local build is required for a public image. / 
 
 1. Read the English or Italian preparation guide below (network origin, backend, Google OAuth and permissions). / Leggi la guida per rete, storage, OAuth e permessi.
 2. Choose exactly one complete Compose below. For CLI save it as `compose.yaml` in a dedicated directory and set `COMPOSE_PROJECT_NAME=gmail-backupper` in `.env` for a new installation. In Portainer choose **Stacks → Add stack → Web editor**, name the stack, paste the complete file and enter the required environment variables. Existing installations must keep their actual stack name, all existing mounts and settings. / Scegli un solo Compose completo; conserva nome e mount effettivi se aggiorni.
-3. Run `docker pull docker.io/fdm91/gmail-backupper:1.1.2`, then `docker compose config --quiet`, `docker compose pull` and `docker compose up -d --no-build` (or **Deploy the stack** in Portainer). Keep schedules disabled until storage, OAuth, backup and recovery checks pass. / Verifica pull, configurazione, storage e ripristino prima di abilitare la pianificazione.
+3. Run `docker pull docker.io/fdm91/gmail-backupper:1.2.0`, then `docker compose config --quiet`, `docker compose pull` and `docker compose up -d --no-build` (or **Deploy the stack** in Portainer). Keep schedules disabled until storage, OAuth, backup and recovery checks pass. / Verifica pull, configurazione, storage e ripristino prima di abilitare la pianificazione.
 
 | Storage / Destinazione | Complete file / File completo | Required extra variables / Variabili |
 | --- | --- | --- |
@@ -29,7 +29,7 @@ All variants use a private local state volume, the same image for app and worker
 
 ```yaml
 x-service: &service
-  image: ${GB_IMAGE:-docker.io/fdm91/gmail-backupper:1.1.2}
+  image: ${GB_IMAGE:-docker.io/fdm91/gmail-backupper:1.2.0}
   restart: unless-stopped
   init: true
   read_only: true
@@ -70,7 +70,7 @@ Create a dedicated directory with correct UID/GID access first (section 3B); nev
 
 ```yaml
 x-service: &service
-  image: ${GB_IMAGE:-docker.io/fdm91/gmail-backupper:1.1.2}
+  image: ${GB_IMAGE:-docker.io/fdm91/gmail-backupper:1.2.0}
   restart: unless-stopped
   init: true
   read_only: true
@@ -114,7 +114,7 @@ Configure the dedicated export first (section 3C). Keep the same volume driver o
 
 ```yaml
 x-service: &service
-  image: ${GB_IMAGE:-docker.io/fdm91/gmail-backupper:1.1.2}
+  image: ${GB_IMAGE:-docker.io/fdm91/gmail-backupper:1.2.0}
   restart: unless-stopped
   init: true
   read_only: true
@@ -160,7 +160,7 @@ volumes:
 
 ```yaml
 x-service: &service
-  image: ${GB_IMAGE:-docker.io/fdm91/gmail-backupper:1.1.2}
+  image: ${GB_IMAGE:-docker.io/fdm91/gmail-backupper:1.2.0}
   restart: unless-stopped
   init: true
   read_only: true
@@ -209,7 +209,7 @@ volumes:
 
 Gmail Backupper is a self-hosted application for keeping complete EML messages and attachments in your own storage. It includes a private web interface, multiple Gmail accounts, incremental and full backups, verified downloads and guarded restore. Version 1.1.0 adds an optional host-directory mount, English/Spanish/French/Italian, and optional administrator TOTP MFA. Gmail automatic deletion remains disabled in managed installations. An importer for the legacy Gmail Archive format is not included.
 
-**Read sections 1–5 before starting any containers.** Choose the network origin, backend, mounts, Google credentials and project name first. Sections 6–10 describe deployment, onboarding and operation. The English UI labels below assume English is selected. The browser language is detected automatically; choose English, Español, Français or Italiano from the compact language dropdown at the top right of any page. Version 1.1.2 retains the uniform viewport background introduced in 1.1.1 across all application pages. The default fallback is English.
+**Read sections 1–5 before starting any containers.** Choose the network origin, backend, mounts, Google credentials and project name first. Sections 6–10 describe deployment, onboarding and operation. The English UI labels below assume English is selected. The browser language is detected automatically; choose English, Español, Français or Italiano from the compact language dropdown at the top right of any page. Version 1.2.0 retains the uniform viewport background introduced in 1.1.1 across all application pages. The default fallback is English.
 
 ### 1. Requirements and source files
 
@@ -237,7 +237,7 @@ GB_DEFAULT_LANGUAGE=en
 | `GB_DEFAULT_LANGUAGE` | `en` | Fallback UI language (`en`, `es`, `fr`, `it`); browser preference or explicit selection takes precedence. |
 | `GB_ARCHIVE_PATH` | unset | Absolute existing host directory, used with variants B/D. |
 | `GB_NFS_SERVER` / `GB_NFS_EXPORT` | unset | NAS address and export, used with variants C/D. |
-| `GB_IMAGE` | `docker.io/fdm91/gmail-backupper:1.1.2` | Pin a published version or verified digest for both services. |
+| `GB_IMAGE` | `docker.io/fdm91/gmail-backupper:1.2.0` | Pin a published version or verified digest for both services. |
 
 **Access choices:**
 
@@ -408,7 +408,7 @@ docker compose exec app python -c "import gmail_archive; print(gmail_archive.__v
 docker compose exec worker python -c "import gmail_archive; print(gmail_archive.__version__)"
 ```
 
-Expect `1.1.2` in both services. Health reports `setup required` until onboarding is complete; the worker waits. In Portainer use the **Console** of each container (shell `/bin/sh`) for commands after `exec ...`. For the selected custom Local or NFS mount, repeat the following in each container console. Set `root=/storage/local` for custom Local, or `root=/storage/nfs` for NFS. Check mountinfo and permissions; for NFS the filesystem must be nfs/nfs4 and the server/export expected. A temporary private probe tests write, rename, read and removal without touching email data.
+Expect `1.2.0` in both services. Health reports `setup required` until onboarding is complete; the worker waits. In Portainer use the **Console** of each container (shell `/bin/sh`) for commands after `exec ...`. For the selected custom Local or NFS mount, repeat the following in each container console. Set `root=/storage/local` for custom Local, or `root=/storage/nfs` for NFS. Check mountinfo and permissions; for NFS the filesystem must be nfs/nfs4 and the server/export expected. A temporary private probe tests write, rename, read and removal without touching email data.
 
 ```sh
 id
@@ -441,8 +441,8 @@ docker compose exec app cat /data/bootstrap-token
 2. On **Unlock setup**, enter the **Setup code**, select **Continue**. In Portainer run `cat /data/bootstrap-token` in the web/app console. Do not share the code.
 3. Under **Administrator**, choose username (letters, digits, dot, underscore or hyphen) and password (12–256 characters). Confirm it. There is no default password. MFA is configured only after setup.
 4. Under **Google account**, enter Gmail address, Client ID and Client secret prepared earlier. Confirm the displayed redirect URI matches Google Cloud.
-5. Under **Backup destination**, select **Storage type** and fill in the fields from section 3. For Local/NFS enter a relative account directory, not the host mount path. For SFTP/S3 use the dedicated remote credentials and target. Under **Schedule**, set **Daily time** (e.g. `03:45`) and **IANA time zone** (e.g. `Europe/Rome`); leave **Enable daily automatic synchronization** unchecked until validation succeeds.
-6. Select **Save and authorize with Google**. Grant consent for the exact Gmail address. Keep the same browser, canonical URL and tunnel. The app checks state, PKCE and account identity. On **Verify and finish**, select **Labels to synchronize**; Drafts, Spam and Trash are excluded by default. A message with any excluded label is not downloaded. Existing local copies are preserved when labels are disabled.
+5. Under **Backup destination**, select **Storage type** and fill in the fields from section 3. For Local/NFS enter a relative account directory, not the host mount path. For SFTP/S3 use the dedicated remote credentials and target. Under **Schedule**, select the frequency, time and IANA time zone; weekly and monthly schedules also use the selected day. Leave automatic synchronization disabled until validation succeeds.
+6. Select **Save and authorize with Google**. Grant consent for the exact Gmail address. Keep the same browser, canonical URL and tunnel. The app checks state, PKCE and account identity. On **Verify and finish**, select **Labels to synchronize**; Drafts, Spam and Trash are excluded by default. A message with any excluded label is not downloaded. Existing copies are kept unless the administrator explicitly confirms local deletion; messages with multiple labels are included in the review and Gmail is never modified.
 7. Select **Verify storage and finish setup**. The app initializes the identity marker and probes the destination. On failure verify permissions, credentials, DNS, fingerprint or TLS; never delete an existing archive or reset the database to get past a probe. Login when setup finishes. Check **Overview** and intended destination, automatic deletion disabled. Do not assume a backup exists just because setup completed.
 
 ### 8. Optional MFA after onboarding
@@ -464,14 +464,14 @@ docker compose up -d app
 
 ### 9. Back up, manage accounts and restore
 
-- **First backup:** check destination, capacity, worker, retention disabled and independent recovery plan. Select **Full backup** in **Overview**. **Sync now** also falls back to full if no baseline exists. **History** and operation detail update every four seconds while visible; no extra Gmail calls for polling. Wait for **Completed**, inspect counts and download representative originals. Run **Verify integrity** (SHA-256); then run a manual incremental sync and a controlled restore test. Enable the daily schedule in **Settings** only after successful validation. A late start after the configured local time may queue that day's job immediately. One worker serializes jobs across accounts; an unavailable hard NFS mount can delay others.
+- **First backup:** check destination, capacity, worker, retention disabled and independent recovery plan. Select **Full backup** in **Overview**. **Sync now** also falls back to full if no baseline exists. **History** and operation detail update every four seconds while visible; no extra Gmail calls for polling. Wait for **Completed**, inspect counts and download representative originals. Run **Verify integrity** (SHA-256); then run a manual incremental sync and a controlled restore test. Enable the selected schedule in **Settings** only after successful validation. Review the top-right **Notifications** panel for failed operations. Minute polling is near-real-time, not Gmail push. A late start after the configured local time may queue that day's job immediately. One worker serializes jobs across accounts; an unavailable hard NFS mount can delay others.
 - **Additional accounts:** **Gmail accounts → Add account**. Use another address; leave both OAuth fields blank to reuse the first client's credentials (add Google test user if needed), or use a separate Web client with the same callback. Choose a separate initially empty directory/prefix, re-enter SFTP/S3 credentials as needed, and keep schedule disabled initially. Select **Add and authorize with Google**. Review **Labels**, full backup, integrity and delta before enabling scheduling. Each account has separate state, token, catalog, archive marker, queue and schedule; the first account retains its original paths, additional ones under `/data/accounts/<account-id>/`. Account-scoped URLs isolate tabs; the single administrator sees all accounts. Account removal and automatic migration are not available.
 - **Messages:** browse/search, view sanitized previews (no scripts or remote images), download original EML or attachments after verification. **Restore to Gmail** inserts a verified message only when all known original/restored IDs are absent; a message in Trash still exists. Restore does not send mail. Ambiguous INSERT blocks automatic retry. **Delete local copy** or batch deletion (max 100 selections) changes only the local archive and can be irreversible if Gmail lacks the message. Disabled labels preserve existing copies. Automatic Gmail deletion is unavailable in managed installs.
 - **Incremental synchronization:** Gmail history describes events since the last checkpoint. A `messagesDeleted` record marks remote absence while preserving EML. A GET 404 for a verified, expected non-draft/non-excluded local copy logs `REMOTE_REMOVED` and continues. A missing/corrupt expected copy or ambiguous error fails without advancing the cursor. A stale history cursor falls back to full; full rescans also occur for changed label policy or the default seven-day interval. Do not blindly ignore 404s or advance checkpoints manually. Read [Gmail synchronization documentation](https://developers.google.com/workspace/gmail/api/guides/sync). Original email content, label names and diagnostic codes are not translated.
 
-#### Renew Gmail authorization or replace an OAuth Web client (development enhancement)
+#### Renew Gmail authorization or replace an OAuth Web client
 
-Open the existing Gmail account in **Settings → Google authorization**. In the enhanced (unreleased) flow, use **Renew consent with current client** even when the previous token is expired, or create a new **Web application** OAuth client in Google Cloud Console, enable Gmail API, configure the consent screen and register the exact redirect URI shown by the app (for example `http://localhost:8766/setup/oauth/callback` through the canonical loopback/tunnel, or `https://backup.example.net/setup/oauth/callback`). Enter both new credentials and choose **Save new client and authorize with Google**. Select the same Gmail account; a different account must be added separately. The application requires an offline refresh token and verified Gmail identity before selecting the new private credential pair. A running job blocks activation; queued jobs are preserved. No reinitialization of storage, history, labels or account data is required. No restart is required. For managed installations, do not use the legacy desktop OAuth CLI.
+Open the existing Gmail account in **Settings → Google authorization**. Use **Renew consent with current client** even when the previous token is expired, or create a new **Web application** OAuth client in Google Cloud Console, enable Gmail API, configure the consent screen and register the exact redirect URI shown by the app (for example `http://localhost:8766/setup/oauth/callback` through the canonical loopback/tunnel, or `https://backup.example.net/setup/oauth/callback`). Enter both new credentials and choose **Save new client and authorize with Google**. Select the same Gmail account; a different account must be added separately. The application requires an offline refresh token and verified Gmail identity before selecting the new private credential pair. A running job blocks activation; queued jobs are preserved. No reinitialization of storage, history, labels or account data is required. No restart is required. For managed installations, do not use the legacy desktop OAuth CLI.
 
 Keep a consistent, restricted backup of the entire state volume; after rotation, the active credential filenames are referenced by the account's `config.json`, not necessarily the initial `client_secret.json` and `token.json`. Failed pre-commit validation or cancelled consent preserves the previous local configuration; an ambiguous disk commit preserves both pairs and requires local verification. Google may independently invalidate older grants; verify a manual incremental sync and recovery before revoking the old client, and check whether other accounts still use it. Never paste secrets into Compose, logs, public issues or documentation.
 
@@ -482,13 +482,13 @@ For an existing 1.0.0, 1.1.0 or 1.1.1 deployment do **not** change storage or st
 ```bash
 docker compose stop app worker
 # Take a consistent state/archive backup now / Crea ora un backup coerente state/archivi
-# Set GB_IMAGE=docker.io/fdm91/gmail-backupper:1.1.2 in .env (or pin its verified digest).
+# Set GB_IMAGE=docker.io/fdm91/gmail-backupper:1.2.0 in .env (or pin its verified digest).
 docker compose config --quiet
 docker compose pull
 docker compose up -d --no-build
 ```
 
-For Portainer, keep the existing stack and volume mappings and set `GB_IMAGE` to `docker.io/fdm91/gmail-backupper:1.1.2` (or its verified digest), then enable re-pull and redeploy. For an existing Git-managed stack, save the original Compose/environment, inspect all actual mounts and preserve any additional Compose overlays before detaching from Git; detach is not directly reversible. Verify both containers really use the pulled version, health, login and archive integrity. Re-enable schedules after checks. Never use `docker compose down -v` on production data. With MFA enabled, downgrading to a version without MFA removes that protection; do not expose the old application as a normal rollback. Use a private maintenance window, preserve the complete state and security database, and restore the consistent previous backup only if required. Test recovery independently.
+For Portainer, keep the existing stack and volume mappings and set `GB_IMAGE` to `docker.io/fdm91/gmail-backupper:1.2.0` (or its verified digest), then enable re-pull and redeploy. For an existing Git-managed stack, save the original Compose/environment, inspect all actual mounts and preserve any additional Compose overlays before detaching from Git; detach is not directly reversible. Verify both containers really use the pulled version, health, login and archive integrity. Re-enable schedules after checks. Never use `docker compose down -v` on production data. With MFA enabled, downgrading to a version without MFA removes that protection; do not expose the old application as a normal rollback. Use a private maintenance window, preserve the complete state and security database, and restore the consistent previous backup only if required. Test recovery independently.
 
 **Migrating a populated local volume to a host directory:** this is not automatic. Quiesce both services, back up state and all archives, identify the actual old volume using container inspect, copy the complete archive tree including hidden identity markers, objects and metadata to the dedicated new path (preserving all account-relative paths and ownership), compare file inventories and SHA-256, verify UID/GID access. Apply the matching host-directory Compose B/D and `GB_ARCHIVE_PATH` only after verification; retain the old volume read-only/intact for rollback. Do not edit the archive identity, SQLite paths or account destination to force adoption. Start and audit each account before resuming jobs. If any verification fails, restore the previous mount with the same preserved state. Legacy-format import is a different task and is not included.
 
@@ -520,7 +520,7 @@ See [CHANGELOG.md](CHANGELOG.md), [SECURITY.md](SECURITY.md), [Releases](https:/
 
 Gmail Backupper è un’applicazione self-hosted per conservare messaggi EML completi e allegati nel proprio storage. Include interfaccia web privata, più account Gmail, backup incrementali e completi, download verificati e ripristino protetto. La versione 1.1.0 aggiunge il mount facoltativo di una directory host, inglese/spagnolo/francese/italiano e MFA TOTP facoltativo per l’amministratore. La cancellazione automatica da Gmail rimane disattivata nelle installazioni gestite. L’importatore del formato precedente Gmail Archive non è incluso.
 
-**Leggi le sezioni 1–5 prima di avviare qualsiasi container.** Scegli prima origine di rete, backend, mount, credenziali Google e nome del progetto. Le sezioni 6–10 descrivono deploy, onboarding e utilizzo. Le voci della GUI in questa guida presuppongono che sia selezionato Italiano. La lingua del browser viene rilevata automaticamente; scegli English, Español, Français o Italiano dal menu a tendina compatto in alto a destra in qualsiasi pagina. La versione 1.1.2 conserva lo sfondo uniforme introdotto nella 1.1.1 in tutte le pagine applicative. La lingua di fallback predefinita è l’inglese.
+**Leggi le sezioni 1–5 prima di avviare qualsiasi container.** Scegli prima origine di rete, backend, mount, credenziali Google e nome del progetto. Le sezioni 6–10 descrivono deploy, onboarding e utilizzo. Le voci della GUI in questa guida presuppongono che sia selezionato Italiano. La lingua del browser viene rilevata automaticamente; scegli English, Español, Français o Italiano dal menu a tendina compatto in alto a destra in qualsiasi pagina. La versione 1.2.0 conserva lo sfondo uniforme introdotto nella 1.1.1 in tutte le pagine applicative. La lingua di fallback predefinita è l’inglese.
 
 ### 1. Requisiti e sorgenti
 
@@ -548,7 +548,7 @@ GB_DEFAULT_LANGUAGE=en
 | `GB_DEFAULT_LANGUAGE` | `en` | Lingua GUI di fallback (`en`, `es`, `fr`, `it`); prevalgono preferenza browser o selezione esplicita. |
 | `GB_ARCHIVE_PATH` | non impostata | Directory host assoluta esistente, utilizzata nelle varianti B/D. |
 | `GB_NFS_SERVER` / `GB_NFS_EXPORT` | non impostate | Indirizzo NAS ed export, usati nelle varianti C/D. |
-| `GB_IMAGE` | `docker.io/fdm91/gmail-backupper:1.1.2` | Fissa una versione pubblicata o il digest verificato per entrambi i servizi. |
+| `GB_IMAGE` | `docker.io/fdm91/gmail-backupper:1.2.0` | Fissa una versione pubblicata o il digest verificato per entrambi i servizi. |
 
 **Modalità di accesso:**
 
@@ -719,7 +719,7 @@ docker compose exec app python -c "import gmail_archive; print(gmail_archive.__v
 docker compose exec worker python -c "import gmail_archive; print(gmail_archive.__version__)"
 ```
 
-Attendi `1.1.2` in entrambi i servizi. Health restituisce `setup required` finché l’onboarding non è completo; il worker attende. In Portainer usa la **Console** di ciascun container (shell `/bin/sh`) per i comandi dopo `exec ...`. Per il mount custom Locale o NFS selezionato ripeti il seguente test nella console di entrambi i container. Imposta `root=/storage/local` per Locale custom, oppure `root=/storage/nfs` per NFS. Controlla mountinfo e permessi; per NFS il filesystem deve essere nfs/nfs4 e server/export quelli attesi. Un probe temporaneo privato testa scrittura, rinomina, lettura e rimozione senza toccare le email.
+Attendi `1.2.0` in entrambi i servizi. Health restituisce `setup required` finché l’onboarding non è completo; il worker attende. In Portainer usa la **Console** di ciascun container (shell `/bin/sh`) per i comandi dopo `exec ...`. Per il mount custom Locale o NFS selezionato ripeti il seguente test nella console di entrambi i container. Imposta `root=/storage/local` per Locale custom, oppure `root=/storage/nfs` per NFS. Controlla mountinfo e permessi; per NFS il filesystem deve essere nfs/nfs4 e server/export quelli attesi. Un probe temporaneo privato testa scrittura, rinomina, lettura e rimozione senza toccare le email.
 
 ```sh
 id
@@ -752,8 +752,8 @@ docker compose exec app cat /data/bootstrap-token
 2. In **Sblocca il setup**, inserisci **Codice di configurazione**, seleziona **Continua**. In Portainer esegui `cat /data/bootstrap-token` nella console web/app. Non condividere il codice.
 3. In **Amministratore**, scegli nome utente (lettere, cifre, punto, underscore o trattino) e password (12–256 caratteri). Confermala. Non esiste password di default. MFA si configura solo dopo il setup.
 4. In **Account Google**, inserisci indirizzo Gmail, Client ID e Client secret preparati prima. Conferma che l’URI mostrato coincida con Google Cloud.
-5. In **Destinazione del backup**, seleziona **Tipo di storage** e compila i campi della sezione 3. Per Locale/NFS inserisci una directory account relativa, non il mount host. Per SFTP/S3 usa credenziali remote e target dedicati. In **Pianificazione**, imposta **Orario giornaliero** (es. `03:45`) e **Fuso orario IANA** (es. `Europe/Rome`); lascia deselezionato **Abilita la sincronizzazione automatica giornaliera** fino a verifica riuscita.
-6. Seleziona **Salva e autorizza su Google**. Concedi il consenso per l’indirizzo Gmail esatto. Mantieni browser, URL canonico e tunnel. L’app verifica state, PKCE e identità account. In **Verifica e completa**, seleziona **Etichette da sincronizzare**; Bozze, Spam e Cestino sono escluse di default. Un messaggio con qualsiasi etichetta esclusa non viene scaricato. Le copie locali esistenti sono conservate quando disattivi etichette.
+5. In **Destinazione del backup**, seleziona **Tipo di storage** e compila i campi della sezione 3. Per Locale/NFS inserisci una directory account relativa, non il mount host. Per SFTP/S3 usa credenziali remote e target dedicati. In **Pianificazione**, seleziona frequenza, orario e fuso orario IANA; per la frequenza settimanale o mensile seleziona anche il giorno. Lascia disattivata la sincronizzazione automatica fino a verifica riuscita.
+6. Seleziona **Salva e autorizza su Google**. Concedi il consenso per l’indirizzo Gmail esatto. Mantieni browser, URL canonico e tunnel. L’app verifica state, PKCE e identità account. In **Verifica e completa**, seleziona **Etichette da sincronizzare**; Bozze, Spam e Cestino sono escluse di default. Un messaggio con qualsiasi etichetta esclusa non viene scaricato. Le copie esistenti sono conservate salvo conferma esplicita di eliminazione locale; la revisione include anche i messaggi con più etichette e Gmail resta invariato.
 7. Seleziona **Verifica storage e completa configurazione**. L’app inizializza il marker di identità e testa la destinazione. In caso di errore verifica permessi, credenziali, DNS, fingerprint o TLS; non eliminare mai un archivio esistente né resettare il database per superare il probe. Accedi al termine del setup. Controlla **Panoramica** e destinazione prevista, cancellazione automatica disattivata. Il completamento del setup non dimostra l’esistenza di un backup.
 
 ### 8. MFA facoltativo dopo l’onboarding
@@ -775,31 +775,31 @@ docker compose up -d app
 
 ### 9. Backup, gestione account e ripristino
 
-- **Primo backup:** controlla destinazione, capacità, worker, retention disattivata e piano di recupero indipendente. Seleziona **Backup completo** in **Panoramica**. **Sincronizza ora** passa anch’esso a completo se manca una baseline. **Storico** e dettaglio operazione si aggiornano ogni quattro secondi a pagina visibile; nessuna chiamata Gmail extra per il polling. Attendi **Completato**, controlla i contatori e scarica originali rappresentativi. Esegui **Verifica integrità** (SHA-256); poi una sync incrementale manuale e un ripristino controllato. Abilita la pianificazione giornaliera in **Impostazioni** solo dopo verifica riuscita. Un avvio tardivo dopo l’ora locale prevista può accodare subito il job del giorno. Un worker serializza i job tra account; un mount NFS hard indisponibile può ritardare gli altri.
+- **Primo backup:** controlla destinazione, capacità, worker, retention disattivata e piano di recupero indipendente. Seleziona **Backup completo** in **Panoramica**. **Sincronizza ora** passa anch’esso a completo se manca una baseline. **Storico** e dettaglio operazione si aggiornano ogni quattro secondi a pagina visibile; nessuna chiamata Gmail extra per il polling. Attendi **Completato**, controlla i contatori e scarica originali rappresentativi. Esegui **Verifica integrità** (SHA-256); poi una sync incrementale manuale e un ripristino controllato. Abilita la frequenza selezionata in **Impostazioni** solo dopo verifica riuscita. Controlla il pannello **Notifiche** in alto a destra per le operazioni in errore. Il polling al minuto non equivale al push Gmail. Un avvio tardivo dopo l’ora locale prevista può accodare subito il job del giorno. Un worker serializza i job tra account; un mount NFS hard indisponibile può ritardare gli altri.
 - **Account aggiuntivi:** **Account Gmail → Aggiungi account**. Usa un altro indirizzo; lascia vuoti entrambi i campi OAuth per riusare il client del primo (aggiungi utente test Google se necessario), oppure usa un client Web separato con stesso callback. Scegli directory/prefisso separato inizialmente vuoto, reinserisci credenziali SFTP/S3 se necessario e mantieni pianificazione disabilitata inizialmente. Seleziona **Aggiungi e autorizza su Google**. Controlla **Etichette**, backup completo, integrità e delta prima della pianificazione. Ogni account ha stato, token, catalogo, marker archivio, coda e pianificazione separati; il primo conserva i percorsi originali, gli aggiuntivi sotto `/data/accounts/<account-id>/`. URL per account isolano le schede; l’unico amministratore vede tutti gli account. Rimozione account e migrazione automatica non disponibili.
 - **Messaggi:** consulta/cerca, vedi anteprime sanitizzate (senza script o immagini remote), scarica EML originale o allegati dopo verifica. **Ripristina su Gmail** inserisce il messaggio verificato solo se tutti gli ID originali/ripristinati noti sono assenti; un messaggio nel Cestino esiste ancora. Il ripristino non invia mail. INSERT ambiguo blocca retry automatici. **Elimina copia locale** o eliminazione multipla (max 100 selezioni) modifica solo l’archivio locale e può essere irreversibile se Gmail non ha il messaggio. Etichette disabilitate conservano copie esistenti. Cancellazione automatica da Gmail indisponibile nelle installazioni gestite.
 - **Sincronizzazione incrementale:** la history Gmail descrive eventi dall’ultimo checkpoint. Un record `messagesDeleted` marca l’assenza remota conservando EML. Un GET 404 per copia locale attesa verificata, non bozza/non esclusa, registra `REMOTE_REMOVED` e prosegue. Copia attesa mancante/corrotta o errore ambiguo falliscono senza avanzare il cursore. Cursore history scaduto provoca full; ulteriori scansioni complete avvengono per policy etichette cambiata o intervallo default sette giorni. Non ignorare alla cieca i 404 né avanzare manualmente i checkpoint. Leggi la [documentazione sincronizzazione Gmail](https://developers.google.com/workspace/gmail/api/guides/sync). Contenuti email originali, nomi etichette e codici diagnostici non vengono tradotti.
 
-#### Rinnova il consenso Gmail o sostituisci il client OAuth Web (miglioria in sviluppo)
+#### Rinnova il consenso Gmail o sostituisci il client OAuth Web
 
-Apri l'account Gmail esistente in **Impostazioni → Autorizzazione Google**. Nel flusso migliorato (non ancora pubblicato), usa **Rinnova consenso con il client attuale** anche se il token precedente è scaduto, oppure crea un nuovo client OAuth di tipo **Applicazione web** in Google Cloud Console, abilita Gmail API, configura la schermata di consenso e registra l'URI di reindirizzamento esatto mostrato dall'app (ad esempio `http://localhost:8766/setup/oauth/callback` tramite loopback/tunnel canonico, o `https://backup.example.net/setup/oauth/callback`). Inserisci entrambe le nuove credenziali e scegli **Salva nuovo client e autorizza su Google**. Seleziona lo stesso account Gmail; un indirizzo diverso va aggiunto separatamente. L'app richiede un refresh token offline e verifica l'identità Gmail prima di selezionare la nuova coppia privata. Un job in esecuzione blocca l'attivazione; i job in coda sono conservati. Nessun reset di storage, storico, etichette o dati account. Nessun riavvio richiesto. Per le installazioni gestite non usare la CLI OAuth Desktop legacy.
+Apri l'account Gmail esistente in **Impostazioni → Autorizzazione Google**. Usa **Rinnova consenso con il client attuale** anche se il token precedente è scaduto, oppure crea un nuovo client OAuth di tipo **Applicazione web** in Google Cloud Console, abilita Gmail API, configura la schermata di consenso e registra l'URI di reindirizzamento esatto mostrato dall'app (ad esempio `http://localhost:8766/setup/oauth/callback` tramite loopback/tunnel canonico, o `https://backup.example.net/setup/oauth/callback`). Inserisci entrambe le nuove credenziali e scegli **Salva nuovo client e autorizza su Google**. Seleziona lo stesso account Gmail; un indirizzo diverso va aggiunto separatamente. L'app richiede un refresh token offline e verifica l'identità Gmail prima di selezionare la nuova coppia privata. Un job in esecuzione blocca l'attivazione; i job in coda sono conservati. Nessun reset di storage, storico, etichette o dati account. Nessun riavvio richiesto. Per le installazioni gestite non usare la CLI OAuth Desktop legacy.
 
 Conserva un backup coerente e protetto dell'intero volume state; dopo la rotazione i file delle credenziali attive sono indicati nel `config.json` dell'account e possono non coincidere con i nomi iniziali `client_secret.json` e `token.json`. Una validazione fallita prima del commit o un consenso annullato conserva la configurazione locale precedente; un errore ambiguo sul disco conserva entrambe le coppie e richiede verifica locale. Google può invalidare autonomamente le vecchie autorizzazioni: verifica una sync incrementale manuale e il recupero prima di revocare il vecchio client, controllando se altri account lo utilizzano. Non inserire segreti in Compose, log, issue pubbliche o documentazione.
 
 ### 10. Aggiornamento, backup, migrazione e troubleshooting
 
-Per deploy 1.0.0, 1.1.0 o 1.1.1 esistente **non** cambiare storage o nome stack solo per aggiornare. Completa job attivi/in coda, disabilita temporaneamente pianificazioni, arresta i servizi e crea backup coerente ristretto di tutto state e ogni archivio. Conserva immagine/tag originale, configurazione Compose, ambiente, mount NFS/locali e dati. L’aggiornamento da 1.0.0 richiede un nuovo login; l’eventuale MFA già attivato in 1.1.0 e lo stato di sicurezza restano invariati. MFA non viene mai attivato automaticamente. Non serve wizard, reset catalogo o nuovo backup solo per aggiornare. Fissa il tag versione anziché seguire main. Esempio aggiornamento solo immagine, mantenendo progetto/configurazione e mount Compose:
+Per deploy dalla 1.0.0 alla 1.1.2 esistente **non** cambiare storage o nome stack solo per aggiornare. Completa job attivi/in coda, disabilita temporaneamente pianificazioni, arresta i servizi e crea backup coerente ristretto di tutto state e ogni archivio. Conserva immagine/tag originale, configurazione Compose, ambiente, mount NFS/locali e dati. L’aggiornamento da 1.0.0 richiede un nuovo login; l’eventuale MFA già attivato in 1.1.0 e lo stato di sicurezza restano invariati. MFA non viene mai attivato automaticamente. Non serve wizard, reset catalogo o nuovo backup solo per aggiornare. Fissa il tag versione anziché seguire main. Esempio aggiornamento solo immagine, mantenendo progetto/configurazione e mount Compose:
 
 ```bash
 docker compose stop app worker
 # Take a consistent state/archive backup now / Crea ora un backup coerente state/archivi
-# Set GB_IMAGE=docker.io/fdm91/gmail-backupper:1.1.2 in .env (or pin its verified digest).
+# Set GB_IMAGE=docker.io/fdm91/gmail-backupper:1.2.0 in .env (or pin its verified digest).
 docker compose config --quiet
 docker compose pull
 docker compose up -d --no-build
 ```
 
-Per Portainer mantieni stack e mapping volumi esistenti, imposta `GB_IMAGE` a `docker.io/fdm91/gmail-backupper:1.1.2` (o al digest verificato), abilita re-pull e redeploy. Per stack gestito da Git, salva Compose/variabili, verifica i mount effettivi e preserva tutti gli override prima del detach; il detach non è direttamente reversibile. Verifica che entrambi i container usino davvero la versione scaricata, health, login e integrità archivio. Riabilita le pianificazioni dopo i controlli. Non usare mai `docker compose down -v` sui dati di produzione. Con MFA attivo, il downgrade a versione senza MFA rimuove quella protezione; non esporre la vecchia app come normale rollback. Usa finestra di manutenzione privata, conserva state completo e database sicurezza e ripristina il backup precedente coerente solo se necessario. Testa il recupero indipendentemente.
+Per Portainer mantieni stack e mapping volumi esistenti, imposta `GB_IMAGE` a `docker.io/fdm91/gmail-backupper:1.2.0` (o al digest verificato), abilita re-pull e redeploy. Per stack gestito da Git, salva Compose/variabili, verifica i mount effettivi e preserva tutti gli override prima del detach; il detach non è direttamente reversibile. Verifica che entrambi i container usino davvero la versione scaricata, health, login e integrità archivio. Riabilita le pianificazioni dopo i controlli. Non usare mai `docker compose down -v` sui dati di produzione. Con MFA attivo, il downgrade a versione senza MFA rimuove quella protezione; non esporre la vecchia app come normale rollback. Usa finestra di manutenzione privata, conserva state completo e database sicurezza e ripristina il backup precedente coerente solo se necessario. Testa il recupero indipendentemente.
 
 **Migrare volume locale popolato verso directory host:** non è automatico. Arresta entrambi i servizi, fai backup state e tutti gli archivi, identifica il volume vecchio effettivo con inspect container, copia tutto l’albero archivio inclusi marker di identità nascosti, oggetti e metadati nella nuova directory dedicata (conservando tutti i path relativi account e proprietà), confronta inventari file e SHA-256, verifica accesso UID/GID. Applica il Compose host-directory B/D e `GB_ARCHIVE_PATH` solo dopo verifica; conserva volume vecchio intatto/in sola lettura per rollback. Non modificare identità archivio, path SQLite o destinazione account per forzare l’adozione. Avvia e verifica integrità di ogni account prima di riprendere i job. Se una verifica fallisce, ripristina mount precedente con stesso stato conservato. L’import del formato legacy è un’attività diversa e non è incluso.
 

@@ -1,6 +1,6 @@
 # Changelog
 
-## Unreleased — develop
+## 1.2.0 — release candidate; publication requires verified security gate
 
 - Docker Hub-first installation guide and four complete image-only Compose variants.
 - Per-account daily, hourly, weekly, monthly and minute-polling schedules with persisted slot deduplication.
