@@ -20,6 +20,9 @@ LAYERS=['sha256:'+'c'*64]
 @pytest.fixture
 def scenario(tmp_path):
     p=gate.read_json(ROOT/'security/approved-risk.json')
+    # Synthetic test reports are scoped to this checkout solely in memory.
+    # Never persist this scope or treat it as a maintainer release approval.
+    p['source_scope']=gate.source_scope(ROOT)
     report=tmp_path
     def write(name,data): (report/name).write_text(json.dumps(data))
     d=NOW.isoformat()
@@ -110,3 +113,12 @@ def test_version_scope(scenario):
 def test_source_scope(scenario):
     scenario[0]['source_scope']['Dockerfile']='0'*64
     with pytest.raises(ValueError,match='source scope changed'):evaluate(scenario)
+
+
+def test_original_review_does_not_cover_changed_scope(scenario):
+    reviewed=gate.read_json(ROOT/'security/approved-risk.json')
+    if reviewed['source_scope'] != gate.source_scope(ROOT):
+        with pytest.raises(ValueError,match='source scope changed'):
+            gate.evaluate(reviewed,ROOT,scenario[1],REVISION,DIGEST,LAYERS,NOW)
+    else:
+        assert gate.source_scope(ROOT)==reviewed['source_scope']
