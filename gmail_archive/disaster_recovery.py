@@ -188,7 +188,34 @@ def write_zip(path,compression=zipfile.ZIP_DEFLATED):
     return z
 
 
-def backup(primary,options,*,allow_local=False,part_bytes=PART_BYTES):
+def new_backup_id():
+    return dt.datetime.now(dt.timezone.utc).strftime('%Y%m%dT%H%M%SZ')+'-'+uuid.uuid4().hex
+
+
+def receipt_path(primary,backup_id):
+    require(isinstance(backup_id,str) and BACKUP_ID.fullmatch(backup_id),'Invalid backup ID')
+    directory=Path(primary).parent/'backup-receipts'
+    if directory.exists() or directory.is_symlink():
+        require(directory.is_dir() and not directory.is_symlink()
+                and directory.stat().st_uid==os.geteuid()
+                and not directory.stat().st_mode&0o077,'Unsafe backup receipt directory')
+    return directory/(backup_id+'.json')
+
+
+def start_receipt(primary,backup_id,options):
+    path=receipt_path(primary,backup_id)
+    path.parent.mkdir(mode=0o700,exist_ok=True)
+    fd=os.open(path.parent.parent,os.O_RDONLY|os.O_DIRECTORY|os.O_NOFOLLOW)
+    try:os.fsync(fd)
+    finally:os.close(fd)
+    require(not path.exists() and not path.is_symlink(),'Backup ID already has a local receipt')
+    value={'schema':1,'id':backup_id,'storage':storage_public(options),
+           'started_at':dt.datetime.now(dt.timezone.utc).isoformat(),'result':None}
+    save_json(path,value)
+    return path,value
+
+
+def backup(primary,options,*,allow_local=False,part_bytes=PART_BYTES,backup_id=None):
     """Capture a quiescent managed instance. No source/catalog mutation."""
     primary=Path(primary).absolute()
     options=normalize_options(options.get('kind'),options)
@@ -198,8 +225,9 @@ def backup(primary,options,*,allow_local=False,part_bytes=PART_BYTES):
     for _,cfg in accounts:
         separate(options,cfg.storage)
         Storage(cfg).check_readonly()
+    backup_id=backup_id if backup_id is not None else new_backup_id()
+    receipt,receipt_value=start_receipt(primary,backup_id,options)
     repo=Repository(options); repo.prepare()
-    backup_id=dt.datetime.now(dt.timezone.utc).strftime('%Y%m%dT%H%M%SZ')+'-'+uuid.uuid4().hex
     manifest={'schema':SCHEMA,'application':'gmail-backupper','version':__version__,
               'id':backup_id,'created_at':dt.datetime.now(dt.timezone.utc).isoformat(),
               'accounts':[],'files':[]}
@@ -265,9 +293,13 @@ def backup(primary,options,*,allow_local=False,part_bytes=PART_BYTES):
         checksums=''.join(f"{v['sha256']}  {v['name']}\n" for v in manifest['files'])+f'{sha}  manifest.json\n'
         repo.put_small(backup_id,'manifest.json',raw)
         repo.put_small(backup_id,'SHA256SUMS',checksums.encode('ascii'))
+        result={'id':backup_id,'manifest_sha256':sha,'accounts':len(accounts),
+                'messages':sum(v['messages'] for v in manifest['accounts']),'files':len(manifest['files'])}
+        # Persist an independent trusted digest BEFORE remote completion. A
+        # crash after COMPLETE can now be reconciled without trusting remote metadata.
+        save_json(receipt,{**receipt_value,'result':result})
         repo.put_small(backup_id,'COMPLETE.json',json_bytes({'schema':SCHEMA,'id':backup_id,'manifest_sha256':sha,'manifest_size':len(raw)}))
-    return {'id':backup_id,'manifest_sha256':sha,'accounts':len(accounts),
-            'messages':sum(v['messages'] for v in manifest['accounts']),'files':len(manifest['files'])}
+    return result
 
 
 def load_manifest(repo,backup_id,expected_sha):
@@ -294,6 +326,29 @@ def load_manifest(repo,backup_id,expected_sha):
         require(f['name']==('instance.zip' if i==0 else f'messages-{i:06d}.zip'),'Unexpected backup file order or name')
     require(len(files)>1 or not sum(a['messages'] for a in accounts),'Missing message ZIPs')
     return m
+
+
+def verify_completed_receipt(primary,options,backup_id):
+    """Read-only reconciliation using the independently persisted local receipt."""
+    options=normalize_options(options.get('kind'),options)
+    receipt=private_json(receipt_path(primary,backup_id))
+    require(isinstance(receipt,dict) and receipt.get('schema')==1
+            and receipt.get('id')==backup_id
+            and receipt.get('storage')==storage_public(options),
+            'No matching trusted local backup receipt')
+    expected=receipt.get('result')
+    require(isinstance(expected,dict) and expected.get('id')==backup_id
+            and isinstance(expected.get('manifest_sha256'),str),'Backup completion was not prepared')
+    repo=Repository(options)
+    manifest=load_manifest(repo,backup_id,expected['manifest_sha256'])
+    actual={'id':backup_id,'manifest_sha256':expected['manifest_sha256'],
+            'accounts':len(manifest['accounts']),
+            'messages':sum(a['messages'] for a in manifest['accounts']),'files':len(manifest['files'])}
+    require(actual==expected,'Backup receipt inventory mismatch')
+    checksums=''.join(f"{v['sha256']}  {v['name']}\n" for v in manifest['files'])+f"{actual['manifest_sha256']}  manifest.json\n"
+    require(repo.small(backup_id,'SHA256SUMS',MAX_MANIFEST)==checksums.encode('ascii'),'Backup checksum list mismatch')
+    for record in manifest['files']:repo.verify(backup_id,record)
+    return actual
 
 
 def members(z,limit,max_entries):

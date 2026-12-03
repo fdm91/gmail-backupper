@@ -86,3 +86,15 @@ def test_secondary_config_cannot_define_primary_lock_namespace(tmp_path,monkeypa
     with pytest.raises(ArchiveError):primary_config_path(secondary)
     with pytest.raises(ArchiveError):managed_worker(secondary)
     assert not secondary.parent.exists()
+
+
+def test_receipt_reconciliation_rejects_corruption(tmp_path,monkeypatch):
+    from gmail_archive.disaster_recovery import verify_completed_receipt
+    result=run_probe(tmp_path)
+    monkeypatch.setenv('GB_LOCAL_ROOT',str(tmp_path/'storage'))
+    primary=tmp_path/'original'/'config.json'
+    opts={'kind':'local','path':'repository'}
+    assert verify_completed_receipt(primary,opts,result['id'])==result
+    snap=tmp_path/'storage'/'repository'/'snapshots'/result['id']
+    with (snap/'instance.zip').open('ab') as out:out.write(b'tamper')
+    with pytest.raises(ArchiveError):verify_completed_receipt(primary,opts,result['id'])

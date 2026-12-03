@@ -75,7 +75,7 @@ Create a Google OAuth **Web application**, enable Gmail API and register the exa
 - Retry and reconcile transient Gmail message 404s without masking missing archive data.
 - Optional per-account Gmail Trash cleanup after X days, disabled by default. Verified local copies are permanently protected before the remote mutation; never downgrade to an older version after protection exists. Maintain independent state and archive backups.
 
-- Portable multi-account instance backup and fresh-instance recovery (EML and SQLite, no credential export); keep the manifest digest independently and validate restore in a fresh instance. The 1.3.1 candidate explicitly recognizes compatible schema-1 snapshots from 1.3.0. This release requires independent acceptance before publication.
+- Portable multi-account instance backup and fresh-instance recovery (EML and SQLite, no credential export); keep the manifest digest independently and validate restore in a fresh instance. The 1.3.1 candidate explicitly recognizes compatible schema-1 snapshots from 1.3.0. This release requires independent acceptance before publication. Backup destination write/readback and local trusted completion receipts support read-only reconciliation of interrupted publication.
 
 Genuine Gmail Pub/Sub push is not included; minute polling is not push.
 

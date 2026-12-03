@@ -26,6 +26,8 @@ def main():
     reconcile.add_argument('source_id')
     reconcile.add_argument('restored_id')
     reconcile.add_argument('--account-id',default='',help='Secondary account ID; omit for primary')
+    backup_reconcile=command.add_parser('reconcile-backup',help='Verify an existing complete snapshot against a trusted local receipt')
+    backup_reconcile.add_argument('backup_id')
     args = parser.parse_args()
 
     if args.command == 'password-hash':
@@ -75,6 +77,17 @@ def main():
             managed_worker(primary)
         else:
             worker_forever(cfg)
+        return 0
+    if args.command=='reconcile-backup':
+        from .backup_lock import lifetime,snapshot,primary_config_path
+        from .setup import config_path
+        from .backup_policy import reconcile
+        primary=primary_config_path(config_path())
+        if cfg.storage is None or primary_config_path(cfg.config_source)!=primary or cfg.db_path.parent!=primary.parent:
+            raise ArchiveError('Use the primary managed configuration for CLI jobs')
+        with lifetime(primary.parent),snapshot(primary.parent,exclusive=True):
+            result=reconcile(primary,args.backup_id)
+        print('Backup receipt and all remote assets verified: '+result['id'])
         return 0
     if args.command=='reconcile-gmail-restore':
         from .backup_lock import lifetime,snapshot,primary_config_path

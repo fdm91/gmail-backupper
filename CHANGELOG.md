@@ -8,6 +8,7 @@
 - Restrict account onboarding inheritance to explicit shared defaults; validate config before claiming storage (#34, partial).
 - Remove obsolete PST links and notification label, use runtime version for stylesheet cache and correct history wording (#39, partial).
 - Require repeated Gmail metadata reads plus removal history or bounded full inventory before restore; preserve uncertain INSERT state and offer positive-only reconciliation (#33, pending validation).
+- Validate a backup destination by unique write/readback and durably retain trusted completion receipts for read-only restart reconciliation (#35, pending validation).
 - Remaining review findings and full isolated validation are pending; no previous security or distribution approval carries forward.
 
 

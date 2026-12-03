@@ -10,6 +10,7 @@
 - Explicit shared account defaults without inherited DR state (#34, partial).
 - Remove obsolete PST entry points and correct UI/documentation version wording (#39, partial).
 - Conservative Gmail presence attestation and positive-only uncertain INSERT reconciliation (#33, pending validation).
+- Backup destination write/readback probe and trusted receipt reconciliation without remote overwrite (#35, pending validation).
 - Further corrections are tracked in #32–#39; this draft does not claim their completion.
 
 ## Upgrade and rollback

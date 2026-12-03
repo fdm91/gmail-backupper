@@ -343,3 +343,45 @@ def test_account_page_has_no_withdrawn_pst_link(instance,lang):
     page=client.get('/accounts',params={'lang':lang})
     assert page.status_code==200
     assert '/exports/pst' not in page.text and '/static/app.css?v='+__version__ in page.text
+
+
+def test_backup_policy_probe_failure_preserves_previous(instance,monkeypatch):
+    from gmail_archive import backup_policy
+    from gmail_archive.backup_transport import Repository
+    client,path,root,exchanged=instance
+    form={'token':csrf(client.get('/backups')),'storage_kind':'local','storage_path':'instance-backups',
+          'backup_time':'04:30','backup_timezone':'UTC','ack_local':'1'}
+    backup_policy.save_policy(path,form)
+    old=(path.parent/backup_policy.POLICY).read_bytes()
+    def denied(self):raise OSError('synthetic write permission denied')
+    monkeypatch.setattr(Repository,'probe',denied)
+    with pytest.raises(OSError):backup_policy.save_policy(path,{**form,'backup_time':'05:30'})
+    assert (path.parent/backup_policy.POLICY).read_bytes()==old
+
+
+def test_backup_completion_reconciled_without_second_upload(instance,monkeypatch):
+    from gmail_archive import backup_policy
+    client,path,root,exchanged=instance
+    cfg=account_config(path)
+    assert core.do_sync(cfg,api_override=FakeGmail(),force_full=True)==0
+    form={'token':csrf(client.get('/backups')),'storage_kind':'local','storage_path':'instance-backups',
+          'backup_time':'04:30','backup_timezone':'UTC','ack_local':'1'}
+    backup_policy.save_policy(path,form)
+    backup_policy.queue_backup(path)
+    real=backup_policy.save_json
+    def interrupt(target,value):
+        if target.name==backup_policy.STATUS and value['state']=='DONE':
+            raise OSError('synthetic interruption after remote completion')
+        return real(target,value)
+    monkeypatch.setattr(backup_policy,'save_json',interrupt)
+    with pytest.raises(OSError):backup_policy.tick(path)
+    interrupted=backup_policy.status(path)
+    assert interrupted['state']=='RUNNING'
+    backup_id=interrupted['attempt_id']
+    assert (root/'instance-backups'/'snapshots'/backup_id/'COMPLETE.json').is_file()
+    monkeypatch.setattr(backup_policy,'save_json',real)
+    assert backup_policy.tick(path)
+    result=backup_policy.status(path)
+    assert result['state']=='DONE' and result['completed'][0]['id']==backup_id
+    assert result['completed'][0]['reconciled'] is True
+    assert [p.name for p in (root/'instance-backups'/'snapshots').iterdir()]==[backup_id]
