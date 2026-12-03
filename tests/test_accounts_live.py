@@ -183,3 +183,116 @@ def test_failed_new_account_oauth_never_registers(instance):
     assert not list(account_ids(path)) and not (root/'second').exists()
     assert path.read_bytes()==primary and (root/'mail'/storage.MARKER).read_bytes()==marker
     assert not (path.parent/'account-add.pending.json').exists()
+
+def test_notification_dismissal_is_account_scoped(instance):
+    from gmail_archive.notifications import recent_failures
+    client, path, _, _ = instance
+    primary = account_config(path)
+    key = add_account(client, path)
+    prefix = '/a/' + key
+    other = account_config(path, key)
+    for cfg in (primary, other):
+        with contextlib.closing(core.connection(cfg)) as db:
+            run = core.start_run(db, 'manual', 'FULL')
+            assert run == 1
+            core.finish_run(db, run, 'FAILED', 'synthetic')
+    first = csrf(client.get('/'))
+    second = re.search(r'action="'+prefix+r'/notifications/dismiss">\s*<input[^>]*value="([^"]+)"',client.get(prefix + '/').text).group(1)
+    assert first != second
+    assert client.post(prefix + '/notifications/dismiss', data={
+        'token':first,'kind':'all'}, follow_redirects=False).status_code == 403
+    response = client.get(prefix + '/')
+    assert 'Elimina tutte' in response.text and 'Elimina notifica' in response.text
+    result = client.post(prefix + '/notifications/dismiss', data={
+        'token':second,'kind':'run','failure_id':'1','return_to':'//evil.example'}, follow_redirects=False)
+    assert result.headers['location'] == prefix + '/runs?notifications=open'
+    assert recent_failures(other)['count'] == 0
+    assert recent_failures(primary)['count'] == 1
+    assert 'Nessuna operazione in errore' in client.get(prefix + '/').text
+    assert 'Elimina tutte' in client.get('/').text
+
+def test_cleanup_policy_requires_consent_and_is_account_scoped(instance):
+    client, path, _, _ = instance
+    primary = account_config(path)
+    key = add_account(client, path)
+    prefix = '/a/' + key
+    other = account_config(path, key)
+    assert primary.cleanup_days == other.cleanup_days == 0
+    page = client.get(prefix + '/settings')
+    token = re.search(r'action="'+prefix+r'/settings/cleanup">\s*<input[^>]*value="([^"]+)"',page.text).group(1)
+    form = {'token':token,'enabled':'1','days':'90','batch':'20'}
+    denied = client.post(prefix + '/settings/cleanup',data=form,follow_redirects=False)
+    assert denied.headers['location'] == prefix + '/settings?cleanup=blocked'
+    assert account_config(path,key).cleanup_days == 0
+    wrong = client.post('/settings/cleanup',data={**form,'confirm':'protect-local-and-trash'},follow_redirects=False)
+    assert wrong.status_code == 403
+    result = client.post(prefix+'/settings/cleanup',data={**form,'confirm':'protect-local-and-trash'},follow_redirects=False)
+    assert result.headers['location'] == prefix+'/settings?cleanup=saved'
+    assert account_config(path).cleanup_days == 0
+    assert account_config(path,key).cleanup_days == 90
+    assert account_config(path,key).max_trash_per_run == 20
+    disabled = client.post(prefix+'/settings/cleanup',data={'token':token},follow_redirects=False)
+    assert disabled.headers['location'] == prefix+'/settings?cleanup=saved'
+    assert account_config(path,key).cleanup_days == 0
+
+
+def test_backup_ui_and_fresh_restore(instance,monkeypatch,tmp_path):
+    from gmail_archive import backup_policy
+    from gmail_archive.runtime import create_app
+    client,path,root,exchanged=instance
+    cfg=account_config(path)
+    fake=FakeGmail()
+    assert core.do_sync(cfg,api_override=fake,force_full=True)==0
+    page=client.get('/backups')
+    assert page.status_code==200 and 'backup locale non protegge' in page.text
+    form={'token':csrf(page),'storage_kind':'local','storage_path':'instance-backups',
+          'backup_time':'04:30','backup_timezone':'UTC'}
+    assert client.post('/backups/settings',data={**form,'token':'bad'},follow_redirects=False).status_code==403
+    assert client.post('/backups/settings',data=form,follow_redirects=False).headers['location']=='/backups?error=1'
+    assert backup_policy.policy(path) is None
+    assert client.post('/backups/settings',data={**form,'ack_local':'1'},follow_redirects=False).headers['location']=='/backups?saved=1'
+    assert client.post('/backups/run',data={'token':csrf(client.get('/backups'))},follow_redirects=False).status_code==303
+    assert backup_policy.status(path)['state']=='QUEUED'
+    assert backup_policy.tick(path)
+    status=backup_policy.status(path)
+    assert status['state']=='DONE'
+    entry,=status['completed']
+    assert entry['id'] in client.get('/backups').text
+    # Fresh setup with an empty state volume and a new archive namespace.
+    new=tmp_path/'recovery-state'/'config.json'
+    monkeypatch.setenv('GMAIL_ARCHIVE_CONFIG',str(new))
+    monkeypatch.delitem(sys.modules,'gmail_archive.web',raising=False)
+    before=list(exchanged)
+    with TestClient(create_app(),base_url='https://backup.example.net',client=('127.0.0.1',50000)) as recovered:
+        assert recovered.get('/setup/restore',follow_redirects=False).headers['location']=='/setup'
+        unlocked=recovered.post('/setup/unlock',data={'token':csrf(recovered.get('/setup')),
+                    'bootstrap':(new.parent/'bootstrap-token').read_text().strip()})
+        assert unlocked.status_code==200
+        page=recovered.get('/setup/restore')
+        assert page.status_code==200 and 'source_storage_kind' in page.text and 'target_storage_kind' in page.text
+        fields={'token':csrf(page),'source_storage_kind':'local','source_storage_path':'instance-backups',
+            'target_storage_kind':'local','target_storage_path':'recovered-mail',
+            'backup_id':entry['id'],'manifest_sha256':entry['manifest_sha256'],
+            'new_password':'new-test-administrator','repeat_password':'new-test-administrator','confirm_fresh':'1'}
+        denied=recovered.post('/setup/restore',data={**fields,'token':'bad'},follow_redirects=False)
+        assert denied.status_code==403 and not new.exists()
+        result=recovered.post('/setup/restore',data=fields,follow_redirects=False)
+        assert result.status_code==303 and result.headers['location']=='/login',result.text
+        assert exchanged==before
+        restored=account_config(new)
+        assert restored.restore_pending and not restored.oauth_token.exists() and not restored.schedule_enabled
+        login=recovered.get('/login')
+        result=recovered.post('/login',data={'username':'admin','password':'new-test-administrator','token':csrf(login)})
+        assert result.status_code==200
+        assert recovered.get('/messages/'+fake.id+'/download').content==fake.raw
+        assert recovered.post('/sync',data={'token':csrf(recovered.get('/'))},follow_redirects=False).status_code==409
+        assert recovered.get('/settings').status_code==200
+
+
+def test_backup_daily_slot():
+    import datetime as dt
+    from gmail_archive.backup_policy import due_slot
+    policy={'enabled':True,'timezone':'Europe/Rome','time':'04:30'}
+    assert due_slot(policy,dt.datetime(2026,1,1,3,29,tzinfo=dt.timezone.utc))==''
+    assert due_slot(policy,dt.datetime(2026,1,1,3,30,tzinfo=dt.timezone.utc))=='2026-01-01'
+    assert due_slot({**policy,'enabled':False},dt.datetime(2026,1,1,4,0,tzinfo=dt.timezone.utc))==''

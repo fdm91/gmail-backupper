@@ -103,7 +103,7 @@ ABSENCE_PAIRS = {('CVE-2026-91094','dpkg'),('CVE-2026-16742','libsystemd0'),
 
 def exact_candidate_policy(policy, report, revision, digest, layers):
     from image_identity import verify_identity_record
-    require(policy['version']=='1.2.0' and policy['approval']=='maintainer-approved-1.2.0',
+    require(policy['version'] in ('1.2.0','1.3.0') and policy['approval']=='maintainer-approved-'+policy['version'],
             'Explicit version-specific maintainer approval required')
     require(isinstance(policy.get('approval_reference'),str) and policy['approval_reference'].strip(),
             'Missing maintainer approval reference')
@@ -206,6 +206,19 @@ def evaluate(policy, root, report, revision, digest, layers, now=None):
     require(sbom.get('bomFormat')=='CycloneDX' and isinstance(sbom.get('components'),list) and sbom['components'], 'SBOM missing/invalid')
     for service in ('app','worker'):
         evidence_ok(read_json(report/(service+'-evidence.json')),policy)
+    if policy['version']=='1.3.0':
+        require(policy['schema']==2,'Backup/restore requires exact reviewed candidate policy')
+        probe=report/'backup-probe.log'
+        require(probe.is_file() and set(probe.read_text().splitlines()) >= {
+            'PST_DEPENDENCIES_ABSENT',
+            'DR_PROBE_OK accounts=2 messages=4 original_eml=verified protected=verified'},
+            'Missing exact-image portable backup/restore evidence')
+        require(policy.get('backup_probe_sha256')==sha256(probe),'Backup/restore evidence changed')
+        require(isinstance(policy.get('backup_review'),str) and bool(policy['backup_review'].strip()),
+                'Explicit backup/restore review required')
+        require(isinstance(policy.get('distribution_review'),str) and bool(policy['distribution_review'].strip()),
+                'New legal/source/notice review required')
+        require('Exact-image portable disaster recovery: PASS' in inv,'Backup/restore smoke not recorded')
     configs=sorted(report.glob('compose-*.json'))
     expected_configs={'compose-base.json','compose-image.json','compose-nfs.json','compose-local.json','compose-combined.json','compose-image-combined.json'}
     if tuple(map(int,policy['version'].split('.'))) >= (1,2,0):
@@ -266,7 +279,7 @@ def evaluate(policy, root, report, revision, digest, layers, now=None):
             'config_digest':digest,'checked_at':now.isoformat(),'expires_at':policy['expires_at'],
             'raw_counts':{':'.join(k):v for k,v in sorted(counts.items())},'decisions':decisions,
             'note':'Exceptions are not fixes. Conditional decisions require the documented runtime profile. No host-runtime assurance.',
-            'evidence_sha256':{p.name:sha256(p) for p in [report/'image.json',report/'source.json',report/'db-metadata.json',report/'sbom.cdx.json',report/'app-evidence.json',report/'worker-evidence.json',report/'debian-packages.txt',report/'inventory.txt',report/'pytest.log',report/'node.log',*configs]}}
+            'evidence_sha256':{p.name:sha256(p) for p in [report/'image.json',report/'source.json',report/'db-metadata.json',report/'sbom.cdx.json',report/'app-evidence.json',report/'worker-evidence.json',report/'debian-packages.txt',report/'inventory.txt',report/'pytest.log',report/'node.log',*([report/'backup-probe.log'] if policy['version']=='1.3.0' else []),*configs]}}
 
 
 def main():

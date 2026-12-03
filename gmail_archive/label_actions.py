@@ -37,7 +37,7 @@ def _label(db, label_id):
 def _rows(db, label_id):
     # Only archived copies in this account. Never derive paths from label names.
     return db.execute("""SELECT m.* FROM messages m
-        WHERE m.local_deleted=0 AND m.sync_excluded=0
+        WHERE m.local_deleted=0 AND m.sync_excluded=0 AND m.retention_protected_at IS NULL
           AND EXISTS (SELECT 1 FROM json_each(m.labels_json) WHERE value=?)
         ORDER BY m.gmail_id""", (label_id,))
 
@@ -62,8 +62,11 @@ def _review(db, cfg, label_id):
         count += 1
         shared += int(len(set(json.loads(row['labels_json']))) > 1)
         absent += int(not row['remote_present'])
+    protected = db.execute('''SELECT count(*) FROM messages m
+        WHERE m.retention_protected_at IS NOT NULL AND m.local_deleted=0 AND m.sync_excluded=0
+          AND EXISTS (SELECT 1 FROM json_each(m.labels_json) WHERE value=?)''', (label_id,)).fetchone()[0]
     return {'id': label_id, 'name': pref['name'], 'count': count,
-            'shared': shared, 'absent': absent, 'snapshot': digest.hexdigest()}
+            'shared': shared, 'absent': absent, 'protected': protected, 'snapshot': digest.hexdigest()}
 
 
 def label_review(cfg, label_id):
@@ -153,6 +156,7 @@ def execute_label_delete(cfg, label_id, request_id):
                     row = db.execute('SELECT * FROM messages WHERE gmail_id=?',
                                      (item['gmail_id'],)).fetchone()
                     if (row is None or row['local_deleted'] or row['sync_excluded'] or
+                            row['retention_protected_at'] is not None or
                             item['action'] != 'label-delete:' + _digest(row)):
                         raise LabelSelectionChanged('Deletion selection changed')
                     store.delete_local(row)

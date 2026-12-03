@@ -113,6 +113,7 @@ def env(tmp_path, monkeypatch):
                  full_rescan_days=7, run_at='03:45', web_host='127.0.0.1', web_port=8766)
     # Simulo un mount NFS reale per esercitare tutte le verifiche su dati test.
     monkeypatch.setattr(Storage, 'check', lambda self: None)
+    monkeypatch.setattr('gmail_archive.core.SYNC_404_RETRY_DELAYS', (0, 0))
     init_db(cfg)
     return cfg
 
@@ -605,14 +606,22 @@ def test_restore_gmail_already_present_is_blocked(env):
         assert 'ancora presente su Gmail' in run['detail']
 
 
-def test_history_get_404_with_verified_archive_advances_cursor(env):
+def test_history_get_404_with_verified_archive_and_confirmed_removal_advances_original_cursor(env):
     fake = FakeGmail()
     assert do_sync(env, api_override=fake) == 0
     path = Storage(env).object_path(fake.id)
     before = path.read_bytes()
     fake.present = False
-    fake.changes = lambda cursor: ({fake.id}, set(), '1200')
+    queried = []
+    def changes(cursor):
+        queried.append(cursor)
+        if cursor == '1000':
+            return {fake.id}, set(), '1200'
+        assert cursor == '1200'
+        return {'new9876'}, {fake.id}, '1250'
+    fake.changes = changes
     assert do_sync(env, api_override=fake) == 0
+    assert queried == ['1000', '1200']
     assert path.read_bytes() == before
     with contextlib.closing(connection(env)) as db:
         assert get_state(db, 'history_id') == '1200'
@@ -661,3 +670,116 @@ def test_history_ambiguous_remote_error_remains_fatal(env):
     with contextlib.closing(connection(env)) as db:
         assert get_state(db, 'history_id') == '1000'
         assert db.execute('SELECT remote_present FROM messages WHERE gmail_id=?', (fake.id,)).fetchone()[0] == 1
+
+
+@pytest.mark.parametrize('fmt', ['metadata', 'raw'])
+@pytest.mark.parametrize('full', [True, False])
+def test_sync_404_recovers_without_failure(env, fmt, full):
+    fake = FakeGmail()
+    if not full:
+        existing = FakeGmail(gmail_id='existing9876')
+        assert do_sync(env, api_override=existing) == 0
+    original_get = fake.get
+    calls = []
+    failed = False
+    def get(msg_id, requested='raw'):
+        nonlocal failed
+        calls.append(requested)
+        if requested == fmt and not failed:
+            failed = True
+            raise GmailMissing('Gmail HTTP 404')
+        return original_get(msg_id, requested)
+    fake.get = get
+    assert do_sync(env, api_override=fake, force_full=full) == 0
+    assert calls == (['metadata', 'metadata', 'raw'] if fmt == 'metadata'
+                     else ['metadata', 'raw', 'metadata', 'raw'])
+    with contextlib.closing(connection(env)) as db:
+        row = db.execute('SELECT * FROM messages WHERE gmail_id=?', (fake.id,)).fetchone()
+        assert row['remote_present'] == 1 and Storage(env).verified(row)
+        run = db.execute('SELECT * FROM runs ORDER BY id DESC LIMIT 1').fetchone()
+        assert run['state'] == 'SUCCESS' and run['downloaded'] == 1 and run['errors'] == 0
+        actions = [r[0] for r in db.execute('SELECT action FROM events WHERE run_id=?', (run['id'],))]
+        assert actions.count('GMAIL_404_RETRY') == 1
+        assert actions.count('GMAIL_404_RECOVERED') == 1
+        assert 'REMOTE_REMOVED' not in actions and 'GMAIL_MISSING' not in actions
+    assert fake.calls_to_trash == 0
+
+
+@pytest.mark.parametrize('history_available', [True, False])
+def test_sync_404_without_removal_proof_preserves_verified_archive_and_cursor(env, history_available):
+    fake = FakeGmail()
+    assert do_sync(env, api_override=fake) == 0
+    assert do_sync(env, api_override=fake, force_full=True) == 0
+    before = Storage(env).object_path(fake.id).read_bytes()
+    fake.present = False
+    calls = []
+    def changes(cursor):
+        calls.append(cursor)
+        if cursor == '1000':
+            return {fake.id}, set(), '1200'
+        assert cursor == '1200'
+        if not history_available:
+            raise GmailMissing('Expired history')
+        return {'new9876'}, set(), '1250'
+    fake.changes = changes
+    armed = dataclasses.replace(env, enable_retention=True)
+    env.retention_gate.write_text('ALLOW_VERIFIED_TRASH_FOR:example@gmail.com')
+    assert do_sync(armed, api_override=fake) == 1
+    assert calls == ['1000', '1200']
+    assert fake.calls_to_trash == 0 and Storage(env).object_path(fake.id).read_bytes() == before
+    with contextlib.closing(connection(env)) as db:
+        assert get_state(db, 'history_id') == '1000'
+        row = db.execute('SELECT * FROM messages WHERE gmail_id=?', (fake.id,)).fetchone()
+        assert row['remote_present'] == 1 and Storage(env).verified(row)
+        run = db.execute('SELECT * FROM runs ORDER BY id DESC LIMIT 1').fetchone()
+        assert run['state'] == 'FAILED' and run['errors'] == 1
+        events = {r['action']:r['detail'] for r in db.execute('SELECT action,detail FROM events WHERE run_id=?', (run['id'],))}
+        assert 'REMOTE_REMOVED' not in events
+        assert 'rimozione non accertata' in events['GMAIL_MISSING']
+        assert ('GMAIL_HISTORY_UNAVAILABLE' in events) is not history_available
+
+
+@pytest.mark.parametrize('damage', ['corrupt', 'missing', 'unknown', 'draft'])
+def test_sync_404_confirmed_removal_without_expected_verified_archive_still_blocks(env, damage):
+    fake = FakeGmail(labels=['DRAFT'] if damage == 'draft' else None)
+    assert do_sync(env, api_override=fake) == 0
+    msg_id = fake.id if damage != 'unknown' else 'unknown9876'
+    if damage == 'corrupt':
+        Storage(env).object_path(fake.id).write_bytes(b'corrupt')
+    elif damage == 'missing':
+        Storage(env).object_path(fake.id).unlink()
+    fake.present = False
+    fake.changes = lambda cursor: ({msg_id}, set(), '1200') if cursor == '1000' else (set(), {msg_id}, '1250')
+    assert do_sync(env, api_override=fake) == 1
+    assert fake.calls_to_trash == 0
+    with contextlib.closing(connection(env)) as db:
+        assert get_state(db, 'history_id') == '1000'
+        assert db.execute('SELECT remote_present FROM messages WHERE gmail_id=?', (fake.id,)).fetchone()[0] == 1
+        run = db.execute('SELECT * FROM runs ORDER BY id DESC LIMIT 1').fetchone()
+        assert run['state'] == 'FAILED' and run['errors'] == 1
+        warning = db.execute("SELECT detail FROM events WHERE run_id=? AND action='GMAIL_MISSING'", (run['id'],)).fetchone()[0]
+        assert 'rimozione confermata dalla cronologia' in warning
+        assert 'copia locale attesa non verificata' in warning
+
+
+def test_sync_404_defers_retry_until_other_messages_are_downloaded(env):
+    fake = FakeGmail()
+    other = FakeGmail(gmail_id='other9876')
+    original_get = fake.get
+    fake.list_ids = lambda: iter([fake.id, other.id])
+    order = []
+    first = True
+    def get(msg_id, fmt='raw'):
+        nonlocal first
+        order.append((msg_id, fmt))
+        if msg_id == fake.id and first:
+            first = False
+            raise GmailMissing('Gmail HTTP 404')
+        return original_get(msg_id, fmt) if msg_id == fake.id else other.get(msg_id, fmt)
+    fake.get = get
+    assert do_sync(env, api_override=fake) == 0
+    assert order == [(fake.id, 'metadata'), (other.id, 'metadata'), (other.id, 'raw'),
+                     (fake.id, 'metadata'), (fake.id, 'raw')]
+    with contextlib.closing(connection(env)) as db:
+        assert db.execute('SELECT count(*) FROM messages').fetchone()[0] == 2
+        assert db.execute('SELECT errors FROM runs ORDER BY id DESC LIMIT 1').fetchone()[0] == 0

@@ -10,6 +10,7 @@ import hashlib
 import html
 import hmac
 import json
+import os
 import re
 import secrets
 import sqlite3
@@ -50,6 +51,15 @@ class _ConfigProxy:
         return getattr(_cfg_context.get(), name)
 CFG = _ConfigProxy() if INITIAL_CFG.storage is not None else INITIAL_CFG
 init_db(INITIAL_CFG)
+# Migrate existing secondary accounts before the first web read, independently
+# of the worker startup. A broken account does not take down the primary.
+if INITIAL_CFG.storage is not None:
+    from .accounts import account_ids, account_config
+    for account_id in account_ids(INITIAL_CFG.config_source):
+        try:
+            init_db(account_config(INITIAL_CFG.config_source,account_id))
+        except (ArchiveError, OSError, sqlite3.Error, ValueError, KeyError):
+            pass
 BASE = Path(__file__).resolve().parent.parent
 TEMPLATES = Jinja2Templates(directory=str(BASE / 'templates'))
 configure_templates(TEMPLATES)
@@ -212,7 +222,13 @@ async def security_headers(request: Request, call_next):
             return HTMLResponse(tr('Account non disponibile. Controllare la configurazione.'), status_code=503, headers={'Cache-Control': 'no-store'})
     try:
         with locale_context(request):
-            response = await call_next(request)
+            route=request.url.path
+            if (INITIAL_CFG.storage is not None and CFG.restore_pending and request.method=='POST'
+                    and (route in ('/sync','/settings','/settings/cleanup','/labels','/messages')
+                         or route.startswith('/labels/') or route.startswith('/messages/'))):
+                response=HTMLResponse(tr('Riconfigura OAuth prima di modificare gli archivi ripristinati.'),409)
+            else:
+                response = await call_next(request)
             locale_cookie(request, response, INITIAL_CFG.secure_cookie)
     finally:
         if config_token is not None:
@@ -284,7 +300,8 @@ def page(request: Request, template: str, **items):
             pass
     return TEMPLATES.TemplateResponse(request, template, {'csrf': csrf(request), 'account': CFG.account,
         'account_prefix': '/a/' + key if key else '', 'root_csrf': request.session['csrf'], 'managed': INITIAL_CFG.storage is not None,
-        'version': __version__, 'is_authenticated': authenticated, 'failures': failures, **items})
+        'version': __version__, 'is_authenticated': authenticated, 'failures': failures,
+        'restore_pending': CFG.restore_pending, **items})
 
 
 def login_redirect():
@@ -596,7 +613,7 @@ def dashboard(request: Request):
         queued = db.execute("SELECT count(*) FROM requests WHERE state IN ('QUEUED','RUNNING')").fetchone()[0]
         errors = db.execute("SELECT * FROM events WHERE level IN ('ERROR','WARNING') ORDER BY id DESC LIMIT 6").fetchall()
     return page(request, 'dashboard.html', recent=recent, metrics=m, errors=errors,
-                queued=queued, retention=CFG.enable_retention, storage=(CFG.storage['kind'].upper() if CFG.storage else CFG.archive_root))
+                queued=queued, retention=bool(CFG.enable_retention or CFG.cleanup_days), storage=(CFG.storage['kind'].upper() if CFG.storage else CFG.archive_root))
 
 
 @app.post('/sync')
@@ -680,6 +697,23 @@ def toggle_label(request: Request, label_id: str, token: str = Form(...),
     return RedirectResponse('/labels?notice=enabled', status_code=303)
 
 
+@app.post('/notifications/dismiss')
+def dismiss_notification(request: Request, token: str = Form(...), kind: str = Form(...),
+                         failure_id: int = Form(0), return_to: str = Form('/runs')):
+    if not authorized(request) or not validate_csrf(request, token):
+        return bad_request()
+    from .notifications import dismiss
+    try:
+        dismiss(CFG, kind, failure_id)
+    except (ArchiveError, sqlite3.Error):
+        return bad_request()
+    # The outer account router adds the current account prefix to this redirect.
+    # Never trust a browser-supplied host, query, account prefix or arbitrary URL.
+    if not re.fullmatch(r'/(?:runs(?:/[0-9]+)?|messages(?:/[a-zA-Z0-9_-]{4,128})?|labels(?:/[a-zA-Z0-9_-]{4,128}/disable)?|settings|accounts|security|backups)?', return_to):
+        return_to = '/runs'
+    return RedirectResponse(return_to + '?notifications=open', status_code=303)
+
+
 @app.get('/runs', response_class=HTMLResponse)
 def runs(request: Request):
     if not authorized(request):
@@ -736,7 +770,7 @@ def messages(request: Request, q: str = '', p: int = 1, view: str = 'archived'):
                          'labels': ', '.join(catalog.get(x, {}).get('name', x) for x in json.loads(msg['labels_json'])),
                          'present': msg['remote_present'], 'trashed': bool(msg['trashed_at']),
                          'deleted': int(msg['local_deleted']), 'excluded': bool(msg['sync_excluded']),
-                         'sha': msg['sha256']})
+                         'protected': msg['retention_protected_at'] is not None, 'sha': msg['sha256']})
     return page(request, 'messages.html', messages=friendly, q=q, view=view, p=page_num,
                 pages=max(1, (count + 99)//100), count=count, notice=request.query_params.get('notice', ''),
                 error=request.query_params.get('error', ''), batch_count=request.query_params.get('count', ''))
@@ -833,7 +867,7 @@ def message_detail(request: Request, msg_id: str):
             'labels': [catalog.get(x, {}).get('name', x) for x in json.loads(row['labels_json'])],
             'present': bool(row['remote_present']), 'trashed': bool(row['trashed_at']),
             'deleted': int(row['local_deleted']), 'deleted_at': row['local_deleted_at'],
-            'excluded': bool(row['sync_excluded']), 'remote': remote,
+            'excluded': bool(row['sync_excluded']), 'protected': row['retention_protected_at'] is not None, 'remote': remote,
             'restored': dict(latest_restore) if latest_restore else None, **content}
     return page(request, 'message_detail.html', message=item,
                 notice=request.query_params.get('notice', ''), error=request.query_params.get('error', ''))
@@ -870,10 +904,15 @@ def delete_message_local(request: Request, msg_id: str, token: str = Form(...), 
     except ArchiveError:
         return RedirectResponse('/messages?view=archived', status_code=303)
     with contextlib.closing(connection(CFG)) as db:
-        row = db.execute('SELECT local_deleted,sync_excluded FROM messages WHERE gmail_id=?', (msg_id,)).fetchone()
+        row = db.execute('SELECT local_deleted,sync_excluded,retention_protected_at FROM messages WHERE gmail_id=?', (msg_id,)).fetchone()
+    if row is not None and row['retention_protected_at'] is not None:
+        return RedirectResponse(f'/messages/{msg_id}?error=protected', status_code=303)
     if row is None or int(row['local_deleted']) != 0 or int(row['sync_excluded']) != 0:
         return RedirectResponse(f'/messages/{msg_id}?error=blocked', status_code=303)
-    accepted, request_id = request_sync(CFG, reason=f'local-delete:{msg_id}')
+    try:
+        accepted, request_id = request_sync(CFG, reason=f'local-delete:{msg_id}')
+    except ArchiveError:
+        return RedirectResponse(f'/messages/{msg_id}?error=blocked', status_code=303)
     if not accepted:
         return RedirectResponse(f'/messages/{msg_id}?error=queued', status_code=303)
     return RedirectResponse(f'/messages/{msg_id}?notice=delete-queued&id={request_id}', status_code=303)
@@ -931,6 +970,7 @@ def settings_page(request:Request):
     discard_expired_renewal(CFG)
     oauth_origin=public_origin()
     return page(request,'settings.html',oauth_origin=oauth_origin,oauth_available=request.headers.get('host','').lower()==urlsplit(oauth_origin).netloc.lower(),storage=storage_public(CFG.storage),auth='key' if CFG.storage.get('private_key') else 'password',
+                cleanup_days=CFG.cleanup_days, cleanup_batch=CFG.max_trash_per_run,
                 run_at=CFG.run_at,timezone=CFG.timezone,schedule_enabled=CFG.schedule_enabled,schedule_mode=CFG.schedule_mode,schedule_weekday=CFG.schedule_weekday,schedule_monthday=CFG.schedule_monthday,saved=request.query_params.get('saved')=='1',error='')
 
 
@@ -954,9 +994,23 @@ async def settings_save(request:Request):
     except (ArchiveError,OSError,ValueError,KeyError,ImportError) as e:
         oauth_origin=public_origin()
         return page(request,'settings.html',oauth_origin=oauth_origin,oauth_available=request.headers.get('host','').lower()==urlsplit(oauth_origin).netloc.lower(),storage=storage_public(CFG.storage),auth='key' if CFG.storage.get('private_key') else 'password',
+                    cleanup_days=CFG.cleanup_days, cleanup_batch=CFG.max_trash_per_run,
                     run_at=CFG.run_at,timezone=CFG.timezone,schedule_enabled=CFG.schedule_enabled,schedule_mode=CFG.schedule_mode,schedule_weekday=CFG.schedule_weekday,schedule_monthday=CFG.schedule_monthday,saved=False,
                     error=str(e) if isinstance(e,ArchiveError) else 'Modifica non applicata. Controlla destinazione, permessi e credenziali.')
     return RedirectResponse('/settings?saved=1',303)
+
+
+@app.post('/settings/cleanup')
+def save_cleanup(request: Request, token: str = Form(...), enabled: str = Form(''),
+                 days: str = Form('365'), batch: str = Form('10'), confirm: str = Form('')):
+    if not authorized(request) or INITIAL_CFG.storage is None or not validate_csrf(request, token):
+        return bad_request()
+    from .retention import save_cleanup_policy
+    try:
+        save_cleanup_policy(CFG, enabled, days, batch, confirm)
+    except (ArchiveError, OSError, ValueError, sqlite3.Error):
+        return RedirectResponse('/settings?cleanup=blocked', 303)
+    return RedirectResponse('/settings?cleanup=saved', 303)
 
 
 @app.post('/settings/oauth/start')
@@ -1038,3 +1092,38 @@ async def account_add(request: Request):
     request.session.pop('oauth_account_id',None)
     request.session['account_add_draft']=draft
     return RedirectResponse(url,303)
+
+
+@app.get('/backups', response_class=HTMLResponse)
+def backups_page(request:Request):
+    if not authorized(request):return login_redirect()
+    if INITIAL_CFG.storage is None:return bad_request()
+    from .backup_policy import public_policy,status
+    try:
+        return page(request,'backups.html',backup_policy=public_policy(INITIAL_CFG.config_source),
+                    backup_status=status(INITIAL_CFG.config_source))
+    except (ArchiveError,OSError,ValueError,TypeError,KeyError):
+        return HTMLResponse(tr('Configurazione backup non valida.'),503)
+
+
+@app.post('/backups/settings')
+async def backups_settings(request:Request):
+    if not authorized(request) or INITIAL_CFG.storage is None:return bad_request()
+    form=await request.form()
+    if not validate_csrf(request,str(form.get('token',''))):return bad_request()
+    from .backup_policy import save_policy
+    from starlette.concurrency import run_in_threadpool
+    try:await run_in_threadpool(save_policy,INITIAL_CFG.config_source,form)
+    except (ArchiveError,OSError,ValueError,TypeError,KeyError,ImportError):
+        return RedirectResponse('/backups?error=1',303)
+    return RedirectResponse('/backups?saved=1',303)
+
+
+@app.post('/backups/run')
+def backups_run(request:Request,token:str=Form(...)):
+    if not authorized(request) or INITIAL_CFG.storage is None or not validate_csrf(request,token):return bad_request()
+    from .backup_policy import queue_backup
+    try:queue_backup(INITIAL_CFG.config_source)
+    except (ArchiveError,OSError,ValueError,TypeError,KeyError):
+        return RedirectResponse('/backups?error=1',303)
+    return RedirectResponse('/backups',303)

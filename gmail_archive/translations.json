@@ -2301,5 +2301,245 @@
     "en": "Do not revoke the previous client until renewal and a test synchronization have succeeded. Other accounts may share it.",
     "es": "No revoques el cliente anterior hasta que la renovación y una sincronización de prueba hayan finalizado correctamente. Puede estar compartido con otras cuentas.",
     "fr": "Ne révoquez pas l’ancien client avant la réussite du renouvellement et d’une synchronisation de test. Il peut être partagé avec d’autres comptes."
+  },
+  "Elimina tutte": {
+    "en": "Clear all",
+    "es": "Eliminar todas",
+    "fr": "Tout effacer"
+  },
+  "Elimina notifica": {
+    "en": "Dismiss notification",
+    "es": "Eliminar notificación",
+    "fr": "Effacer la notification"
+  },
+  "Pulizia automatica Gmail": {
+    "en": "Automatic Gmail cleanup",
+    "es": "Limpieza automática de Gmail",
+    "fr": "Nettoyage automatique de Gmail"
+  },
+  "Regola di pulizia salvata per questa casella.": {
+    "en": "Cleanup rule saved for this mailbox.",
+    "es": "Regla de limpieza guardada para este buzón.",
+    "fr": "Règle de nettoyage enregistrée pour cette boîte."
+  },
+  "Regola di pulizia non applicata: controlla i limiti, la conferma e le operazioni in corso.": {
+    "en": "Cleanup rule not applied: check limits, confirmation and active operations.",
+    "es": "Regla no aplicada: revisa los límites, la confirmación y las operaciones activas.",
+    "fr": "Règle non appliquée : vérifiez les limites, la confirmation et les opérations actives."
+  },
+  "Facoltativa e disattivata per impostazione predefinita. Dopo un backup riuscito, sposta nel Cestino Gmail solo messaggi più vecchi del limite, con EML verificato localmente e confrontato con Gmail. Gmail può svuotare il Cestino dopo 30 giorni.": {
+    "en": "Optional and off by default. After a successful backup, move only messages older than the limit to Gmail Trash after verifying their local EML against Gmail. Gmail may empty Trash after 30 days.",
+    "es": "Opcional y desactivada por defecto. Tras una copia correcta, mueve a la Papelera de Gmail solo mensajes anteriores al límite, con EML local verificado y comparado con Gmail. Gmail puede vaciar la Papelera después de 30 días.",
+    "fr": "Facultatif et désactivé par défaut. Après une sauvegarde réussie, place uniquement les messages antérieurs à la limite dans la corbeille Gmail, après vérification de leur EML local avec Gmail. Gmail peut vider la corbeille après 30 jours."
+  },
+  "Protezione permanente delle copie locali": {
+    "en": "Permanent protection of local copies",
+    "es": "Protección permanente de las copias locales",
+    "fr": "Protection permanente des copies locales"
+  },
+  "Prima di spostare ogni messaggio nel Cestino, la copia locale viene protetta contro qualsiasi eliminazione dall'applicazione. La protezione resta anche disattivando la pulizia o ripristinando il messaggio. Mantieni backup indipendenti di archivio e database; non tornare a versioni che non rispettano la protezione.": {
+    "en": "Before moving each message to Trash, its local copy is protected from deletion by the application. Protection persists if cleanup is disabled or the message is restored. Keep independent archive and database backups; do not downgrade to versions that lack this protection.",
+    "es": "Antes de mover cada mensaje a la Papelera, su copia local queda protegida contra la eliminación desde la aplicación. La protección permanece al desactivar la limpieza o restaurar el mensaje. Mantén copias independientes del archivo y la base de datos; no vuelvas a versiones sin esta protección.",
+    "fr": "Avant de déplacer chaque message vers la corbeille, sa copie locale est protégée contre la suppression par l'application. La protection persiste après désactivation du nettoyage ou restauration du message. Conservez des sauvegardes indépendantes de l'archive et de la base ; ne revenez pas à une version dépourvue de cette protection."
+  },
+  "Abilita pulizia automatica per questa casella": {
+    "en": "Enable automatic cleanup for this mailbox",
+    "es": "Activar limpieza automática para este buzón",
+    "fr": "Activer le nettoyage automatique pour cette boîte"
+  },
+  "Messaggi più vecchi di (giorni)": {
+    "en": "Messages older than (days)",
+    "es": "Mensajes con más de (días)",
+    "fr": "Messages de plus de (jours)"
+  },
+  "Massimo messaggi per operazione": {
+    "en": "Maximum messages per operation",
+    "es": "Máximo de mensajes por operación",
+    "fr": "Maximum de messages par opération"
+  },
+  "Autorizzo lo spostamento nel Cestino Gmail e la protezione permanente delle relative copie locali": {
+    "en": "I authorize moving messages to Gmail Trash and permanently protecting their local copies",
+    "es": "Autorizo mover mensajes a la Papelera de Gmail y proteger permanentemente sus copias locales",
+    "fr": "J'autorise le déplacement vers la corbeille Gmail et la protection permanente des copies locales"
+  },
+  "Salva regola di pulizia": {
+    "en": "Save cleanup rule",
+    "es": "Guardar regla de limpieza",
+    "fr": "Enregistrer la règle de nettoyage"
+  },
+  "Sono escluse bozze, spam, Cestino, etichette protette o disabilitate e messaggi ripristinati. Sono richiesti inventari completi e controlli di integrità. Nessuna cancellazione permanente diretta su Gmail.": {
+    "en": "Drafts, spam, Trash, protected or disabled labels and restored messages are excluded. Full inventories and integrity checks are required. No direct permanent deletion on Gmail.",
+    "es": "Se excluyen borradores, spam, Papelera, etiquetas protegidas o desactivadas y mensajes restaurados. Se requieren inventarios completos y controles de integridad. Sin eliminación permanente directa en Gmail.",
+    "fr": "Les brouillons, spams, la corbeille, les libellés protégés ou désactivés et les messages restaurés sont exclus. Des inventaires complets et des contrôles d'intégrité sont requis. Aucune suppression permanente directe sur Gmail."
+  },
+  "copie protette: non eliminabili": {
+    "en": "protected copies: cannot be deleted",
+    "es": "copias protegidas: no eliminables",
+    "fr": "copies protégées : non supprimables"
+  },
+  "Copia protetta dalla pulizia Gmail": {
+    "en": "Copy protected by Gmail cleanup",
+    "es": "Copia protegida por limpieza de Gmail",
+    "fr": "Copie protégée par le nettoyage Gmail"
+  },
+  "Protetta": {
+    "en": "Protected",
+    "es": "Protegida",
+    "fr": "Protégée"
+  },
+  "Copia protetta dalla pulizia Gmail: eliminazione vietata": {
+    "en": "Copy protected by Gmail cleanup: deletion forbidden",
+    "es": "Copia protegida por limpieza de Gmail: eliminación prohibida",
+    "fr": "Copie protégée par le nettoyage Gmail : suppression interdite"
+  },
+  "Questa copia non può essere eliminata dall'applicazione.": {
+    "en": "This copy cannot be deleted by the application.",
+    "es": "Esta copia no se puede eliminar desde la aplicación.",
+    "fr": "Cette copie ne peut pas être supprimée par l'application."
+  },
+  "Archivio Outlook completo": {
+    "en": "Complete Outlook archive",
+    "es": "Archivo completo de Outlook",
+    "fr": "Archive Outlook complète"
+  },
+  "Esporta tutti gli EML archiviati e verificabili di questa casella, inclusi quelli non più presenti su Gmail e quelli protetti dalla pulizia automatica. I messaggi mai archiviati o già eliminati localmente non possono essere esportati.": {
+    "en": "Export all archived and verifiable EML files for this mailbox, including messages no longer on Gmail and protected by cleanup. Messages never archived or already deleted locally cannot be exported.",
+    "es": "Exporta todos los EML archivados y verificables de esta cuenta, incluidos los que ya no están en Gmail y los protegidos. No se exportan mensajes nunca archivados o eliminados localmente.",
+    "fr": "Exporte tous les EML archivés et vérifiables de cette boîte, y compris les messages absents de Gmail et protégés. Les messages jamais archivés ou supprimés localement ne peuvent pas être exportés."
+  },
+  "L'esportazione utilizza spazio sul volume di stato e può richiedere tempo. Durante il job il worker non esegue altri backup. I file verificati restano scaricabili per 24 ore; scarica tutte le parti.": {
+    "en": "Export uses space on the state volume and can take time. Other backups wait while the job runs. Verified files remain downloadable for 24 hours; download every part.",
+    "es": "La exportación utiliza espacio del volumen de estado y puede tardar. Las demás copias esperan mientras se ejecuta. Los archivos verificados se pueden descargar durante 24 horas; descarga todas las partes.",
+    "fr": "L'export utilise de l'espace sur le volume d'état et peut prendre du temps. Les autres sauvegardes attendent pendant l'opération. Les fichiers vérifiés restent téléchargeables pendant 24 heures ; téléchargez toutes les parties."
+  },
+  "Esportazione accodata.": {
+    "en": "Export queued.",
+    "es": "Exportación en cola.",
+    "fr": "Export mis en file d'attente."
+  },
+  "È già in corso un'operazione per questa casella.": {
+    "en": "An operation is already active for this mailbox.",
+    "es": "Ya hay una operación activa para esta cuenta.",
+    "fr": "Une opération est déjà active pour cette boîte."
+  },
+  "Esportazioni recenti": {
+    "en": "Recent exports",
+    "es": "Exportaciones recientes",
+    "fr": "Exports récents"
+  },
+  "Nessuna esportazione.": {
+    "en": "No exports.",
+    "es": "Sin exportaciones.",
+    "fr": "Aucun export."
+  },
+  "Messaggi esportati": {
+    "en": "Exported messages",
+    "es": "Mensajes exportados",
+    "fr": "Messages exportés"
+  },
+  "Disponibile fino a": {
+    "en": "Available until",
+    "es": "Disponible hasta",
+    "fr": "Disponible jusqu'au"
+  },
+  "File scaduti o non disponibili.": {
+    "en": "Files expired or unavailable.",
+    "es": "Archivos caducados o no disponibles.",
+    "fr": "Fichiers expirés ou indisponibles."
+  },
+  "Backup e ripristino": {
+    "en": "Backup & restore",
+    "es": "Copia y restauración",
+    "fr": "Sauvegarde et restauration"
+  },
+  "Ripristino di emergenza": {
+    "en": "Disaster recovery",
+    "es": "Recuperación ante desastres",
+    "fr": "Reprise après sinistre"
+  },
+  "Un backup locale non protegge dalla perdita del server o del disco.": {
+    "en": "A local backup does not protect against loss of the server or disk.",
+    "es": "Una copia local no protege frente a la pérdida del servidor o disco.",
+    "fr": "Une sauvegarde locale ne protège pas contre la perte du serveur ou du disque."
+  },
+  "Comprendo i limiti del backup locale (obbligatorio solo per Locale).": {
+    "en": "I understand the limits of local backups (required for Local).",
+    "es": "Comprendo los límites de la copia local (obligatorio para Local).",
+    "fr": "Je comprends les limites des sauvegardes locales (obligatoire en mode local)."
+  },
+  "Abilita backup giornaliero automatico": {
+    "en": "Enable automatic daily backup",
+    "es": "Activar copia diaria automática",
+    "fr": "Activer la sauvegarde quotidienne automatique"
+  },
+  "Configurazione backup salvata.": {
+    "en": "Backup configuration saved.",
+    "es": "Configuración de copia guardada.",
+    "fr": "Configuration de sauvegarde enregistrée."
+  },
+  "Stato del backup": {
+    "en": "Backup status",
+    "es": "Estado de la copia",
+    "fr": "État de la sauvegarde"
+  },
+  "Avvia backup completo": {
+    "en": "Run full backup",
+    "es": "Iniciar copia completa",
+    "fr": "Lancer une sauvegarde complète"
+  },
+  "Storage del backup": {
+    "en": "Backup storage",
+    "es": "Almacenamiento de copias",
+    "fr": "Stockage de sauvegarde"
+  },
+  "ID del backup": {
+    "en": "Backup ID",
+    "es": "ID de la copia",
+    "fr": "ID de sauvegarde"
+  },
+  "SHA-256 del manifest conservato separatamente": {
+    "en": "Separately retained manifest SHA-256",
+    "es": "SHA-256 del manifiesto guardado por separado",
+    "fr": "SHA-256 du manifeste conservé séparément"
+  },
+  "Nuovo storage degli archivi": {
+    "en": "New archive storage",
+    "es": "Nuevo almacenamiento de archivos",
+    "fr": "Nouveau stockage des archives"
+  },
+  "Nuova password amministratore": {
+    "en": "New administrator password",
+    "es": "Nueva contraseña de administrador",
+    "fr": "Nouveau mot de passe administrateur"
+  },
+  "Verifica e ripristina": {
+    "en": "Verify and restore",
+    "es": "Verificar y restaurar",
+    "fr": "Vérifier et restaurer"
+  },
+  "Usa solo una nuova istanza e destinazioni vuote.": {
+    "en": "Use only a new instance and empty destinations.",
+    "es": "Utiliza solo una instancia nueva y destinos vacíos.",
+    "fr": "Utilisez uniquement une nouvelle instance et des destinations vides."
+  },
+  "Confermo di ripristinare in una nuova istanza e su archivi vuoti.": {
+    "en": "I confirm restoration into a new instance and empty archives.",
+    "es": "Confirmo la restauración en una instancia nueva y archivos vacíos.",
+    "fr": "Je confirme la restauration vers une nouvelle instance et des archives vides."
+  },
+  "Archivio ripristinato: consulta le email offline. Riconfigura OAuth nelle Impostazioni prima di riattivare la sincronizzazione.": {
+    "en": "Restored archive: browse mail offline. Reconfigure OAuth in Settings before resuming synchronization.",
+    "es": "Archivo restaurado: consulta el correo sin conexión. Reconfigura OAuth en Ajustes antes de reanudar la sincronización.",
+    "fr": "Archive restaurée : consultez les messages hors ligne. Reconfigurez OAuth dans les paramètres avant de reprendre la synchronisation."
+  },
+  "Riconfigura OAuth prima di modificare gli archivi ripristinati.": {
+    "en": "Reconfigure OAuth before modifying restored archives.",
+    "es": "Reconfigura OAuth antes de modificar los archivos restaurados.",
+    "fr": "Reconfigurez OAuth avant de modifier les archives restaurées."
+  },
+  "Hai già un backup completo? Ripristina la tua istanza prima di configurare Google.": {
+    "en": "Already have a complete backup? Restore your instance before configuring Google.",
+    "es": "¿Ya tienes una copia completa? Restaura tu instancia antes de configurar Google.",
+    "fr": "Vous avez déjà une sauvegarde complète ? Restaurez votre instance avant de configurer Google."
   }
 }

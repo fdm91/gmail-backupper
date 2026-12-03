@@ -1,8 +1,8 @@
-{% macro storage_fields(storage, auth='password') %}
+{% macro storage_fields(storage, auth='password', field_prefix='') %}
 <fieldset class="setup-fields">
   <legend>{{ tr("Destinazione del backup") }}</legend>
   <label>{{ tr("Tipo di storage") }}
-    <select name="storage_kind" required>
+    <select name="{{field_prefix}}storage_kind" required>
       {% for kind,label in [('local','Locale'),('nfs','NFS (volume montato)'),('sftp','SFTP'),('s3','S3 / compatibile S3')] %}
       <option value="{{kind}}" {% if storage.get('kind','local') == kind %}selected{% endif %}>{{label|tr}}</option>
       {% endfor %}
@@ -10,34 +10,34 @@
   </label>
   <p class="muted">{{ tr("Compila soltanto i campi relativi alla destinazione scelta. Usa una cartella o un prefisso dedicato e inizialmente vuoto.") }}</p>
   <label>{{ tr("Directory (Locale, NFS, SFTP)") }}
-    <input name="storage_path" value="{{storage.get('path','gmail-backup')}}" placeholder="gmail-backup" maxlength="512">
+    <input name="{{field_prefix}}storage_path" value="{{storage.get('path','gmail-backup')}}" placeholder="gmail-backup" maxlength="512">
   </label>
   <p class="muted">{{ tr("Locale e NFS: percorso relativo al volume dedicato. SFTP: directory assoluta sul server (ad esempio /backups/gmail). Il volume NFS va montato prima in Docker o sul server.") }}</p>
   <p class="muted">{{ tr("Per una directory personalizzata sul server host, configura GB_ARCHIVE_PATH e compose.local.yaml prima del deploy. Qui inserisci solo il percorso relativo dentro /storage/local.") }}</p>
   <details {% if storage.get('kind') == 'sftp' %}open{% endif %}>
     <summary>{{ tr("SFTP · connessione e autenticazione") }}</summary>
     <div class="setup-grid">
-      <label>{{ tr("Server") }}<input name="storage_host" value="{{storage.get('host','')}}" placeholder="nas.example.net" maxlength="253"></label>
-      <label>{{ tr("Porta") }}<input name="storage_port" type="number" min="1" max="65535" value="{{storage.get('port',22)}}"></label>
-      <label>{{ tr("Nome utente") }}<input name="storage_username" value="{{storage.get('username','')}}" autocomplete="off"></label>
-      <label>{{ tr("Fingerprint SHA-256 della chiave host") }}<input name="storage_fingerprint" value="{{storage.get('fingerprint','')}}" placeholder="SHA256:..." autocomplete="off"></label>
+      <label>{{ tr("Server") }}<input name="{{field_prefix}}storage_host" value="{{storage.get('host','')}}" placeholder="nas.example.net" maxlength="253"></label>
+      <label>{{ tr("Porta") }}<input name="{{field_prefix}}storage_port" type="number" min="1" max="65535" value="{{storage.get('port',22)}}"></label>
+      <label>{{ tr("Nome utente") }}<input name="{{field_prefix}}storage_username" value="{{storage.get('username','')}}" autocomplete="off"></label>
+      <label>{{ tr("Fingerprint SHA-256 della chiave host") }}<input name="{{field_prefix}}storage_fingerprint" value="{{storage.get('fingerprint','')}}" placeholder="SHA256:..." autocomplete="off"></label>
     </div>
     <p class="muted">{{ tr("Verifica l'impronta della chiave host tramite un canale fidato. Non vengono accettate automaticamente nuove chiavi.") }}</p>
-    <label>{{ tr("Autenticazione") }}<select name="storage_auth"><option value="password" {% if auth=='password' %}selected{% endif %}>{{ tr("Password") }}</option><option value="key" {% if auth=='key' %}selected{% endif %}>{{ tr("Chiave privata") }}</option></select></label>
-    <label>{{ tr("Password SFTP") }}<input name="storage_password" type="password" autocomplete="new-password"></label>
-    <label>{{ tr("Chiave privata OpenSSH / PEM") }}<textarea name="storage_private_key" rows="4" spellcheck="false" autocomplete="off"></textarea></label>
-    <label>{{ tr("Passphrase della chiave (facoltativa)") }}<input name="storage_key_passphrase" type="password" autocomplete="new-password"></label>
+    <label>{{ tr("Autenticazione") }}<select name="{{field_prefix}}storage_auth"><option value="password" {% if auth=='password' %}selected{% endif %}>{{ tr("Password") }}</option><option value="key" {% if auth=='key' %}selected{% endif %}>{{ tr("Chiave privata") }}</option></select></label>
+    <label>{{ tr("Password SFTP") }}<input name="{{field_prefix}}storage_password" type="password" autocomplete="new-password"></label>
+    <label>{{ tr("Chiave privata OpenSSH / PEM") }}<textarea name="{{field_prefix}}storage_private_key" rows="4" spellcheck="false" autocomplete="off"></textarea></label>
+    <label>{{ tr("Passphrase della chiave (facoltativa)") }}<input name="{{field_prefix}}storage_key_passphrase" type="password" autocomplete="new-password"></label>
   </details>
   <details {% if storage.get('kind') == 's3' %}open{% endif %}>
     <summary>{{ tr("S3 · bucket e credenziali") }}</summary>
-    <label>{{ tr("Endpoint HTTPS (vuoto per AWS)") }}<input name="storage_endpoint" value="{{storage.get('endpoint','')}}" placeholder="https://s3.example.net" autocomplete="off"></label>
+    <label>{{ tr("Endpoint HTTPS (vuoto per AWS)") }}<input name="{{field_prefix}}storage_endpoint" value="{{storage.get('endpoint','')}}" placeholder="https://s3.example.net" autocomplete="off"></label>
     <div class="setup-grid">
-      <label>{{ tr("Regione") }}<input name="storage_region" value="{{storage.get('region','us-east-1')}}"></label>
-      <label>{{ tr("Bucket") }}<input name="storage_bucket" value="{{storage.get('bucket','')}}"></label>
-      <label>{{ tr("Prefisso dedicato") }}<input name="storage_prefix" value="{{storage.get('prefix','gmail-backup')}}"></label>
-      <label>{{ tr("Access key") }}<input name="storage_access_key" type="password" autocomplete="new-password"></label>
+      <label>{{ tr("Regione") }}<input name="{{field_prefix}}storage_region" value="{{storage.get('region','us-east-1')}}"></label>
+      <label>{{ tr("Bucket") }}<input name="{{field_prefix}}storage_bucket" value="{{storage.get('bucket','')}}"></label>
+      <label>{{ tr("Prefisso dedicato") }}<input name="{{field_prefix}}storage_prefix" value="{{storage.get('prefix','gmail-backup')}}"></label>
+      <label>{{ tr("Access key") }}<input name="{{field_prefix}}storage_access_key" type="password" autocomplete="new-password"></label>
     </div>
-    <label>{{ tr("Secret key") }}<input name="storage_secret_key" type="password" autocomplete="new-password"></label>
+    <label>{{ tr("Secret key") }}<input name="{{field_prefix}}storage_secret_key" type="password" autocomplete="new-password"></label>
     <p class="muted">{{ tr("Usa un bucket privato, TLS valido e credenziali con permessi limitati al prefisso. Il backup verifica i file rileggendoli dopo la scrittura.") }}</p>
   </details>
 </fieldset>

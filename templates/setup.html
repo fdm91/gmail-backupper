@@ -16,6 +16,7 @@
   <h2>{{ tr("1 · Sblocca il setup") }}</h2><p>{{ tr("Recupera il codice di primo avvio con") }} <code>docker compose exec app cat /data/bootstrap-token</code> {{ tr("oppure dalla console del container app in Portainer. Il codice non compare nei log. Non condividerlo.") }}</p>
   <form class="setup-form" method="post" action="/setup/unlock"><input type="hidden" name="token" value="{{csrf}}"><label>{{ tr("Codice di configurazione") }}<input type="password" name="bootstrap" required autocomplete="off"></label><button class="btn primary">{{ tr("Continua") }}</button></form>
 {% elif stage == 'configure' %}
+  <div class="alert info"><a href="/setup/restore">{{ tr('Ripristino di emergenza') }}</a> — {{ tr('Hai già un backup completo? Ripristina la tua istanza prima di configurare Google.') }}</div>
   <h2>{{ tr("2 · Account, Google e storage") }}</h2>
   <form class="setup-form" method="post" action="/setup/configure">
     <input type="hidden" name="token" value="{{csrf}}">

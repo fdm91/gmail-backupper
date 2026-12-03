@@ -8,9 +8,27 @@ version=${2:?Release version required}
 mode=${3:-}
 [[ $# -le 3 && ( -z "$mode" || "$mode" == --collect-only ) ]] || { echo 'Usage: audit-release.sh REVISION VERSION [--collect-only]' >&2; exit 1; }
 [[ "$revision" =~ ^[a-f0-9]{40}$ && "$version" =~ ^[0-9]+\.[0-9]+\.[0-9]+$ ]] || { echo "Invalid revision or release version" >&2; exit 1; }
-for cmd in docker git python3 tar df awk mktemp seq sed tee; do command -v "$cmd" >/dev/null || { echo "Missing command: $cmd" >&2; exit 1; }; done
+for cmd in docker git python3 tar df awk mktemp seq sed tee stat; do command -v "$cmd" >/dev/null || { echo "Missing command: $cmd" >&2; exit 1; }; done
 docker info >/dev/null
 docker buildx version >/dev/null
+# In rootless Docker, namespace UID/GID 0 maps to the unprivileged daemon
+# owner, not to host root. Use that identity only for the scanner's private
+# bind mounts; never change the application UID or relax its security controls.
+scanner_user="$(id -u):$(id -g)"
+security_options=$(docker info --format '{{range .SecurityOptions}}{{println .}}{{end}}')
+if grep -Fxq 'name=rootless' <<< "$security_options"; then
+  socket=${DOCKER_HOST:-}; socket=${socket#unix://}
+  if [[ "$(id -u)" == 0 || -n "${DOCKER_CONTEXT:-}" || "${DOCKER_HOST:-}" != unix:///* || ! -S "$socket" ]] ||
+     [[ "$(stat -Lc '%u' "$socket")" != "$(id -u)" ]]; then
+    echo 'Rootless audit requires the daemon owner and an explicit, owned local Unix DOCKER_HOST; unset DOCKER_CONTEXT.' >&2
+    exit 1
+  fi
+  if ! docker info --format '{{json .}}' | python3 -c 'import json,sys; d=json.load(sys.stdin); sys.exit(not (d.get("CgroupDriver")=="systemd" and str(d.get("CgroupVersion"))=="2" and d.get("MemoryLimit") is True and d.get("CpuCfsQuota", d.get("CPUCfsQuota")) is True))'; then
+    echo 'Rootless audit requires working cgroup v2 CPU and memory limits; refusing to build.' >&2
+    exit 1
+  fi
+  scanner_user=0:0
+fi
 root=${AUDIT_ROOT:-$HOME/gmail-backupper-security}
 mkdir -p "$root"
 root=$(cd "$root" && pwd -P)
@@ -38,7 +56,19 @@ done
 printf 'Candidate: %s\nRevision: %s\nUTC: %s\n' "$version" "$revision" "$(date -u +%FT%TZ)" > "$report/inventory.txt"
 git clone --depth 1 --branch develop https://github.com/fdm91github/gmail-backupper.git "$scratch/git"
 [[ "$(git -C "$scratch/git" rev-parse HEAD)" == "$revision" ]] || { echo 'Develop changed; refusing to build a different revision.' >&2; exit 1; }
-git -C "$scratch/git" archive HEAD | tar -xf - -C "$scratch/source"
+# Keep the enclosing audit directories private (umask 077), but preserve the
+# tracked source's canonical archive modes for non-root image users. GNU tar
+# otherwise applies the caller's umask when extracting as an ordinary user.
+git -C "$scratch/git" -c tar.umask=0022 archive HEAD | \
+  tar --extract --same-permissions --no-same-owner -f - -C "$scratch/source"
+if [[ "$(stat -c '%a' "$scratch")" != 700 ||
+      "$(stat -c '%a' "$report")" != 700 ||
+      "$(stat -c '%a' "$scratch/source/gmail_archive")" != 755 ||
+      "$(stat -c '%a' "$scratch/source/gmail_archive/__init__.py")" != 644 ]]; then
+  echo 'Unexpected private directory or application source permissions; refusing to build.' >&2
+  exit 1
+fi
+printf 'Private workspace and tracked application source modes: PASS\n'
 # Normal gate mode still requires the tracked, reviewed approval before building.
 # Collection mode gathers evidence for a new version and NEVER creates gate.json.
 if [[ "$mode" != --collect-only ]]; then
@@ -148,6 +178,16 @@ for service in app worker; do
   docker exec -i "$cid" python - < "$scratch/source/security/runtime_evidence.py" > "$report/$service-evidence.json"
 done
 docker exec "$app" dpkg-query -W -f='${Package} ${Version}\n' > "$report/debian-packages.txt"
+if [[ "$version" == 1.3.0 ]]; then
+  docker run --rm --network none --read-only --cap-drop=ALL --security-opt=no-new-privileges:true \
+    --tmpfs /tmp:mode=1777,size=512m --entrypoint python "$image" \
+    -c 'import importlib.util,pathlib,subprocess; assert importlib.util.find_spec("pypff") is None; assert not pathlib.Path("/opt/gb-pst").exists(); assert not pathlib.Path("/usr/share/dotnet").exists(); pkgs=subprocess.check_output(["dpkg-query","-W","-f=${Package}\\n"],text=True).splitlines(); assert not any(n.startswith(("libpff","libbfio","libicu","dotnet","aspnetcore","python3-pypff")) for n in pkgs); print("PST_DEPENDENCIES_ABSENT")' | tee "$report/backup-probe.log"
+  docker run --rm --network none --read-only --cap-drop=ALL --security-opt=no-new-privileges:true \
+    --tmpfs /tmp:mode=1777,size=512m --entrypoint python "$image" -m gmail_archive.backup_probe | tee -a "$report/backup-probe.log"
+  grep -Fxq 'DR_PROBE_OK accounts=2 messages=4 original_eml=verified protected=verified' "$report/backup-probe.log"
+  grep -Fxq 'PST_DEPENDENCIES_ABSENT' "$report/backup-probe.log"
+  printf 'Exact-image portable disaster recovery: PASS\n' | tee -a "$report/inventory.txt"
+fi
 printf 'Isolated app and worker smoke: PASS\n' | tee -a "$report/inventory.txt"
 docker rm -f "$worker" "$app" >/dev/null; worker= app=
 docker volume rm "$archive" "$state" >/dev/null; archive= state=
@@ -170,13 +210,13 @@ docker pull "$scanner_ref"
 scanner=$(docker image inspect --format '{{.Id}}' "$scanner_ref")
 docker image inspect --format '{{.Id}} {{json .RepoDigests}}' "$scanner" > "$report/scanner-image.txt"
 trivy() {
-  docker run --rm --cpus=1 --memory=2g --cap-drop=ALL --security-opt=no-new-privileges --user "$(id -u):$(id -g)" -e HOME=/cache \
+  docker run --rm --cpus=1 --memory=2g --cap-drop=ALL --security-opt=no-new-privileges --user "$scanner_user" -e HOME=/cache \
     -v "$scratch/cache:/cache" -v "$scratch/tmp:/tmp" -v "$scratch:/input:ro" -v "$report:/report" \
     "$scanner" --cache-dir /cache "$@"
 }
 trivy image --input /input/image.tar --scanners vuln,misconfig,secret --image-config-scanners misconfig,secret --ignorefile /dev/null --exit-code 0 --format json --list-all-pkgs --output /report/image.json
 trivy image --input /input/image.tar --format cyclonedx --output /report/sbom.cdx.json
-trivy fs --scanners vuln,misconfig,secret --ignorefile /dev/null --exit-code 0 --format json --output /report/source.json /input/source
+trivy fs --scanners vuln,misconfig,secret --ignorefile /dev/null --exit-code 0 --format json --list-all-pkgs --output /report/source.json /input/source
 trivy --version > "$report/trivy-version.txt"
 # Retain unfiltered raw results, scanner metadata and independent image identities.
 cp "$scratch/cache/db/metadata.json" "$report/db-metadata.json"

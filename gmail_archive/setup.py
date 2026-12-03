@@ -297,6 +297,40 @@ def create_setup_app(path=None, origin=None):
                     return render(request,'finish',catalog=d['catalog'],account=d['conf']['account'],storage=storage_public(d['conf']['storage']),auth='key' if d['conf']['storage'].get('private_key') else 'password',run_at=d['conf']['run_at'],timezone=d['conf']['timezone'],schedule_enabled=d['conf']['schedule_enabled'],schedule_mode=d['conf'].get('schedule_mode','daily'),schedule_weekday=d['conf'].get('schedule_weekday',0),schedule_monthday=d['conf'].get('schedule_monthday',1))
             except (OSError,ValueError,ArchiveError,KeyError): pass
         return render(request,'configure')
+    def restore_page(request,error=''):
+        return TEMPLATES.TemplateResponse(request,'restore_setup.html',{'csrf':csrf(request),'error':error})
+    @app.get('/setup/restore')
+    def restore_form(request:Request):
+        if not allowed(request):return RedirectResponse('/setup',303)
+        return restore_page(request)
+    @app.post('/setup/restore')
+    async def restore_submit(request:Request):
+        form=await request.form()
+        if not allowed(request) or not valid(request,form):return HTMLResponse(tr('Richiesta non autorizzata'),403)
+        def work():
+            from .backup_lock import snapshot
+            from .backup_transport import Repository
+            from .disaster_recovery import load_manifest,restore
+            with snapshot(state_dir.absolute(),exclusive=True),exclusive(state_dir/'setup.lock'):
+                if path.exists() or form.get('confirm_fresh')!='1':raise ArchiveError('Fresh-instance confirmation required')
+                password=str(form.get('new_password',''))
+                if password!=form.get('repeat_password'):raise ArchiveError('Password confirmation differs')
+                def storage_part(prefix):
+                    return storage_fields({str(k)[len(prefix):]:v for k,v in form.items() if str(k).startswith(prefix)})
+                source=storage_part('source_');target=storage_part('target_')
+                backup_id=str(form.get('backup_id',''));sha=str(form.get('manifest_sha256',''))
+                manifest=load_manifest(Repository(source),backup_id,sha)
+                field='prefix' if target['kind']=='s3' else 'path'
+                targets={a['key']:{**target,field:target[field]+'/'+a['key']} for a in manifest['accounts']}
+                restore(path,source,backup_id,sha,targets,new_admin_password=password)
+                bootstrap.unlink(missing_ok=True)
+                request.session.clear()
+                return RedirectResponse('/login',303)
+        try:return await run_in_threadpool(work)
+        except Exception as error:
+            # Never render storage credentials or arbitrary provider messages.
+            print(f'Restore failed ({type(error).__name__})',flush=True)
+            return restore_page(request,'Ripristino non completato. Verifica checksum, spazio, credenziali e destinazioni vuote.')
     @app.post('/setup/unlock')
     async def unlock(request:Request):
         form=await request.form()

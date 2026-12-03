@@ -19,6 +19,13 @@ def request_sync(cfg, reason='manual') -> tuple[bool, int]:
         if row:
             db.rollback()
             return False, int(row['id'])
+        if reason.startswith('local-delete:'):
+            msg_id = reason.split(':', 1)[1]
+            target = db.execute('SELECT local_deleted,sync_excluded,retention_protected_at FROM messages WHERE gmail_id=?',
+                                (msg_id,)).fetchone()
+            if (target is None or target['local_deleted'] or target['sync_excluded'] or
+                    target['retention_protected_at'] is not None):
+                raise ArchiveError('Copia locale non eliminabile')
         cur = db.execute('INSERT INTO requests(requested_at,reason,state) VALUES(?,?,?)',
                          (int(time.time()), reason, 'QUEUED'))
         db.commit()
@@ -68,7 +75,8 @@ def request_local_delete_batch(cfg, msg_ids: list[str] | tuple[str, ...]) -> tup
             return False, int(active['id']), 0
         placeholders = ','.join('?' for _ in ids)
         rows = db.execute(f'''SELECT gmail_id FROM messages
-            WHERE gmail_id IN ({placeholders}) AND local_deleted=0 AND sync_excluded=0''', ids).fetchall()
+            WHERE gmail_id IN ({placeholders}) AND local_deleted=0 AND sync_excluded=0
+              AND retention_protected_at IS NULL''', ids).fetchall()
         valid = {str(row['gmail_id']) for row in rows}
         if valid != set(ids):
             db.rollback()
@@ -143,6 +151,11 @@ def recover_interrupted(db):
 
 def execute_job(cfg, reason: str, job_id: int | None = None) -> tuple[int, int | None]:
     """Eseguo un singolo job persistente e restituisco rc/run_id per la coda."""
+    if cfg.restore_pending:
+        raise ArchiveError('Reauthorize the restored Google account first')
+    # A legacy development request must never fall through to a Gmail sync.
+    if reason == 'pst-export':
+        raise ArchiveError('Obsolete export request')
     if reason.startswith('local-delete:'):
         msg_id = reason.split(':', 1)[1]
         delete_local_message(cfg, msg_id)
@@ -224,6 +237,9 @@ def worker_forever(cfg):
             for key in keys:
                 try:
                     current = account_config(primary, key) if managed else cfg
+                    if current.restore_pending:
+                        # Keep recovered historical state intact while offline.
+                        continue
                     if current.db_path not in recovered:
                         init_db(current)
                         with contextlib.closing(connection(current)) as db:
@@ -245,6 +261,12 @@ def worker_forever(cfg):
                     active.append(current)
                 except (OSError, sqlite3.Error, ArchiveError, ValueError, KeyError) as error:
                     print(f'Account configuration unavailable ({type(error).__name__})', flush=True)
+            if managed and not STOP:
+                try:
+                    from .backup_policy import tick
+                    tick(primary)
+                except (OSError, sqlite3.Error, ArchiveError, ValueError, KeyError, TypeError) as error:
+                    print(f'Backup scheduling unavailable ({type(error).__name__})', flush=True)
             # One worker, one job at a time; each account has its own queue and lock.
             for current in active:
                 if STOP:
@@ -262,4 +284,9 @@ def worker_forever(cfg):
 
 
 def run():
-    worker_forever(load_config())
+    cfg=load_config()
+    if cfg.storage is not None:
+        from .runtime import managed_worker
+        managed_worker(cfg.config_source)
+    else:
+        worker_forever(cfg)

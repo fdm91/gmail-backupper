@@ -16,7 +16,7 @@ import uuid
 from pathlib import Path, PurePosixPath
 from urllib.parse import urlsplit
 
-from .core import ArchiveError, ID_RE, ensure_safe_dir, write_atomic
+from .core import ArchiveError, ID_RE, ensure_safe_dir, write_atomic, require_local_mutation
 
 MAX_EML = 150 * 1024 * 1024
 MAX_META = 1024 * 1024
@@ -65,7 +65,8 @@ def digest(data):
 
 
 class FilesystemBackend:
-    def __init__(self, base: Path, subdir: str, *, nfs=False):
+    def __init__(self, base: Path, subdir: str, *, nfs=False, key_validator=key_ok):
+        self.key_validator = key_validator
         self.base, self.subdir, self.nfs = base, clean_rel(subdir), nfs
         self.root = base / self.subdir
 
@@ -79,7 +80,7 @@ class FilesystemBackend:
 
     def _path(self, key):
         self._check_base()
-        p = self.root / key_ok(key)
+        p = self.root / self.key_validator(key)
         for parent in [self.root, *[self.root / Path(*p.relative_to(self.root).parts[:i]) for i in range(1,len(p.relative_to(self.root).parts)+1)]]:
             if parent.is_symlink():
                 raise ArchiveError('Symlink in archive path')
@@ -126,7 +127,8 @@ class FilesystemBackend:
 
 
 class SFTPBackend:
-    def __init__(self, options):
+    def __init__(self, options, *, key_validator=key_ok):
+        self.key_validator = key_validator
         self.options = options
         self.root = '/' + clean_rel(options['path'])
 
@@ -184,7 +186,7 @@ class SFTPBackend:
                 raise ArchiveError('SFTP directory or symlink is unsafe')
 
     def _file(self, sftp, key, create_parent=False):
-        p = posixpath.join(self.root, key_ok(key))
+        p = posixpath.join(self.root, self.key_validator(key))
         self._dir(sftp, posixpath.dirname(p), create_parent)
         try:
             if not stat.S_ISREG(sftp.lstat(p).st_mode):
@@ -240,7 +242,8 @@ class SFTPBackend:
 
 
 class S3Backend:
-    def __init__(self, options):
+    def __init__(self, options, *, key_validator=key_ok):
+        self.key_validator = key_validator
         import boto3
         from botocore.config import Config
         self.bucket = options['bucket']
@@ -253,7 +256,7 @@ class S3Backend:
                           s3={'addressing_style': 'path'}))
 
     def _key(self, key):
-        return self.prefix + key_ok(key)
+        return self.prefix + self.key_validator(key)
 
     def _call(self, method, **kwargs):
         from botocore.exceptions import ClientError
@@ -326,15 +329,15 @@ def normalize_options(kind, values):
     raise ArchiveError('Unknown storage backend')
 
 
-def backend(options):
+def backend(options, *, key_validator=key_ok):
     kind = options['kind']
     if kind in ('local','nfs'):
         base = Path(os.environ.get('GB_LOCAL_ROOT','/storage/local') if kind=='local' else os.environ.get('GB_NFS_ROOT','/storage/nfs'))
-        return FilesystemBackend(base,options['path'],nfs=(kind=='nfs'))
+        return FilesystemBackend(base,options['path'],nfs=(kind=='nfs'),key_validator=key_validator)
     if kind == 'sftp':
-        return SFTPBackend(options)
+        return SFTPBackend(options,key_validator=key_validator)
     if kind == 's3':
-        return S3Backend(options)
+        return S3Backend(options,key_validator=key_validator)
     raise ArchiveError('Unknown storage backend')
 
 
@@ -435,6 +438,7 @@ class ManagedStorage:
         if not raw or len(raw)>MAX_EML:
             raise ArchiveError('Invalid EML size')
         meta=self._meta(msg,raw,labels)
+        require_local_mutation(self.cfg, msg['id'], content=(meta['sha256'],meta['size']))
         obj,side=self._keys(msg['id'])
         self.backend.put(obj,raw)
         if digest(self.backend.get(obj,MAX_EML))!=digest(raw):
@@ -456,6 +460,7 @@ class ManagedStorage:
         self.read_verified(expected)
 
     def delete_local(self,row):
+        require_local_mutation(self.cfg, str(row['gmail_id']))
         self.check()
         if int(row['local_deleted']):
             return 0

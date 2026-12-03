@@ -1,0 +1,27 @@
+{% extends 'base.html' %}
+{% from 'storage_fields.html' import storage_fields %}
+{% block title %}{{ tr('Backup e ripristino') }}{% endblock %}
+{% block content %}
+<div class="headline"><div><h1>{{ tr('Backup e ripristino') }}</h1><p>{{ tr('Snapshot completo di tutti gli account: EML originali, database SQLite, etichette, metadati e configurazione portabile.') }}</p></div></div>
+{% if request.query_params.get('error') %}<div class="alert danger">{{ tr('Operazione non applicata. Controlla la destinazione, le credenziali, i permessi e i job in corso.') }}</div>{% endif %}
+{% if request.query_params.get('saved') %}<div class="alert success">{{ tr('Configurazione backup salvata.') }}</div>{% endif %}
+<section class="panel setup-panel">
+  <div class="danger-zone"><strong>{{ tr('Un backup locale non protegge dalla perdita del server o del disco.') }}</strong><p>{{ tr('Scegli uno storage esterno indipendente. I file ZIP contengono email leggibili e dati personali: proteggili con permessi appropriati e cifratura dello storage.') }}</p></div>
+  <form method="post" action="/backups/settings" class="setup-form">
+    <input type="hidden" name="token" value="{{csrf}}">
+    {{ storage_fields(backup_policy.storage if backup_policy else {'path':'instance-backups'}, backup_policy.auth if backup_policy else 'password') }}
+    <label class="setup-check"><input type="checkbox" name="ack_local" value="1" {% if backup_policy and backup_policy.allow_local %}checked{% endif %}>{{ tr('Comprendo i limiti del backup locale (obbligatorio solo per Locale).') }}</label>
+    <label>{{ tr('Orario') }}<input type="time" name="backup_time" value="{{backup_policy.time if backup_policy else '04:30'}}" required></label>
+    <label>{{ tr('Fuso orario IANA') }}<input name="backup_timezone" value="{{backup_policy.timezone if backup_policy else 'UTC'}}" required></label>
+    <label class="setup-check"><input type="checkbox" name="backup_enabled" {% if backup_policy and backup_policy.enabled %}checked{% endif %}>{{ tr('Abilita backup giornaliero automatico') }}</label>
+    <button class="btn primary">{{ tr('Verifica e salva') }}</button>
+  </form>
+</section>
+<section class="panel setup-panel"><h2>{{ tr('Stato del backup') }}</h2>
+  <p><strong>{{backup_status.state|state_label}}</strong> {{backup_status.detail|default('')}}</p>
+  {% if backup_policy %}<form method="post" action="/backups/run"><input type="hidden" name="token" value="{{csrf}}"><button class="btn primary" {% if backup_status.state in ['QUEUED','RUNNING'] %}disabled{% endif %}>{{ tr('Avvia backup completo') }}</button></form>{% endif %}
+  <p class="muted">{{ tr('Durante il backup la consultazione resta disponibile; sincronizzazioni e modifiche sono temporaneamente sospese. Ricarica la pagina per aggiornare lo stato.') }}</p>
+  {% for item in backup_status.completed %}<article><p><strong>{{item.completed_at}}</strong> · {{item.accounts}} {{tr('Account Gmail')}} · {{item.messages}} {{tr('Messaggi')}}</p><p><code>{{item.id}}</code></p><p>SHA-256 manifest: <code>{{item.manifest_sha256}}</code></p></article>{% endfor %}
+</section>
+<section class="panel setup-panel"><h2>{{ tr('Ripristino di emergenza') }}</h2><p>{{ tr('Conserva ID e SHA-256 del manifest separatamente. Per ripristinare usa una nuova istanza con volumi e destinazioni vuoti e scegli Ripristino di emergenza nella prima configurazione. È disponibile anche la procedura amministrativa da CLI nel README. Non sovrascrivere una istanza esistente.') }}</p><p>{{ tr('Le email sono consultabili senza OAuth dopo il ripristino. Riconfigura l’autorizzazione Google, i segreti dello storage e la sicurezza amministrativa prima di riattivare la sincronizzazione e la pulizia.') }}</p></section>
+{% endblock %}
