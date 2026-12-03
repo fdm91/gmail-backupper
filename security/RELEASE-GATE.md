@@ -22,6 +22,10 @@ python3 security/release_gate.py --source "$SOURCE" --report "$REPORT" \
 
 The external file is not generated or accepted automatically. Review the real gate result before granting an external status. Keep the approved policy with the private report and the public redacted version-specific decisions, not in the application image. The source and image remain unchanged; a stale scan must be refreshed against those exact identities.
 
+## Rootless build host compatibility
+
+The collector can run against a local rootless Docker daemon as its unprivileged owner, with an explicit owned Unix-socket `DOCKER_HOST` and no overriding `DOCKER_CONTEXT`. Use a private audit directory accessible to that owner and a builder bound to the same daemon. Docker rootless maps container UID/GID 0 to that host account; the scanner uses this namespace identity for its private bind-mounted cache, read-only input and report output, with all capabilities dropped and no-new-privileges. The application still runs as 10001:10001 and all evidence, isolation and exact-candidate checks remain mandatory. The collector refuses rootless execution without cgroup v2/systemd and reported CPU quota and memory limit support. It does not reconfigure a daemon or weaken permissions. Do not share the private reports. Rootless test results do not independently establish a different deployment host's AppArmor or other host-specific controls; verify the intended runtime profile before deployment.
+
 ## Required release procedure
 
 1. Review vendor advisories and available security updates. Keep the official supported base, version lock and package inventory under review. Do not mix unstable distro packages, delete scanner metadata or apply `--ignore-unfixed`. The lock pins the reviewed 42 Python package versions (not wheel hashes); available Debian updates are still installed at build time. Any inventory drift requires re-review, including beneficial updates. The pinned base is not a permanent update strategy.

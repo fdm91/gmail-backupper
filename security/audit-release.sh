@@ -8,9 +8,27 @@ version=${2:?Release version required}
 mode=${3:-}
 [[ $# -le 3 && ( -z "$mode" || "$mode" == --collect-only ) ]] || { echo 'Usage: audit-release.sh REVISION VERSION [--collect-only]' >&2; exit 1; }
 [[ "$revision" =~ ^[a-f0-9]{40}$ && "$version" =~ ^[0-9]+\.[0-9]+\.[0-9]+$ ]] || { echo "Invalid revision or release version" >&2; exit 1; }
-for cmd in docker git python3 tar df awk mktemp seq sed tee; do command -v "$cmd" >/dev/null || { echo "Missing command: $cmd" >&2; exit 1; }; done
+for cmd in docker git python3 tar df awk mktemp seq sed tee stat; do command -v "$cmd" >/dev/null || { echo "Missing command: $cmd" >&2; exit 1; }; done
 docker info >/dev/null
 docker buildx version >/dev/null
+# In rootless Docker, namespace UID/GID 0 maps to the unprivileged daemon
+# owner, not to host root. Use that identity only for the scanner's private
+# bind mounts; never change the application UID or relax its security controls.
+scanner_user="$(id -u):$(id -g)"
+security_options=$(docker info --format '{{range .SecurityOptions}}{{println .}}{{end}}')
+if grep -Fxq 'name=rootless' <<< "$security_options"; then
+  socket=${DOCKER_HOST:-}; socket=${socket#unix://}
+  if [[ "$(id -u)" == 0 || -n "${DOCKER_CONTEXT:-}" || "${DOCKER_HOST:-}" != unix:///* || ! -S "$socket" ]] ||
+     [[ "$(stat -Lc '%u' "$socket")" != "$(id -u)" ]]; then
+    echo 'Rootless audit requires the daemon owner and an explicit, owned local Unix DOCKER_HOST; unset DOCKER_CONTEXT.' >&2
+    exit 1
+  fi
+  if ! docker info --format '{{json .}}' | python3 -c 'import json,sys; d=json.load(sys.stdin); sys.exit(not (d.get("CgroupDriver")=="systemd" and str(d.get("CgroupVersion"))=="2" and d.get("MemoryLimit") is True and d.get("CpuCfsQuota", d.get("CPUCfsQuota")) is True))'; then
+    echo 'Rootless audit requires working cgroup v2 CPU and memory limits; refusing to build.' >&2
+    exit 1
+  fi
+  scanner_user=0:0
+fi
 root=${AUDIT_ROOT:-$HOME/gmail-backupper-security}
 mkdir -p "$root"
 root=$(cd "$root" && pwd -P)
@@ -184,7 +202,7 @@ docker pull "$scanner_ref"
 scanner=$(docker image inspect --format '{{.Id}}' "$scanner_ref")
 docker image inspect --format '{{.Id}} {{json .RepoDigests}}' "$scanner" > "$report/scanner-image.txt"
 trivy() {
-  docker run --rm --cpus=1 --memory=2g --cap-drop=ALL --security-opt=no-new-privileges --user "$(id -u):$(id -g)" -e HOME=/cache \
+  docker run --rm --cpus=1 --memory=2g --cap-drop=ALL --security-opt=no-new-privileges --user "$scanner_user" -e HOME=/cache \
     -v "$scratch/cache:/cache" -v "$scratch/tmp:/tmp" -v "$scratch:/input:ro" -v "$report:/report" \
     "$scanner" --cache-dir /cache "$@"
 }
