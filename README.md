@@ -855,3 +855,18 @@ python -m gmail_archive.disaster_recovery --config /data/config.json --repositor
 ```
 
 For local backup add `--ack-local` after `backup`. Supply the JSON files with a temporary private read-only mount only for the administrative command; no engine socket or extra privileges. Keep backup and recovery copies confidential. Do not copy a live SQLite file with ordinary cp or manually extract an unverified archive into application state.
+
+
+### Uncertain Gmail INSERT reconciliation (1.3.1 candidate)
+
+The UI and worker require repeated metadata reads plus explicit removal history or a complete bounded Spam/Trash-inclusive inventory with a valid live history boundary. A provider error, unavailable history, inventory budget exhaustion or a known present ID keeps restore disabled. An uncertain INSERT is not retried. If a prior INSERT's outcome is unknown, identify the resulting Gmail message ID through trusted account-local evidence. The following administrative command accepts only an existing message with the same account, exact original EML size and SHA-256; it records the mapping and clears the pending marker atomically without mutating Gmail. If that positive evidence cannot be obtained, keep the marker and investigate; do not clear it manually or retry blindly.
+
+```sh
+python -m gmail_archive.cli --config /data/config.json reconcile-gmail-restore SOURCE_GMAIL_ID VERIFIED_RESTORED_GMAIL_ID
+```
+
+For a secondary account add `--account-id ACCOUNT_ID`; use the canonical primary configuration and the matching image. No production data should be used in tests. The full inventory fallback is bounded to 100,000 listed IDs and a 90-second enumeration budget (individual provider calls retain their network timeout). It is conservative evidence, not a guarantee of transactional consistency with Gmail.
+
+### Riconciliazione di un INSERT Gmail incerto
+
+Un HTTP 404 isolato non abilita il ripristino. Se l'INSERT precedente ha esito incerto, non ritentare e non rimuovere manualmente il marker. Il comando amministrativo sopra indicato registra soltanto un ID Gmail già esistente, dello stesso account, dopo verifica di dimensione e SHA-256 dell'EML originale; non modifica Gmail. Se manca un riscontro positivo, mantenere il blocco.

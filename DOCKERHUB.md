@@ -66,7 +66,7 @@ Create a Google OAuth **Web application**, enable Gmail API and register the exa
 
 - Independent account archives, label filters, OAuth authorizations and job queues.
 - Full and incremental synchronization; hourly, daily, weekly, monthly and near-real-time minute polling.
-- Verified original EML, attachments, archive integrity checks, guarded Gmail restore and explicit local deletion.
+- Verified original EML, attachments, archive integrity checks, guarded Gmail restore with conservative remote presence verification and explicit local deletion. Never blindly retry an uncertain INSERT.
 - Review and optional confirmed local cleanup when excluding a label.
 - Renew Google consent or replace the OAuth Web client for an existing account.
 - Administrator MFA, multilingual interface and operation failure notifications.

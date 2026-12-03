@@ -31,7 +31,8 @@ from .core import (
     ArchiveError,
     Config,
     GmailAPI,
-    GmailMissing,
+    gmail_restore_presence,
+    get_state,
     Storage,
     connection,
     init_db,
@@ -322,25 +323,19 @@ def _live_catalog(db: sqlite3.Connection) -> dict:
 
 
 def _gmail_remote_presence(source_msg_id: str, restored_ids: list[str] | tuple[str, ...] = ()) -> dict:
-    """Verifica live fail-closed: il restore è ammesso solo se nessun ID noto esiste su Gmail."""
-    candidates = list(dict.fromkeys([source_msg_id, *[str(v) for v in restored_ids if v]]))
+    if CFG.restore_pending:
+        return {'state':'unknown','detail':tr('Archivio ripristinato offline; riconfigura OAuth.')}
     try:
-        api = GmailAPI(CFG)
-        profile = api.profile()
-        if profile.get('emailAddress', '').lower() != CFG.account.lower():
-            return {'state': 'unknown', 'detail': tr('Account OAuth diverso da quello configurato')}
-        for candidate in candidates:
-            try:
-                doc = api.get(candidate, 'metadata')
-            except GmailMissing:
-                continue
-            except ArchiveError as e:
-                return {'state': 'unknown', 'detail': str(e)[:180]}
-            labels = set(doc.get('labelIds', []))
-            return {'state': 'present', 'gmail_id': candidate, 'trashed': 'TRASH' in labels, 'detail': tr('Messaggio presente su Gmail')}
-        return {'state': 'missing', 'detail': tr('Messaggio assente da Gmail')}
-    except ArchiveError as e:
-        return {'state': 'unknown', 'detail': str(e)[:180]}
+        with contextlib.closing(connection(CFG)) as db:
+            cursor=get_state(db,'history_id')
+        result=gmail_restore_presence(GmailAPI(CFG),CFG.account,
+                                      [source_msg_id,*restored_ids],history_cursor=cursor)
+    except (ArchiveError,OSError,ValueError,sqlite3.Error):
+        result={'state':'unknown'}
+    result['detail']=tr({'present':'Messaggio presente su Gmail',
+                         'missing':'Messaggio assente da Gmail',
+                         'unknown':'Stato Gmail non verificabile in questo momento. Il ripristino resta disabilitato per sicurezza.'}[result['state']])
+    return result
 
 
 def _read_message(row: sqlite3.Row):
@@ -855,9 +850,14 @@ def message_detail(request: Request, msg_id: str):
     except (ArchiveError, OSError, ValueError, email.errors.MessageError):
         content = {'headers': {}, 'attachments': [], 'has_html': False}
     local_ok = int(row['local_deleted']) == 0 and int(row['sync_excluded']) == 0 and bool(content.get('headers'))
-    remote = _gmail_remote_presence(msg_id, [r['restored_gmail_id'] for r in restore_rows]) if local_ok else {'state': 'not-applicable', 'detail': ''}
-    if pending_restore:
-        remote={'state':'unknown','detail':'Esito del precedente ripristino non verificato'}
+    if CFG.restore_pending:
+        remote={'state':'unknown','detail':tr('Archivio ripristinato offline; riconfigura OAuth.')}
+    elif pending_restore:
+        remote={'state':'unknown','detail':tr('Esito del precedente ripristino non verificato')}
+    elif local_ok:
+        remote=_gmail_remote_presence(msg_id,[r['restored_gmail_id'] for r in restore_rows])
+    else:
+        remote={'state':'not-applicable','detail':''}
     latest_restore = restore_rows[0] if restore_rows else None
     item = {'id': row['gmail_id'], 'sender': row['sender'], 'subject': row['subject'],
             'date': row['internal_ms']//1000, 'size': row['byte_size'], 'sha': row['sha256'],

@@ -828,6 +828,7 @@ class GmailAPI:
 
     def list_ids(self) -> Iterator[str]:
         token = None
+        seen_tokens = set()
         while True:
             params = {'maxResults': 500, 'includeSpamTrash': 'true'}
             if token:
@@ -838,6 +839,9 @@ class GmailAPI:
             token = response.get('nextPageToken')
             if not token:
                 break
+            if token in seen_tokens:
+                raise ArchiveError('Gmail repeated a message-list page token')
+            seen_tokens.add(token)
 
     def changes(self, cursor: str) -> tuple[set[str], set[str], str]:
         token = None
@@ -891,9 +895,12 @@ class GmailAPI:
         url = 'https://gmail.googleapis.com/upload/gmail/v1/users/me/messages'
         params = {'uploadType': 'media', 'internalDateSource': 'dateHeader'}
         try:
-            response = self.session.request('POST', url, params=params, data=raw,
-                headers={'Content-Type':'message/rfc822'}, timeout=(15,120))
-            if not response.ok:
+            # AuthorizedSession normally refreshes and replays a request on 401.
+            # INSERT is non-idempotent: prohibit replay and redirects explicitly.
+            with AuthorizedSession(self.session.credentials,max_refresh_attempts=0) as one_shot:
+                response = one_shot.request('POST',url,params=params,data=raw,
+                    headers={'Content-Type':'message/rfc822'},timeout=(15,120),allow_redirects=False)
+            if not 200 <= response.status_code < 300:
                 raise ArchiveError(f'Gmail INSERT returned HTTP {response.status_code}; no automatic retry')
             doc = response.json()
             if not ID_RE.fullmatch(str(doc.get('id',''))):
@@ -904,6 +911,74 @@ class GmailAPI:
         except Exception as e:
             raise ArchiveError('Gmail INSERT outcome unknown; manual reconciliation required') from None
 
+
+
+RESTORE_INVENTORY_LIMIT = 100000
+RESTORE_INVENTORY_SECONDS = 90
+
+
+def gmail_restore_presence(api, account, candidates, *, history_cursor=''):
+    """Conservative, read-only remote presence attestation shared by UI/worker.
+
+    HTTP 404 is provisional. Confirm absence with explicit removal history or
+    a bounded complete inventory including Spam and Trash plus live history.
+    An incomplete/ambiguous observation can never authorize INSERT.
+    """
+    ids = tuple(dict.fromkeys(candidates))
+    if not ids or any(not isinstance(i,str) or not ID_RE.fullmatch(i) for i in ids):
+        raise ArchiveError('Invalid Gmail restore identity')
+    def present(candidate, doc=None):
+        if doc is not None and doc.get('id')!=candidate:
+            raise ArchiveError('Gmail returned a different message ID')
+        return {'state':'present','gmail_id':candidate,
+                'trashed':bool(doc and 'TRASH' in doc.get('labelIds',[]))}
+    def read_known_ids():
+        for candidate in ids:
+            try:doc=api.get(candidate,'metadata')
+            except GmailMissing:continue
+            return present(candidate,doc)
+        return None
+    def history_number(value):
+        if not isinstance(value,str) or not re.fullmatch(r'[0-9]{1,40}',value) or int(value)<=0:
+            raise ArchiveError('Invalid Gmail history boundary')
+        return int(value)
+    try:
+        profile=api.profile()
+        if profile.get('emailAddress','').lower()!=account.lower():
+            raise ArchiveError('Gmail OAuth account mismatch')
+        baseline=str(profile['historyId'])
+        boundary=history_number(baseline)
+        result=read_known_ids()
+        if result:return result
+        for delay in SYNC_404_RETRY_DELAYS:
+            time.sleep(delay)
+            result=read_known_ids()
+            if result:return result
+        known=set(ids)
+        if history_cursor:
+            try:
+                if history_number(history_cursor)<=boundary:
+                    changed,deleted,end=api.changes(history_cursor)
+                    if (history_number(str(end))>=boundary and known<=set(deleted)
+                            and not known.intersection(changed)):
+                        return read_known_ids() or {'state':'missing'}
+            except GmailMissing:
+                # The older cursor may have expired. A fresh complete inventory
+                # is acceptable only if its own history boundary can be checked.
+                pass
+        start=time.monotonic()
+        for count,candidate in enumerate(api.list_ids(),1):
+            if candidate in known:return present(candidate)
+            if count>RESTORE_INVENTORY_LIMIT or time.monotonic()-start>RESTORE_INVENTORY_SECONDS:
+                raise ArchiveError('Gmail presence inventory exceeded its budget')
+        if time.monotonic()-start>RESTORE_INVENTORY_SECONDS:
+            raise ArchiveError('Gmail presence inventory exceeded its budget')
+        changed,deleted,end=api.changes(baseline)
+        if history_number(str(end))<boundary or known.intersection(changed):
+            raise ArchiveError('Gmail presence changed during inventory')
+        return read_known_ids() or {'state':'missing'}
+    except (ArchiveError,OSError,ValueError,TypeError,KeyError):
+        return {'state':'unknown'}
 
 
 def extract_raw(doc: dict) -> bytes:
@@ -1266,26 +1341,25 @@ def restore_message_to_gmail(cfg: Config, source_msg_id: str, *, api_override=No
                     (source_msg_id,)).fetchall())
                 candidates = list(dict.fromkeys(candidates))
 
-                for candidate in candidates:
-                    try:
-                        api.get(candidate, 'metadata')
-                    except GmailMissing:
-                        continue
-                    raise ArchiveError('Ripristino non consentito: il messaggio è ancora presente su Gmail')
-
                 pending_key = 'restore_pending:' + source_msg_id
-                if cfg.storage is not None:
-                    if get_state(db,pending_key):
-                        raise ArchiveError('Previous INSERT outcome unknown; manual reconciliation required')
-                    set_state(db,pending_key,now())
-                    db.commit()
+                if get_state(db,pending_key):
+                    raise ArchiveError('Previous INSERT outcome unknown; manual reconciliation required')
+                presence=gmail_restore_presence(api,cfg.account,candidates,
+                                               history_cursor=get_state(db,'history_id'))
+                if presence['state']=='present':
+                    raise ArchiveError('Ripristino non consentito: il messaggio è ancora presente su Gmail')
+                if presence['state']!='missing':
+                    raise ArchiveError('Gmail absence not established; restore blocked')
+                set_state(db,pending_key,now())
+                db.commit()
                 restored = api.insert_raw(raw)
                 restored_id = str(restored['id'])
-                if cfg.storage is not None:
-                    db.execute("INSERT INTO gmail_restores(source_gmail_id,restored_gmail_id,restored_at,method,detail) VALUES(?,?,?,?,?)",
-                               (source_msg_id,restored_id,now(),'INSERT','Inserted; verification pending'))
-                    db.execute('DELETE FROM state WHERE key=?',(pending_key,))
-                    db.commit()
+                if not ID_RE.fullmatch(restored_id) or restored_id in candidates:
+                    raise ArchiveError('Gmail INSERT returned an unexpected ID; manual reconciliation required')
+                db.execute("INSERT INTO gmail_restores(source_gmail_id,restored_gmail_id,restored_at,method,detail) VALUES(?,?,?,?,?)",
+                           (source_msg_id,restored_id,now(),'INSERT','Inserted; verification pending'))
+                db.execute('DELETE FROM state WHERE key=?',(pending_key,))
+                db.commit()
                 if desired_labels:
                     restored = api.modify_labels(restored_id, desired_labels)
                 remote = api.get(restored_id, 'raw')
@@ -1294,13 +1368,8 @@ def restore_message_to_gmail(cfg: Config, source_msg_id: str, *, api_override=No
                 detail = f'EML reinserito su Gmail come {restored_id}'
                 if not same_sha:
                     detail += '; SHA-256 remoto differente dopo INSERT'
-                if cfg.storage is not None:
-                    db.execute('UPDATE gmail_restores SET detail=? WHERE source_gmail_id=? AND restored_gmail_id=?',
-                               (detail,source_msg_id,restored_id))
-                else:
-                    db.execute("""INSERT INTO gmail_restores(source_gmail_id,restored_gmail_id,restored_at,method,detail)
-                                  VALUES(?,?,?,?,?)""",
-                               (source_msg_id, restored_id, now(), 'INSERT', detail))
+                db.execute('UPDATE gmail_restores SET detail=? WHERE source_gmail_id=? AND restored_gmail_id=?',
+                           (detail,source_msg_id,restored_id))
                 set_state(db, 'labels_policy_dirty', 1)
                 db.commit()
                 event(db, run_id, 'INFO' if same_sha else 'WARNING', 'GMAIL_RESTORE', detail, source_msg_id)
@@ -1313,6 +1382,43 @@ def restore_message_to_gmail(cfg: Config, source_msg_id: str, *, api_override=No
                 finish_run(db, run_id, 'FAILED', detail)
                 publish_health(db, cfg)
                 return 1, run_id
+
+
+def reconcile_gmail_restore(cfg: Config, source_id: str, restored_id: str, *, api_override=None):
+    """Resolve an uncertain INSERT only from a positively verified Gmail copy.
+
+    Never issues INSERT, modifies Gmail, clears an unverified marker or changes
+    any archive/protection. Caller coordinates the instance snapshot barrier.
+    """
+    if (cfg.storage is None or not ID_RE.fullmatch(source_id)
+            or not ID_RE.fullmatch(restored_id) or source_id==restored_id):
+        raise ArchiveError('Invalid managed restore reconciliation identity')
+    from .setup import exclusive
+    with exclusive(cfg.db_path.parent/'gmail-sync.lock'):
+        if cfg.config_source is not None:cfg=load_config(cfg.config_source)
+        with contextlib.closing(connection(cfg)) as db:
+            key='restore_pending:'+source_id
+            if not get_state(db,key):
+                raise ArchiveError('No uncertain restore to reconcile')
+            row=db.execute('SELECT * FROM messages WHERE gmail_id=?',(source_id,)).fetchone()
+            if (row is None or row['local_deleted'] or row['sync_excluded']
+                    or not Storage(cfg).verified(row,read_only=True)):
+                raise ArchiveError('Verified local source required')
+            if db.execute('SELECT 1 FROM gmail_restores WHERE restored_gmail_id=?',(restored_id,)).fetchone():
+                raise ArchiveError('Gmail ID already associated with a restore')
+            api=api_override or GmailAPI(cfg)
+            if api.profile().get('emailAddress','').lower()!=cfg.account:
+                raise ArchiveError('Gmail OAuth account mismatch')
+            doc=api.get(restored_id,'raw')
+            raw=extract_raw(doc)
+            if (doc.get('id')!=restored_id or len(raw)!=row['byte_size']
+                    or not hmac.compare_digest(hashlib.sha256(raw).hexdigest(),row['sha256'])):
+                raise ArchiveError('Remote EML does not match the verified source')
+            db.execute("INSERT INTO gmail_restores(source_gmail_id,restored_gmail_id,restored_at,method,detail) VALUES(?,?,?,?,?)",
+                       (source_id,restored_id,now(),'INSERT','Manually reconciled; original SHA-256 verified'))
+            db.execute('DELETE FROM state WHERE key=?',(key,))
+            set_state(db,'labels_policy_dirty',1)
+            db.commit()
 
 
 def retention_armed(cfg: Config) -> bool:

@@ -383,3 +383,63 @@ def test_google_token_exchange_identity_check(monkeypatch,tmp_path):
     with pytest.raises(ArchiveError):setup.exchange_code(d,'test-code')
     monkeypatch.setattr(setup.requests,'get',lambda url,**kw:response({'emailAddress':'example@gmail.com'} if url.endswith('/profile') else {'labels':[{'id':'INBOX','name':'INBOX','type':'system'}]}))
     token,labels=setup.exchange_code(d,'test-code');assert token['refresh_token']=='test-refresh' and 'INBOX' in labels
+
+
+@pytest.mark.parametrize('which',['original','restored'])
+def test_restore_transient_404_cannot_duplicate(tmp_path,monkeypatch,which):
+    cfg=managed_config(tmp_path,monkeypatch);fake=FakeGmail()
+    monkeypatch.setattr(core,'SYNC_404_RETRY_DELAYS',(0,0))
+    assert do_sync(cfg,api_override=fake,force_full=True)==0
+    target=fake.id
+    if which=='restored':
+        fake.present=False
+        assert core.restore_message_to_gmail(cfg,fake.id,api_override=fake)[0]==0
+        target=fake.restored_id
+    reads=[]
+    get=fake.get
+    def transient(msg_id,fmt='raw'):
+        if msg_id==target and fmt=='metadata' and not reads:
+            reads.append(msg_id)
+            raise core.GmailMissing('transient')
+        return get(msg_id,fmt)
+    fake.get=transient
+    before=fake.calls_to_insert
+    assert core.restore_message_to_gmail(cfg,fake.id,api_override=fake)[0]!=0
+    assert fake.calls_to_insert==before
+
+
+def test_restore_inconclusive_history_blocks_insert(tmp_path,monkeypatch):
+    cfg=managed_config(tmp_path,monkeypatch);fake=FakeGmail()
+    monkeypatch.setattr(core,'SYNC_404_RETRY_DELAYS',(0,0))
+    assert do_sync(cfg,api_override=fake,force_full=True)==0
+    fake.present=False
+    def no_history(cursor):raise core.GmailMissing('expired')
+    fake.changes=no_history
+    assert core.restore_message_to_gmail(cfg,fake.id,api_override=fake)[0]!=0
+    assert fake.calls_to_insert==0
+
+
+def test_reconcile_requires_positive_verified_raw(tmp_path,monkeypatch):
+    cfg=managed_config(tmp_path,monkeypatch);fake=FakeGmail()
+    monkeypatch.setattr(core,'SYNC_404_RETRY_DELAYS',(0,0))
+    assert do_sync(cfg,api_override=fake,force_full=True)==0
+    fake.present=False
+    insert=fake.insert_raw
+    def ambiguous(raw):
+        insert(raw)
+        raise ArchiveError('outcome unknown')
+    fake.insert_raw=ambiguous
+    assert core.restore_message_to_gmail(cfg,fake.id,api_override=fake)[0]!=0
+    remote_id=fake.restored_id
+    key='restore_pending:'+fake.id
+    original=fake.inserted_raw
+    fake.inserted_raw=b'different EML'
+    with pytest.raises(ArchiveError):core.reconcile_gmail_restore(cfg,fake.id,remote_id,api_override=fake)
+    with contextlib.closing(connection(cfg)) as db:assert core.get_state(db,key)
+    fake.inserted_raw=original
+    core.reconcile_gmail_restore(cfg,fake.id,remote_id,api_override=fake)
+    with contextlib.closing(connection(cfg)) as db:
+        assert not core.get_state(db,key)
+        assert db.execute('SELECT restored_gmail_id FROM gmail_restores WHERE source_gmail_id=?',(fake.id,)).fetchone()[0]==remote_id
+    assert core.restore_message_to_gmail(cfg,fake.id,api_override=fake)[0]!=0
+    assert fake.calls_to_insert==1

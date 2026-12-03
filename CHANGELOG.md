@@ -7,6 +7,7 @@
 - Refuse a secondary managed configuration as an independent worker/CLI lock namespace and stop updating label preferences from read-only GET views (#32, partial).
 - Restrict account onboarding inheritance to explicit shared defaults; validate config before claiming storage (#34, partial).
 - Remove obsolete PST links and notification label, use runtime version for stylesheet cache and correct history wording (#39, partial).
+- Require repeated Gmail metadata reads plus removal history or bounded full inventory before restore; preserve uncertain INSERT state and offer positive-only reconciliation (#33, pending validation).
 - Remaining review findings and full isolated validation are pending; no previous security or distribution approval carries forward.
 
 
