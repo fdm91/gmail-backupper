@@ -56,7 +56,19 @@ done
 printf 'Candidate: %s\nRevision: %s\nUTC: %s\n' "$version" "$revision" "$(date -u +%FT%TZ)" > "$report/inventory.txt"
 git clone --depth 1 --branch develop https://github.com/fdm91github/gmail-backupper.git "$scratch/git"
 [[ "$(git -C "$scratch/git" rev-parse HEAD)" == "$revision" ]] || { echo 'Develop changed; refusing to build a different revision.' >&2; exit 1; }
-git -C "$scratch/git" archive HEAD | tar -xf - -C "$scratch/source"
+# Keep the enclosing audit directories private (umask 077), but preserve the
+# tracked source's canonical archive modes for non-root image users. GNU tar
+# otherwise applies the caller's umask when extracting as an ordinary user.
+git -C "$scratch/git" -c tar.umask=0022 archive HEAD | \
+  tar --extract --same-permissions --no-same-owner -f - -C "$scratch/source"
+if [[ "$(stat -c '%a' "$scratch")" != 700 ||
+      "$(stat -c '%a' "$report")" != 700 ||
+      "$(stat -c '%a' "$scratch/source/gmail_archive")" != 755 ||
+      "$(stat -c '%a' "$scratch/source/gmail_archive/__init__.py")" != 644 ]]; then
+  echo 'Unexpected private directory or application source permissions; refusing to build.' >&2
+  exit 1
+fi
+printf 'Private workspace and tracked application source modes: PASS\n'
 # Normal gate mode still requires the tracked, reviewed approval before building.
 # Collection mode gathers evidence for a new version and NEVER creates gate.json.
 if [[ "$mode" != --collect-only ]]; then
