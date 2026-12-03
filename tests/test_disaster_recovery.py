@@ -49,3 +49,28 @@ def test_lock_contention_and_namespace(tmp_path):
         z.writestr(item,'/etc/passwd')
     with zipfile.ZipFile(path) as z:
         with pytest.raises(ArchiveError):members(z,1024,10)
+
+
+
+def test_schema_one_previous_version_roundtrip(tmp_path):
+    # Synthetic historical manifest/catalog compatibility; exact old-image
+    # fixture verification is also required for release acceptance.
+    run_probe(tmp_path, snapshot_version='1.3.0')
+
+
+@pytest.mark.parametrize('schema,version',[(2,'1.3.0'),(1,'1.4.0'),(True,'1.3.0'),(1,[])])
+def test_unknown_snapshot_rejected_even_with_matching_digest(tmp_path,monkeypatch,schema,version):
+    import hashlib
+    from gmail_archive.disaster_recovery import json_bytes
+    result=run_probe(tmp_path)
+    monkeypatch.setenv('GB_LOCAL_ROOT',str(tmp_path/'storage'))
+    repo=Repository({'kind':'local','path':'repository'})
+    snap=tmp_path/'storage'/'repository'/'snapshots'/result['id']
+    manifest=json.loads((snap/'manifest.json').read_bytes())
+    manifest.update(schema=schema,version=version)
+    raw=json_bytes(manifest); digest=hashlib.sha256(raw).hexdigest()
+    (snap/'manifest.json').write_bytes(raw)
+    (snap/'COMPLETE.json').write_bytes(json_bytes({'schema':1,'id':result['id'],
+        'manifest_sha256':digest,'manifest_size':len(raw)}))
+    with pytest.raises(ArchiveError,match='Unsupported backup version or identity'):
+        load_manifest(repo,result['id'],digest)

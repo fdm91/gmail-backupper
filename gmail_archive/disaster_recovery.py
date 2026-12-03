@@ -40,6 +40,9 @@ from .storage import (FilesystemBackend, MAX_EML, MAX_META, MARKER, backend, mar
                       normalize_options)
 
 SCHEMA = 1
+# Schema 1 uses the same catalog and portable configuration in these releases.
+# Future schema changes require an explicit compatibility/migration path.
+SNAPSHOT_VERSIONS = frozenset(('1.3.0', '1.3.1'))
 MAX_ACCOUNTS = 64
 MAX_PARTS = 10000
 PART_BYTES = 128 * 1024**2
@@ -275,8 +278,8 @@ def load_manifest(repo,backup_id,expected_sha):
     require(complete=={'schema':SCHEMA,'id':backup_id,'manifest_sha256':expected_sha,'manifest_size':len(raw)}
             and hmac.compare_digest(hashlib.sha256(raw).hexdigest(),expected_sha),'Incomplete backup or manifest authentication mismatch')
     m=json.loads(raw)
-    require(isinstance(m,dict) and m.get('schema')==SCHEMA and m.get('application')=='gmail-backupper'
-            and m.get('version')==__version__ and m.get('id')==backup_id,'Unsupported backup version or identity')
+    require(isinstance(m,dict) and type(m.get('schema')) is int and m.get('schema')==SCHEMA and m.get('application')=='gmail-backupper'
+            and isinstance(m.get('version'),str) and m['version'] in SNAPSHOT_VERSIONS and m.get('id')==backup_id,'Unsupported backup version or identity')
     accounts=m.get('accounts');files=m.get('files')
     require(isinstance(accounts,list) and 1<=len(accounts)<=MAX_ACCOUNTS and isinstance(files,list)
             and 1<=len(files)<=MAX_PARTS+1,'Invalid backup manifest inventory')

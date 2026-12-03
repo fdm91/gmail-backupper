@@ -1,20 +1,22 @@
 # Gmail Backupper
 
+> Draft Overview for 1.3.1 — do not publish on Docker Hub until the exact release and distribution materials have been verified. The published stable version remains 1.3.0.
+
 Self-hosted, multi-account Gmail backup to verified RFC822/EML archives with a browser interface. No local image build required.
 
 ## Installation
 
-This guide targets the **1.3.0** Linux/amd64 image. Deploy only after the release, matching image digest and distribution materials are published and verified. Use the immutable version tag rather than `latest`.
+This guide targets the **1.3.1** Linux/amd64 image. Deploy only after the release, matching image digest and distribution materials are published and verified. Use the immutable version tag rather than `latest`.
 
 ```bash
-docker pull docker.io/fdm91/gmail-backupper:1.3.0
+docker pull docker.io/fdm91/gmail-backupper:1.3.1
 ```
 
 For Docker Compose, save the following as `compose.yaml` in a dedicated directory. In Portainer, create a stack using the Web editor and paste this file. For an existing installation, keep the same stack/project name, all existing volume and directory mappings, and environment.
 
 ```yaml
 x-service: &service
-  image: ${GB_IMAGE:-docker.io/fdm91/gmail-backupper:1.3.0}
+  image: ${GB_IMAGE:-docker.io/fdm91/gmail-backupper:1.3.1}
   restart: unless-stopped
   init: true
   read_only: true
@@ -49,11 +51,11 @@ volumes:
   archive:
 ```
 
-For the other storage layouts, choose the complete matching file and variables in the [installation guide for v1.3.0](https://github.com/fdm91github/gmail-backupper/blob/v1.3.0/README.md):
+For the other storage layouts, choose the complete matching file and variables in the [installation guide for v1.3.1](https://github.com/fdm91github/gmail-backupper/blob/v1.3.1/README.md):
 
-- [Existing host directory](https://github.com/fdm91github/gmail-backupper/blob/v1.3.0/compose.dockerhub.local.yaml) — set GB_ARCHIVE_PATH to the dedicated existing directory.
-- [NFS/NAS](https://github.com/fdm91github/gmail-backupper/blob/v1.3.0/compose.dockerhub.nfs.yaml) — set GB_NFS_SERVER and GB_NFS_EXPORT.
-- [Combined host directory and NFS](https://github.com/fdm91github/gmail-backupper/blob/v1.3.0/compose.dockerhub.local-nfs.yaml).
+- [Existing host directory](https://github.com/fdm91github/gmail-backupper/blob/v1.3.1/compose.dockerhub.local.yaml) — set GB_ARCHIVE_PATH to the dedicated existing directory.
+- [NFS/NAS](https://github.com/fdm91github/gmail-backupper/blob/v1.3.1/compose.dockerhub.nfs.yaml) — set GB_NFS_SERVER and GB_NFS_EXPORT.
+- [Combined host directory and NFS](https://github.com/fdm91github/gmail-backupper/blob/v1.3.1/compose.dockerhub.local-nfs.yaml).
 - SFTP and S3 use the base Compose; configure storage and private credentials in the protected setup wizard.
 
 The default bind is loopback. Use a trusted SSH tunnel or an HTTPS reverse proxy with the correct GB_PUBLIC_URL; do not expose the HTTP listener publicly.
@@ -73,15 +75,17 @@ Create a Google OAuth **Web application**, enable Gmail API and register the exa
 - Retry and reconcile transient Gmail message 404s without masking missing archive data.
 - Optional per-account Gmail Trash cleanup after X days, disabled by default. Verified local copies are permanently protected before the remote mutation; never downgrade to an older version after protection exists. Maintain independent state and archive backups.
 
+- Portable multi-account instance backup and fresh-instance recovery (EML and SQLite, no credential export); keep the manifest digest independently and validate restore in a fresh instance. The 1.3.1 candidate explicitly recognizes compatible schema-1 snapshots from 1.3.0. This release requires independent acceptance before publication.
+
 Genuine Gmail Pub/Sub push is not included; minute polling is not push.
 
 ## Security and corresponding source
 
 Use the hardened two-service Compose profile (non-root runtime, read-only root filesystem, dropped capabilities, no-new-privileges). Back up the entire private state and each configured archive before upgrades; verify the image digest and the recovery workflow. Do not assume the release is free of vulnerabilities or that a container scan assesses the host.
 
-The corresponding source and third-party open-source license/notice materials for release v1.3.0, together with the version-specific release evidence and limitations, must be published and verified in the distribution release before pushing this image:
+The corresponding source and third-party open-source license/notice materials for release v1.3.1, together with the version-specific release evidence and limitations, must be published and verified in the distribution release before pushing this image:
 
-https://github.com/fdm91github/gmail-backupper-distribution/releases/tag/v1.3.0
+https://github.com/fdm91github/gmail-backupper-distribution/releases/tag/v1.3.1
 
 Source repository and documentation: https://github.com/fdm91github/gmail-backupper
 

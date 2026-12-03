@@ -101,9 +101,13 @@ ABSENCE_PAIRS = {('CVE-2026-91094','dpkg'),('CVE-2026-16742','libsystemd0'),
                  ('CVE-2026-40558','perl-base')}
 
 
+EXACT_RELEASE_VERSIONS = frozenset(('1.2.0','1.3.0','1.3.1'))
+DR_RELEASE_VERSIONS = frozenset(('1.3.0','1.3.1'))
+
+
 def exact_candidate_policy(policy, report, revision, digest, layers):
     from image_identity import verify_identity_record
-    require(policy['version'] in ('1.2.0','1.3.0') and policy['approval']=='maintainer-approved-'+policy['version'],
+    require(policy['version'] in EXACT_RELEASE_VERSIONS and policy['approval']=='maintainer-approved-'+policy['version'],
             'Explicit version-specific maintainer approval required')
     require(isinstance(policy.get('approval_reference'),str) and policy['approval_reference'].strip(),
             'Missing maintainer approval reference')
@@ -173,6 +177,7 @@ def evaluate(policy, root, report, revision, digest, layers, now=None):
     report=Path(report)
     require(policy['schema'] in (1,2), 'Unknown policy schema')
     if policy['schema']==1:
+        require(policy['version']=='1.1.2', 'Schema 1 is restricted to historical 1.1.2')
         if policy['exceptions']:
             require(policy['version']=='1.1.2' and policy['approval']=='maintainer-approved-2026-12-01', 'Exceptions are restricted to reviewed 1.1.2')
         else:
@@ -206,7 +211,7 @@ def evaluate(policy, root, report, revision, digest, layers, now=None):
     require(sbom.get('bomFormat')=='CycloneDX' and isinstance(sbom.get('components'),list) and sbom['components'], 'SBOM missing/invalid')
     for service in ('app','worker'):
         evidence_ok(read_json(report/(service+'-evidence.json')),policy)
-    if policy['version']=='1.3.0':
+    if policy['version'] in DR_RELEASE_VERSIONS:
         require(policy['schema']==2,'Backup/restore requires exact reviewed candidate policy')
         probe=report/'backup-probe.log'
         require(probe.is_file() and set(probe.read_text().splitlines()) >= {
@@ -279,7 +284,7 @@ def evaluate(policy, root, report, revision, digest, layers, now=None):
             'config_digest':digest,'checked_at':now.isoformat(),'expires_at':policy['expires_at'],
             'raw_counts':{':'.join(k):v for k,v in sorted(counts.items())},'decisions':decisions,
             'note':'Exceptions are not fixes. Conditional decisions require the documented runtime profile. No host-runtime assurance.',
-            'evidence_sha256':{p.name:sha256(p) for p in [report/'image.json',report/'source.json',report/'db-metadata.json',report/'sbom.cdx.json',report/'app-evidence.json',report/'worker-evidence.json',report/'debian-packages.txt',report/'inventory.txt',report/'pytest.log',report/'node.log',*([report/'backup-probe.log'] if policy['version']=='1.3.0' else []),*configs]}}
+            'evidence_sha256':{p.name:sha256(p) for p in [report/'image.json',report/'source.json',report/'db-metadata.json',report/'sbom.cdx.json',report/'app-evidence.json',report/'worker-evidence.json',report/'debian-packages.txt',report/'inventory.txt',report/'pytest.log',report/'node.log',*([report/'backup-probe.log'] if policy['version'] in DR_RELEASE_VERSIONS else []),*configs]}}
 
 
 def main():
