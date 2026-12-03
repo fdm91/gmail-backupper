@@ -2,6 +2,8 @@
 
 ## 1.3.0 — release candidate; publication requires verified security gate
 
+- Refresh the independent PST reader to the hash-locked upstream libpff-python 20261030 wheel, using the existing application interpreter. Synthetic compatibility passed; the new exact-image audit, native provenance and source/notice review remain mandatory. Reject missing reader scanner coverage and obsolete Debian reader/runtime packages. (#29)
+
 - Retain the successful synthetic Unicode PST and large multi-part export checks (80 messages, two parts, 80 native attachment digests). Commit the observed NuGet dependency lock and pin the SDK image digest; require locked-mode restore with audit enabled. Classic Outlook acceptance confirmed; runtime-pack integrity, complete notices/source review and the final exact-image release gate remain mandatory. (#19)
 
 - Populate the Unicode PST Name-to-ID map with a stable application-owned `GmailMessageId` named property on every exported message. The independent libpff reader rejected the previous mail-only export at open with `missing name to id map entries data`; the new property is meaningful archive metadata and populates the GUID, entry and string streams without dummy messages. Retain the mandatory count/folder/original-MIME and metadata hash readback and Outlook acceptance. Reject missing nested MIME messages rather than dereferencing null. (#19)

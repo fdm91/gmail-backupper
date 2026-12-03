@@ -90,7 +90,8 @@ def collect(report):
     pst={}
     if identity['version']=='1.3.0':
         from pst_evidence import check_report
-        pst={'pst':check_report(report,image,source,identity['source_scope']['gmail_archive/pst_writer/packages.lock.json'])}
+        pst={'pst':check_report(report,image,source,identity['source_scope']['gmail_archive/pst_writer/packages.lock.json'],
+                                identity['source_scope']['security/pst-reader/requirements.txt'])}
     return {'status':'COLLECTED_NOT_APPROVED','version':identity['version'],
             'revision':identity['revision'],'source_tree':identity['source_tree'],
             'candidate_tag':identity['candidate_tag'],'image_id':identity['image_id'],

@@ -210,7 +210,8 @@ def evaluate(policy, root, report, revision, digest, layers, now=None):
     if policy['version']=='1.3.0':
         require(policy['schema']==2,'PST release requires exact-candidate policy')
         from pst_evidence import check_report
-        pst=check_report(report,data,source,sha256(Path(root)/'gmail_archive/pst_writer/packages.lock.json'))
+        pst=check_report(report,data,source,sha256(Path(root)/'gmail_archive/pst_writer/packages.lock.json'),
+                         sha256(Path(root)/'security/pst-reader/requirements.txt'))
         require(isinstance(policy.get('pst_review'),str) and policy['pst_review'].strip(),
                 'Missing separate PST binary provenance and distribution review')
         require(pst['evidence_sha256']==policy.get('reviewed_pst_evidence_sha256')

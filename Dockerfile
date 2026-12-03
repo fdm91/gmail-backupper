@@ -20,10 +20,13 @@ RUN apt-get update && \
 FROM base AS dependencies
 WORKDIR /build
 COPY requirements.txt requirements-runtime.lock ./
+COPY security/pst-reader/requirements.txt ./pst-reader-requirements.txt
 # The target venv has no pip; use the builder's installer to populate it.
 RUN python -m venv --without-pip /opt/venv && \
     python -m pip --python /opt/venv install --no-cache-dir -c requirements-runtime.lock -r requirements.txt && \
-    python -m pip --python /opt/venv check
+    python -m pip --isolated --python /opt/venv install --no-cache-dir --index-url https://pypi.org/simple --require-hashes --only-binary=:all: --no-deps -r pst-reader-requirements.txt && \
+    python -m pip --python /opt/venv check && \
+    /opt/venv/bin/python -I -c "import hashlib, importlib.metadata as md, pathlib, pypff; assert md.version('libpff-python') == '20261030'; assert str(pypff.get_version()) == '20261030'; assert hashlib.sha256(pathlib.Path(pypff.__file__).read_bytes()).hexdigest() == 'a959a806f11dfb1a8755683d00cbdc84f0f21d5abdd0ba225c5e8ddbf943c1f2'"
 
 # Test-only target, excluded from the final runtime image.
 FROM dependencies AS regression
@@ -59,8 +62,9 @@ CMD ["python", "-m", "gmail_archive.runtime"]
 # The build fails if the synthetic account export cannot be independently read.
 FROM app-runtime AS pst-probe-base
 USER root
-RUN apt-get update && apt-get install -y --no-install-recommends python3-pypff libicu76 && rm -rf /var/lib/apt/lists/*
+RUN apt-get update && apt-get install -y --no-install-recommends libicu76 && rm -rf /var/lib/apt/lists/*
 COPY --from=pst-build /out /opt/gb-pst
+COPY security/pst-reader/requirements.txt /opt/gb-pst/reader-requirements.txt
 USER 10001:10001
 
 # Unvalidated base exists only to diagnose synthetic readback failures without

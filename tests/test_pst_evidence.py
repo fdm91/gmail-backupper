@@ -5,7 +5,7 @@ import sys
 import pytest
 
 sys.path.insert(0,str(Path(__file__).resolve().parents[1]/'security'))
-from pst_evidence import PACKAGES, PACK, RUNTIME, scan_inventory, validate
+from pst_evidence import PACKAGES, PACK, RUNTIME, READER_PACKAGE, READER_VERSION, scan_inventory, validate
 
 
 def reports():
@@ -13,15 +13,19 @@ def reports():
     return (
         {'Results':[{'Class':'lang-pkgs','Type':'dotnet-core',
                      'Target':'opt/gb-pst/GbPstWriter.deps.json',
-                     'Packages':packages+[{'Name':PACK,'Version':RUNTIME}]}]},
+                     'Packages':packages+[{'Name':PACK,'Version':RUNTIME}]},
+                    {'Class':'lang-pkgs','Type':'python-pkg','Target':'Python',
+                     'Packages':[{'Name':READER_PACKAGE,'Version':READER_VERSION}]}]},
         {'Results':[{'Class':'lang-pkgs','Type':'nuget',
                      'Target':'gmail_archive/pst_writer/packages.lock.json',
-                     'Packages':packages.copy()}]})
+                     'Packages':packages.copy()},
+                    {'Class':'lang-pkgs','Type':'pip','Target':'security/pst-reader/requirements.txt',
+                     'Packages':[{'Name':READER_PACKAGE,'Version':READER_VERSION}]}]})
 
 def test_dotnet_scan_coverage():
     image,source=reports()
-    assert len(scan_inventory(image,source)['image'])==6
-    assert len(scan_inventory(image,source)['source'])==5
+    assert len(scan_inventory(image,source)['image'])==7
+    assert len(scan_inventory(image,source)['source'])==6
 
 @pytest.mark.parametrize('which', ['runtime','package','source','wrong_version','wrong_target'])
 def test_dotnet_scan_coverage_fails_closed(which):
@@ -37,4 +41,19 @@ def test_dotnet_scan_coverage_fails_closed(which):
     else:
         image['Results'][0]['Target']='other.deps.json'
     with pytest.raises(ValueError,match='coverage incomplete'):
+        scan_inventory(image,source)
+
+
+@pytest.mark.parametrize('which', ['image','source','version','old_debian'])
+def test_independent_reader_coverage_fails_closed(which):
+    image,source=reports()
+    if which=='image':
+        image['Results'].pop()
+    elif which=='source':
+        source['Results'].pop()
+    elif which=='version':
+        image['Results'][1]['Packages'][0]['Version']='20180714'
+    else:
+        image['Results'].append({'Class':'os-pkgs','Type':'debian','Packages':[{'Name':'python3-pypff','Version':'20180714'}]})
+    with pytest.raises(ValueError,match='reader coverage incomplete|Obsolete Debian'):
         scan_inventory(image,source)

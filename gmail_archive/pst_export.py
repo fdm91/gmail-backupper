@@ -23,7 +23,7 @@ from .pst_verify import PART_RE
 
 WRITER = Path('/opt/gb-pst/GbPstWriter')
 VALIDATED = Path('/opt/gb-pst/validated')
-READER = Path('/usr/bin/python3')
+READER = Path('/opt/venv/bin/python')
 VERIFIER = Path(__file__).with_name('pst_verify.py').resolve()
 TTL = 86400
 RESERVE = 512 * 1024 * 1024

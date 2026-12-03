@@ -34,6 +34,8 @@ def messages(folder):
 
 def verify(directory, plan, nonce, *, synthetic_diagnostics=False):
     import pypff
+    if str(pypff.get_version()) != '20261030':
+        raise ValueError('Unexpected independent PST reader version')
     def trace(message):
         if synthetic_diagnostics:
             print('PST_TRACE: '+message, file=sys.stderr, flush=True)
