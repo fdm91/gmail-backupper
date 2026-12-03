@@ -74,3 +74,15 @@ def test_unknown_snapshot_rejected_even_with_matching_digest(tmp_path,monkeypatc
         'manifest_sha256':digest,'manifest_size':len(raw)}))
     with pytest.raises(ArchiveError,match='Unsupported backup version or identity'):
         load_manifest(repo,result['id'],digest)
+
+
+def test_secondary_config_cannot_define_primary_lock_namespace(tmp_path,monkeypatch):
+    from gmail_archive.backup_lock import primary_config_path
+    from gmail_archive.runtime import managed_worker
+    primary=tmp_path/'config.json'
+    secondary=tmp_path/'accounts'/('a'*32)/'config.json'
+    assert primary_config_path(primary)==primary
+    monkeypatch.setenv('GMAIL_ARCHIVE_CONFIG',str(secondary))
+    with pytest.raises(ArchiveError):primary_config_path(secondary)
+    with pytest.raises(ArchiveError):managed_worker(secondary)
+    assert not secondary.parent.exists()

@@ -800,10 +800,10 @@
     "es": "Exclusiones",
     "fr": "Exclusions"
   },
-  "Esecuzione non presente o oltre la retention di 15 giorni": {
-    "en": "Operation not found or older than 15 days",
-    "es": "Operación no encontrada o de más de 15 días",
-    "fr": "Opération introuvable ou datant de plus de 15 jours"
+  "Esecuzione non presente o oltre la retention configurata": {
+    "en": "Operation not found or beyond the configured history retention",
+    "es": "Operación no encontrada o fuera del periodo de retención configurado",
+    "fr": "Opération introuvable ou au-delà de la durée de conservation configurée"
   },
   "Esiste già un operazione in coda o in esecuzione. La cancellazione locale non è stata accodata.": {
     "en": "An operation is already queued or running. Local deletion was not queued.",

@@ -4,6 +4,9 @@
 
 - Explicitly accept compatible schema-1 snapshots from 1.3.0 and 1.3.1; reject unknown versions and schemas (#31). Real old-image fixture acceptance remains required.
 - Apply mandatory exact-image DR evidence and schema-2 review to 1.3.1; reject historical schema-1 policies for new releases (#38).
+- Refuse a secondary managed configuration as an independent worker/CLI lock namespace and stop updating label preferences from read-only GET views (#32, partial).
+- Restrict account onboarding inheritance to explicit shared defaults; validate config before claiming storage (#34, partial).
+- Remove obsolete PST links and notification label, use runtime version for stylesheet cache and correct history wording (#39, partial).
 - Remaining review findings and full isolated validation are pending; no previous security or distribution approval carries forward.
 
 

@@ -36,7 +36,6 @@ from .core import (
     connection,
     init_db,
     load_config,
-    refresh_label_preferences,
     request_local_restore,
     set_label_enabled,
 )
@@ -629,9 +628,7 @@ def labels(request: Request):
     if not authorized(request):
         return login_redirect()
     with contextlib.closing(connection(CFG)) as db:
-        catalog = _live_catalog(db)
-        if catalog:
-            refresh_label_preferences(db, catalog)
+        # Preferences are updated by sync/setup, not by a GET request.
         counts = {str(row['label_id']): int(row['n']) for row in db.execute('''
             SELECT je.value label_id,count(*) n
             FROM messages m,json_each(m.labels_json) je
@@ -731,7 +728,7 @@ def run_detail(request: Request, run_id: int, p: int = 1):
     with contextlib.closing(connection(CFG)) as db:
         run = db.execute('SELECT * FROM runs WHERE id=?', (run_id,)).fetchone()
         if run is None:
-            return HTMLResponse(tr('Esecuzione non presente o oltre la retention di 15 giorni'), status_code=404)
+            return HTMLResponse(tr('Esecuzione non presente o oltre la retention configurata'), status_code=404)
         events = db.execute('SELECT * FROM events WHERE run_id=? ORDER BY id DESC LIMIT 200 OFFSET ?',
                             (run_id, (page_num - 1) * 200)).fetchall()
         count = db.execute('SELECT count(*) FROM events WHERE run_id=?', (run_id,)).fetchone()[0]

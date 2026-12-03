@@ -114,7 +114,14 @@ def start_add(primary: Path, form):
         require_separate_destination(primary, storage, exclude=None)
         key = uuid.uuid4().hex
         directory = account_dir(primary, key)
-        raw = json.loads(primary.read_text())
+        # Copy only explicitly shared defaults, never credential generations,
+        # restored account policy, or any other account-specific state.
+        defaults = json.loads(primary.read_text())
+        inherited = ('archive_root','web_username','web_password_hash','retention_years',
+                     'protected_labels','full_rescan_days','web_host','web_port',
+                     'archive_history_days')
+        raw = {name: defaults[name] for name in inherited if name in defaults}
+        raw.update(secure_cookie=public_origin().startswith('https://'),restore_pending=False)
         raw.update(account=email, archive_id=uuid.uuid4().hex, storage=storage,
                    db_path=str(directory / 'archive.sqlite3'), health_path=str(directory / 'health.json'),
                    oauth_client=str(directory / 'client_secret.json'), oauth_token=str(directory / 'token.json'),
@@ -146,14 +153,16 @@ def complete_add(primary: Path, draft_id, state, code, error):
         directory = account_dir(primary, draft['account_id'])
         directory.parent.mkdir(mode=0o700, exist_ok=True)
         directory.mkdir(mode=0o700, exist_ok=False)
+        # Validate before claiming a fresh destination. If later setup fails,
+        # preserve the partial account directory and marker for diagnosis.
+        staged = directory / 'config.pending.json'
+        save_json(staged, raw)
+        cfg = load_config(staged)
         # Config becomes visible to worker only after storage and database setup.
         initialize_archive(raw['storage'], raw['account'], raw['archive_id'])
         private_once(directory / 'session.key', secrets.token_urlsafe(64))
         save_json(directory / 'client_secret.json', {'web': {'client_id': draft['client_id'], 'client_secret': draft['client_secret'], 'auth_uri': AUTH_URL, 'token_uri': TOKEN_URL, 'redirect_uris': [draft['redirect_uri']]}})
         save_json(directory / 'token.json', token)
-        staged = directory / 'config.pending.json'
-        save_json(staged, raw)
-        cfg = load_config(staged)
         init_db(cfg)
         with contextlib.closing(connection(cfg)) as db:
             refresh_label_preferences(db, catalog)

@@ -63,7 +63,12 @@ def main():
     if args.command == 'worker':
         if cfg.storage is not None:
             from .runtime import managed_worker
-            managed_worker(cfg.config_source)
+            from .backup_lock import primary_config_path
+            from .setup import config_path
+            primary=primary_config_path(config_path())
+            if primary_config_path(cfg.config_source)!=primary or cfg.db_path.parent!=primary.parent:
+                raise ArchiveError('Use the primary managed configuration for CLI jobs')
+            managed_worker(primary)
         else:
             worker_forever(cfg)
         return 0
@@ -71,12 +76,12 @@ def main():
         from contextlib import ExitStack
         with ExitStack() as stack:
             if cfg.storage is not None:
-                from .backup_lock import lifetime,snapshot
+                from .backup_lock import lifetime,snapshot,primary_config_path
                 from .setup import config_path
-                primary=config_path().absolute()
+                primary=primary_config_path(config_path())
                 # Refuse an arbitrary managed secondary path that cannot be
                 # bound to the instance-wide barrier.
-                if cfg.config_source.absolute()!=primary:
+                if primary_config_path(cfg.config_source)!=primary or cfg.db_path.parent!=primary.parent:
                     raise ArchiveError('Use the primary managed configuration for CLI jobs')
                 stack.enter_context(lifetime(primary.parent));stack.enter_context(snapshot(primary.parent))
             if args.command=='sync':return do_sync(cfg, origin='manual-cli', force_full=args.full)

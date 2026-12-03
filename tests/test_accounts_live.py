@@ -296,3 +296,50 @@ def test_backup_daily_slot():
     assert due_slot(policy,dt.datetime(2026,1,1,3,29,tzinfo=dt.timezone.utc))==''
     assert due_slot(policy,dt.datetime(2026,1,1,3,30,tzinfo=dt.timezone.utc))=='2026-01-01'
     assert due_slot({**policy,'enabled':False},dt.datetime(2026,1,1,4,0,tzinfo=dt.timezone.utc))==''
+
+
+@pytest.mark.parametrize('schedule_enabled',[False,True])
+def test_add_account_after_recovery_does_not_inherit_pending(instance, schedule_enabled):
+    from gmail_archive.accounts import start_add, complete_add
+    client, path, root, exchanged = instance
+    raw=json.loads(path.read_text())
+    raw.update(restore_pending=True,restored_schedule_enabled=True,
+               restored_cleanup_days=365,schedule_enabled=False,cleanup_days=0)
+    setup.save_json(path,raw)
+    before=path.read_bytes()
+    form=add_form(client)
+    form.update(client_id='synthetic-client.apps.googleusercontent.com',
+                client_secret='synthetic-secret')
+    if schedule_enabled:form['schedule_enabled']='on'
+    expected=setup.schedule_fields(form)['schedule_enabled']
+    draft_id,url=start_add(path,form)
+    state=parse_qs(urlsplit(url).query)['state'][0]
+    key=complete_add(path,draft_id,state,'secondary',None)
+    other=account_config(path,key)
+    assert not other.restore_pending and other.cleanup_days==0
+    assert other.schedule_enabled==expected
+    actual=json.loads(other.config_source.read_text())
+    assert 'restored_schedule_enabled' not in actual and 'restored_cleanup_days' not in actual
+    assert account_config(path).restore_pending and path.read_bytes()==before
+
+
+def test_label_page_does_not_write_preferences(instance):
+    client,path,root,exchanged=instance
+    cfg=account_config(path)
+    with contextlib.closing(core.connection(cfg)) as db:
+        db.execute('UPDATE label_prefs SET updated_at=1')
+        db.commit()
+        before=[tuple(r) for r in db.execute('SELECT * FROM label_prefs ORDER BY label_id')]
+    assert client.get('/labels').status_code==200
+    with contextlib.closing(core.connection(cfg)) as db:
+        assert before==[tuple(r) for r in db.execute('SELECT * FROM label_prefs ORDER BY label_id')]
+
+
+@pytest.mark.parametrize('lang',['en','it','es','fr'])
+def test_account_page_has_no_withdrawn_pst_link(instance,lang):
+    from gmail_archive import __version__
+    client,path,root,exchanged=instance
+    add_account(client,path)
+    page=client.get('/accounts',params={'lang':lang})
+    assert page.status_code==200
+    assert '/exports/pst' not in page.text and '/static/app.css?v='+__version__ in page.text

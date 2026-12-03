@@ -6,6 +6,9 @@
 
 - Explicit schema-1 snapshot compatibility with 1.3.0; unknown formats and incompatible catalogs remain fail-closed (#31). Actual old-image recovery acceptance remains mandatory.
 - Extend the exact-candidate gate and required DR evidence to 1.3.1; no automatic transfer of risk exceptions (#38).
+- Canonical managed runtime lock namespace and read-only label view (#32, partial; crash-consistency work pending).
+- Explicit shared account defaults without inherited DR state (#34, partial).
+- Remove obsolete PST entry points and correct UI/documentation version wording (#39, partial).
 - Further corrections are tracked in #32–#39; this draft does not claim their completion.
 
 ## Upgrade and rollback

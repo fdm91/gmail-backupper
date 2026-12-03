@@ -45,7 +45,8 @@ def lan_host(authority, port):
 
 
 def create_app():
-    path=config_path();origin=public_origin()
+    from .backup_lock import primary_config_path
+    path=primary_config_path(config_path());origin=public_origin()
     canonical_host=urlsplit(origin).netloc.lower()
     auto_lan=not bool(os.environ.get('GB_PUBLIC_URL'))
     published_port=urlsplit(origin).port or 80
@@ -144,8 +145,8 @@ def create_app():
 
 
 def managed_worker(path):
-    from .backup_lock import lifetime
-    path=path.absolute();path.parent.mkdir(mode=0o700,parents=True,exist_ok=True)
+    from .backup_lock import lifetime,primary_config_path
+    path=primary_config_path(path);path.parent.mkdir(mode=0o700,parents=True,exist_ok=True)
     with lifetime(path.parent):
         worker(path)
 
@@ -159,7 +160,8 @@ def worker(path=None):
     while not stop and not path.exists():time.sleep(1)
     if stop:return
     cfg=load_config(path)
-    if cfg.storage is None:raise ArchiveError('Managed configuration required')
+    if cfg.storage is None or cfg.db_path.parent!=path.parent:
+        raise ArchiveError('Primary managed configuration required')
     from .worker import worker_forever
     with exclusive(path.parent/'worker-instance.lock'):
         worker_forever(cfg)
