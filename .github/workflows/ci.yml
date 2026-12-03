@@ -28,7 +28,7 @@ jobs:
       - name: Account web regression (offline synthetic accounts)
         run: |
           python -m pip install -c requirements-runtime.lock -r requirements-dev.txt
-          python -m pytest -q -p no:cacheprovider tests/test_accounts_live.py tests/test_label_actions.py
+          python -m pytest -q -p no:cacheprovider tests/test_accounts_live.py tests/test_label_actions.py tests/test_disaster_recovery.py
       - run: node tests/live.test.js
       - name: Gate boundary
         run: echo 'Policy regression only. The real release-security check requires the exact image audit on the designated build host.'

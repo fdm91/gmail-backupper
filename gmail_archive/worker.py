@@ -151,6 +151,8 @@ def recover_interrupted(db):
 
 def execute_job(cfg, reason: str, job_id: int | None = None) -> tuple[int, int | None]:
     """Eseguo un singolo job persistente e restituisco rc/run_id per la coda."""
+    if cfg.restore_pending:
+        raise ArchiveError('Reauthorize the restored Google account first')
     # A legacy development request must never fall through to a Gmail sync.
     if reason == 'pst-export':
         raise ArchiveError('Obsolete export request')
@@ -235,6 +237,9 @@ def worker_forever(cfg):
             for key in keys:
                 try:
                     current = account_config(primary, key) if managed else cfg
+                    if current.restore_pending:
+                        # Keep recovered historical state intact while offline.
+                        continue
                     if current.db_path not in recovered:
                         init_db(current)
                         with contextlib.closing(connection(current)) as db:
@@ -256,6 +261,12 @@ def worker_forever(cfg):
                     active.append(current)
                 except (OSError, sqlite3.Error, ArchiveError, ValueError, KeyError) as error:
                     print(f'Account configuration unavailable ({type(error).__name__})', flush=True)
+            if managed and not STOP:
+                try:
+                    from .backup_policy import tick
+                    tick(primary)
+                except (OSError, sqlite3.Error, ArchiveError, ValueError, KeyError, TypeError) as error:
+                    print(f'Backup scheduling unavailable ({type(error).__name__})', flush=True)
             # One worker, one job at a time; each account has its own queue and lock.
             for current in active:
                 if STOP:
@@ -273,4 +284,9 @@ def worker_forever(cfg):
 
 
 def run():
-    worker_forever(load_config())
+    cfg=load_config()
+    if cfg.storage is not None:
+        from .runtime import managed_worker
+        managed_worker(cfg.config_source)
+    else:
+        worker_forever(cfg)

@@ -86,6 +86,7 @@ class Config:
     schedule_monthday: int = 1
     config_source: Path | None = field(default=None, repr=False)
     cleanup_days: int = 0  # managed opt-in only; zero disables remote cleanup
+    restore_pending: bool = False  # offline restored archive until same-account OAuth renewal
 
 
 def load_config(config_file: str | Path | None = None) -> Config:
@@ -136,7 +137,13 @@ def load_config(config_file: str | Path | None = None) -> Config:
         schedule_enabled=c.get("schedule_enabled", True) is True,
         schedule_mode=schedule_mode, schedule_weekday=schedule_weekday, schedule_monthday=schedule_monthday,
         config_source=path, cleanup_days=cleanup_days,
+        archive_history_days=int(c.get('archive_history_days',15)),
+        restore_pending=c.get('restore_pending') is True,
     )
+    if cfg.restore_pending and (cfg.schedule_enabled or cfg.cleanup_days or cfg.enable_retention):
+        raise ArchiveError('Restored account must remain paused until OAuth renewal')
+    if not 1 <= cfg.archive_history_days <= 36500:
+        raise ArchiveError('Invalid archive history retention')
     if cfg.retention_years != 2 or not 1 <= cfg.max_trash_per_run <= 2000:
         raise ArchiveError('Retenzione ammessa: 2 anni; max_trash_per_run 1..2000')
     if not re.fullmatch(r'(?:[01]\d|2[0-3]):[0-5]\d', cfg.run_at):
@@ -774,6 +781,8 @@ class GmailAPI:
             # Resolve the current generation only after taking the token lock.
             if cfg.storage is not None and cfg.config_source is not None:
                 cfg = load_config(cfg.config_source)
+            if cfg.restore_pending:
+                raise ArchiveError('Reauthorize the restored Google account first')
             if not cfg.oauth_token.is_file():
                 raise ArchiveError('Token OAuth assente')
             creds = Credentials.from_authorized_user_file(str(cfg.oauth_token), scopes=[GMAIL_SCOPE])
@@ -1395,6 +1404,8 @@ def prune_old(db: sqlite3.Connection, cfg: Config, store: Storage, api: GmailAPI
 
 def do_sync(cfg: Config, *, origin: str = 'manual', api_override=None, force_full: bool = False) -> int:
     """Eseguo sync + eventuale retention. Un errore impedisce l'intero prune successivo."""
+    if cfg.restore_pending:
+        raise ArchiveError('Reauthorize the restored Google account first')
     init_db(cfg)
     lock = cfg.db_path.parent / 'gmail-sync.lock'
     with lock.open('a+') as lock_file:
@@ -1404,6 +1415,8 @@ def do_sync(cfg: Config, *, origin: str = 'manual', api_override=None, force_ful
             raise ArchiveError('Un altro job Gmail è già in esecuzione') from e
         if cfg.storage is not None and cfg.config_source is not None:
             cfg = load_config(cfg.config_source)
+        if cfg.restore_pending:
+            raise ArchiveError('Reauthorize the restored Google account first')
         with contextlib.closing(connection(cfg)) as db:
             last_full = int(get_state(db, 'last_full', '0'))
             cursor = get_state(db, 'history_id', '')

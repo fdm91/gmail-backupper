@@ -1,4 +1,5 @@
 """Container entry point: setup before dashboard/worker, no privileged mounts."""
+import contextlib
 import importlib
 import ipaddress
 import os
@@ -124,11 +125,33 @@ def create_app():
                 message = {**message, 'headers': updated}
             await send(message)
         return await dashboard(scope,receive,account_send)
-    return app
+    async def guarded(scope,receive,send):
+        # Setup restore takes the exclusive barrier itself. All other web
+        # mutations and the lazy dashboard initialization use a shared barrier.
+        if scope['type']=='http':
+            route=scope['path']
+            restore=route=='/setup/restore' and scope['method']=='POST'
+            if not restore and (scope['method'] not in ('GET','HEAD') or route=='/setup/oauth/callback' or (dashboard is None and path.exists())):
+                from .backup_lock import snapshot
+                from starlette.responses import PlainTextResponse
+                with contextlib.ExitStack() as stack:
+                    try:stack.enter_context(snapshot(path.parent.absolute()))
+                    except ArchiveError:
+                        return await PlainTextResponse('Backup/restore in progress; retry later',409,headers={'Retry-After':'30','Cache-Control':'no-store'})(scope,receive,send)
+                    return await app(scope,receive,send)
+        return await app(scope,receive,send)
+    return guarded
 
 
-def worker():
-    path=config_path();os.environ['GMAIL_ARCHIVE_CONFIG']=str(path)
+def managed_worker(path):
+    from .backup_lock import lifetime
+    path=path.absolute();path.parent.mkdir(mode=0o700,parents=True,exist_ok=True)
+    with lifetime(path.parent):
+        worker(path)
+
+
+def worker(path=None):
+    path=path or config_path();os.environ['GMAIL_ARCHIVE_CONFIG']=str(path)
     stop=False
     def shutdown(*_):
         nonlocal stop;stop=True
@@ -143,7 +166,10 @@ def worker():
 
 
 if __name__=='__main__':
-    if len(sys.argv)>1 and sys.argv[1]=='worker':worker()
+    if len(sys.argv)>1 and sys.argv[1]=='worker':managed_worker(config_path())
     else:
         import uvicorn
-        uvicorn.run(create_app(),host='0.0.0.0',port=8766,access_log=False,server_header=False,proxy_headers=False)
+        from .backup_lock import lifetime
+        path=config_path().absolute();path.parent.mkdir(mode=0o700,parents=True,exist_ok=True)
+        with lifetime(path.parent):
+            uvicorn.run(create_app(),host='0.0.0.0',port=8766,access_log=False,server_header=False,proxy_headers=False)

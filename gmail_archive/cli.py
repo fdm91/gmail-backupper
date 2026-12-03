@@ -60,13 +60,27 @@ def main():
         write_atomic(cfg.oauth_token, creds.to_json().encode(), mode=0o600)
         print('OAuth OK: token salvato localmente; non condividerlo.')
         return 0
-    if args.command == 'sync':
-        return do_sync(cfg, origin='manual-cli', force_full=args.full)
-    if args.command == 'audit':
-        return verify_archive(cfg, origin='manual-cli-audit')
     if args.command == 'worker':
-        worker_forever(cfg)
+        if cfg.storage is not None:
+            from .runtime import managed_worker
+            managed_worker(cfg.config_source)
+        else:
+            worker_forever(cfg)
         return 0
+    if args.command in ('sync','audit'):
+        from contextlib import ExitStack
+        with ExitStack() as stack:
+            if cfg.storage is not None:
+                from .backup_lock import lifetime,snapshot
+                from .setup import config_path
+                primary=config_path().absolute()
+                # Refuse an arbitrary managed secondary path that cannot be
+                # bound to the instance-wide barrier.
+                if cfg.config_source.absolute()!=primary:
+                    raise ArchiveError('Use the primary managed configuration for CLI jobs')
+                stack.enter_context(lifetime(primary.parent));stack.enter_context(snapshot(primary.parent))
+            if args.command=='sync':return do_sync(cfg, origin='manual-cli', force_full=args.full)
+            return verify_archive(cfg, origin='manual-cli-audit')
     return 2
 
 

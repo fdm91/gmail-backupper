@@ -222,7 +222,13 @@ async def security_headers(request: Request, call_next):
             return HTMLResponse(tr('Account non disponibile. Controllare la configurazione.'), status_code=503, headers={'Cache-Control': 'no-store'})
     try:
         with locale_context(request):
-            response = await call_next(request)
+            route=request.url.path
+            if (INITIAL_CFG.storage is not None and CFG.restore_pending and request.method=='POST'
+                    and (route in ('/sync','/settings','/settings/cleanup','/labels','/messages')
+                         or route.startswith('/labels/') or route.startswith('/messages/'))):
+                response=HTMLResponse(tr('Riconfigura OAuth prima di modificare gli archivi ripristinati.'),409)
+            else:
+                response = await call_next(request)
             locale_cookie(request, response, INITIAL_CFG.secure_cookie)
     finally:
         if config_token is not None:
@@ -294,7 +300,8 @@ def page(request: Request, template: str, **items):
             pass
     return TEMPLATES.TemplateResponse(request, template, {'csrf': csrf(request), 'account': CFG.account,
         'account_prefix': '/a/' + key if key else '', 'root_csrf': request.session['csrf'], 'managed': INITIAL_CFG.storage is not None,
-        'version': __version__, 'is_authenticated': authenticated, 'failures': failures, **items})
+        'version': __version__, 'is_authenticated': authenticated, 'failures': failures,
+        'restore_pending': CFG.restore_pending, **items})
 
 
 def login_redirect():
@@ -702,7 +709,7 @@ def dismiss_notification(request: Request, token: str = Form(...), kind: str = F
         return bad_request()
     # The outer account router adds the current account prefix to this redirect.
     # Never trust a browser-supplied host, query, account prefix or arbitrary URL.
-    if not re.fullmatch(r'/(?:runs(?:/[0-9]+)?|messages(?:/[a-zA-Z0-9_-]{4,128})?|labels(?:/[a-zA-Z0-9_-]{4,128}/disable)?|settings|accounts|security)?', return_to):
+    if not re.fullmatch(r'/(?:runs(?:/[0-9]+)?|messages(?:/[a-zA-Z0-9_-]{4,128})?|labels(?:/[a-zA-Z0-9_-]{4,128}/disable)?|settings|accounts|security|backups)?', return_to):
         return_to = '/runs'
     return RedirectResponse(return_to + '?notifications=open', status_code=303)
 
@@ -1085,3 +1092,38 @@ async def account_add(request: Request):
     request.session.pop('oauth_account_id',None)
     request.session['account_add_draft']=draft
     return RedirectResponse(url,303)
+
+
+@app.get('/backups', response_class=HTMLResponse)
+def backups_page(request:Request):
+    if not authorized(request):return login_redirect()
+    if INITIAL_CFG.storage is None:return bad_request()
+    from .backup_policy import public_policy,status
+    try:
+        return page(request,'backups.html',backup_policy=public_policy(INITIAL_CFG.config_source),
+                    backup_status=status(INITIAL_CFG.config_source))
+    except (ArchiveError,OSError,ValueError,TypeError,KeyError):
+        return HTMLResponse(tr('Configurazione backup non valida.'),503)
+
+
+@app.post('/backups/settings')
+async def backups_settings(request:Request):
+    if not authorized(request) or INITIAL_CFG.storage is None:return bad_request()
+    form=await request.form()
+    if not validate_csrf(request,str(form.get('token',''))):return bad_request()
+    from .backup_policy import save_policy
+    from starlette.concurrency import run_in_threadpool
+    try:await run_in_threadpool(save_policy,INITIAL_CFG.config_source,form)
+    except (ArchiveError,OSError,ValueError,TypeError,KeyError,ImportError):
+        return RedirectResponse('/backups?error=1',303)
+    return RedirectResponse('/backups?saved=1',303)
+
+
+@app.post('/backups/run')
+def backups_run(request:Request,token:str=Form(...)):
+    if not authorized(request) or INITIAL_CFG.storage is None or not validate_csrf(request,token):return bad_request()
+    from .backup_policy import queue_backup
+    try:queue_backup(INITIAL_CFG.config_source)
+    except (ArchiveError,OSError,ValueError,TypeError,KeyError):
+        return RedirectResponse('/backups?error=1',303)
+    return RedirectResponse('/backups',303)

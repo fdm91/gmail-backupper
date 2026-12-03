@@ -1,0 +1,26 @@
+{% extends 'base.html' %}
+{% from 'storage_fields.html' import storage_fields %}
+{% block title %}{{ tr('Ripristino di emergenza') }}{% endblock %}
+{% block content %}
+<div class="headline"><div><h1>{{ tr('Ripristino di emergenza') }}</h1><p>{{ tr('Ripristina tutti gli account da uno snapshot completato, senza collegarti a Gmail.') }}</p></div></div>
+{% if error %}<div class="alert danger" role="alert">{{ error|tr }}</div>{% endif %}
+<section class="panel setup-panel">
+  <div class="danger-zone"><strong>{{ tr('Usa solo una nuova istanza e destinazioni vuote.') }}</strong><p>{{ tr('Nessun archivio esistente viene sovrascritto. Se il ripristino fallisce, conserva le destinazioni parziali e usa nuovi percorsi per riprovare.') }}</p></div>
+  <form method="post" action="/setup/restore" class="setup-form">
+    <input type="hidden" name="token" value="{{csrf}}">
+    <h2>{{ tr('Storage del backup') }}</h2>
+    {{ storage_fields({'path':'instance-backups'}, 'password', 'source_') }}
+    <label>{{ tr('ID del backup') }}<input name="backup_id" required maxlength="49" placeholder="20261203T040000Z-..." autocomplete="off"></label>
+    <label>{{ tr('SHA-256 del manifest conservato separatamente') }}<input name="manifest_sha256" required minlength="64" maxlength="64" pattern="[0-9a-f]{64}" autocomplete="off"></label>
+    <h2>{{ tr('Nuovo storage degli archivi') }}</h2>
+    <p>{{ tr('Verrà creata una directory o un prefisso separato per ciascun account, sotto il percorso scelto.') }}</p>
+    {{ storage_fields({'path':'restored-archives'}, 'password', 'target_') }}
+    <label>{{ tr('Nuova password amministratore') }}<input name="new_password" type="password" required minlength="12" maxlength="256" autocomplete="new-password"></label>
+    <label>{{ tr('Conferma password') }}<input name="repeat_password" type="password" required minlength="12" maxlength="256" autocomplete="new-password"></label>
+    <label class="setup-check"><input name="confirm_fresh" type="checkbox" value="1" required>{{ tr('Confermo di ripristinare in una nuova istanza e su archivi vuoti.') }}</label>
+    <p class="muted">{{ tr('Le email saranno subito consultabili. OAuth e MFA devono essere riconfigurati; sincronizzazione e pulizia Gmail restano sospese. Non chiudere questa pagina durante il ripristino.') }}</p>
+    <button class="btn primary" type="submit">{{ tr('Verifica e ripristina') }}</button>
+    <a class="btn" href="/setup">{{ tr('Annulla') }}</a>
+  </form>
+</section>
+{% endblock %}

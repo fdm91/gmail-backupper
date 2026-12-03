@@ -169,6 +169,10 @@ def _activate(cfg, draft, token):
                           'auth_uri': AUTH_URL, 'token_uri': TOKEN_URL,
                           'redirect_uris': [draft['redirect_uri']]}}
     updated = dict(raw, oauth_client=str(client), oauth_token=str(access))
+    if cfg.restore_pending:
+        # Same-account OAuth has already been verified. Do not silently resume
+        # old schedules or destructive Gmail cleanup after a disaster.
+        updated['restore_pending'] = False
     try:
         save_json(client, new_client)
         save_json(access, token)

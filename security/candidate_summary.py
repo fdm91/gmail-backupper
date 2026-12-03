@@ -83,6 +83,14 @@ def collect(report):
     sbom = gate.read_json(report/'sbom.cdx.json')
     gate.require(sbom.get('bomFormat')=='CycloneDX' and sbom.get('components'), 'Missing SBOM')
     inv = (report/'inventory.txt').read_text()
+    backup_probe_sha256 = None
+    if identity['version']=='1.3.0':
+        probe=report/'backup-probe.log'
+        gate.require(probe.is_file() and set(probe.read_text().splitlines()) >= {
+            'PST_DEPENDENCIES_ABSENT',
+            'DR_PROBE_OK accounts=2 messages=4 original_eml=verified protected=verified'},'Missing exact-image backup/restore evidence')
+        gate.require('Exact-image portable disaster recovery: PASS' in inv,'Missing DR inventory evidence')
+        backup_probe_sha256=gate.sha256(probe)
     gate.require('Isolated app and worker smoke: PASS' in inv
                  and 'Full Python and JavaScript regressions: PASS' in inv, 'Missing test completion evidence')
     gate.require((report/'pytest.log').stat().st_size>0 and (report/'node.log').stat().st_size>0,
@@ -90,6 +98,7 @@ def collect(report):
     return {'status':'COLLECTED_NOT_APPROVED','version':identity['version'],
             'revision':identity['revision'],'source_tree':identity['source_tree'],
             'candidate_tag':identity['candidate_tag'],'image_id':identity['image_id'],
+            'backup_probe_sha256':backup_probe_sha256,
             'config_digest':digest,'manifest_digest':archive['manifest_digest'],
             'scan_fresh_until_utc':deadline.isoformat(),
             'scanner_version':image['Trivy']['Version'],

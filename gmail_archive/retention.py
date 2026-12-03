@@ -20,6 +20,8 @@ def save_cleanup_policy(cfg, enabled: str, days: str, batch: str, confirm: str):
     path = cfg.config_source
     with exclusive(cfg.db_path.parent / 'gmail-sync.lock'):
         current = load_config(path)
+        if current.restore_pending:
+            raise ArchiveError('Reauthorize restored Google account first')
         if current.account != cfg.account or current.archive_id != cfg.archive_id or current.storage is None:
             raise ArchiveError('Account changed')
         with contextlib.closing(connection(current)) as db:
