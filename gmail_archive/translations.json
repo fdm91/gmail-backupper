@@ -2446,5 +2446,100 @@
     "en": "Files expired or unavailable.",
     "es": "Archivos caducados o no disponibles.",
     "fr": "Fichiers expirés ou indisponibles."
+  },
+  "Backup e ripristino": {
+    "en": "Backup & restore",
+    "es": "Copia y restauración",
+    "fr": "Sauvegarde et restauration"
+  },
+  "Ripristino di emergenza": {
+    "en": "Disaster recovery",
+    "es": "Recuperación ante desastres",
+    "fr": "Reprise après sinistre"
+  },
+  "Un backup locale non protegge dalla perdita del server o del disco.": {
+    "en": "A local backup does not protect against loss of the server or disk.",
+    "es": "Una copia local no protege frente a la pérdida del servidor o disco.",
+    "fr": "Une sauvegarde locale ne protège pas contre la perte du serveur ou du disque."
+  },
+  "Comprendo i limiti del backup locale (obbligatorio solo per Locale).": {
+    "en": "I understand the limits of local backups (required for Local).",
+    "es": "Comprendo los límites de la copia local (obligatorio para Local).",
+    "fr": "Je comprends les limites des sauvegardes locales (obligatoire en mode local)."
+  },
+  "Abilita backup giornaliero automatico": {
+    "en": "Enable automatic daily backup",
+    "es": "Activar copia diaria automática",
+    "fr": "Activer la sauvegarde quotidienne automatique"
+  },
+  "Configurazione backup salvata.": {
+    "en": "Backup configuration saved.",
+    "es": "Configuración de copia guardada.",
+    "fr": "Configuration de sauvegarde enregistrée."
+  },
+  "Stato del backup": {
+    "en": "Backup status",
+    "es": "Estado de la copia",
+    "fr": "État de la sauvegarde"
+  },
+  "Avvia backup completo": {
+    "en": "Run full backup",
+    "es": "Iniciar copia completa",
+    "fr": "Lancer une sauvegarde complète"
+  },
+  "Storage del backup": {
+    "en": "Backup storage",
+    "es": "Almacenamiento de copias",
+    "fr": "Stockage de sauvegarde"
+  },
+  "ID del backup": {
+    "en": "Backup ID",
+    "es": "ID de la copia",
+    "fr": "ID de sauvegarde"
+  },
+  "SHA-256 del manifest conservato separatamente": {
+    "en": "Separately retained manifest SHA-256",
+    "es": "SHA-256 del manifiesto guardado por separado",
+    "fr": "SHA-256 du manifeste conservé séparément"
+  },
+  "Nuovo storage degli archivi": {
+    "en": "New archive storage",
+    "es": "Nuevo almacenamiento de archivos",
+    "fr": "Nouveau stockage des archives"
+  },
+  "Nuova password amministratore": {
+    "en": "New administrator password",
+    "es": "Nueva contraseña de administrador",
+    "fr": "Nouveau mot de passe administrateur"
+  },
+  "Verifica e ripristina": {
+    "en": "Verify and restore",
+    "es": "Verificar y restaurar",
+    "fr": "Vérifier et restaurer"
+  },
+  "Usa solo una nuova istanza e destinazioni vuote.": {
+    "en": "Use only a new instance and empty destinations.",
+    "es": "Utiliza solo una instancia nueva y destinos vacíos.",
+    "fr": "Utilisez uniquement une nouvelle instance et des destinations vides."
+  },
+  "Confermo di ripristinare in una nuova istanza e su archivi vuoti.": {
+    "en": "I confirm restoration into a new instance and empty archives.",
+    "es": "Confirmo la restauración en una instancia nueva y archivos vacíos.",
+    "fr": "Je confirme la restauration vers une nouvelle instance et des archives vides."
+  },
+  "Archivio ripristinato: consulta le email offline. Riconfigura OAuth nelle Impostazioni prima di riattivare la sincronizzazione.": {
+    "en": "Restored archive: browse mail offline. Reconfigure OAuth in Settings before resuming synchronization.",
+    "es": "Archivo restaurado: consulta el correo sin conexión. Reconfigura OAuth en Ajustes antes de reanudar la sincronización.",
+    "fr": "Archive restaurée : consultez les messages hors ligne. Reconfigurez OAuth dans les paramètres avant de reprendre la synchronisation."
+  },
+  "Riconfigura OAuth prima di modificare gli archivi ripristinati.": {
+    "en": "Reconfigure OAuth before modifying restored archives.",
+    "es": "Reconfigura OAuth antes de modificar los archivos restaurados.",
+    "fr": "Reconfigurez OAuth avant de modifier les archives restaurées."
+  },
+  "Hai già un backup completo? Ripristina la tua istanza prima di configurare Google.": {
+    "en": "Already have a complete backup? Restore your instance before configuring Google.",
+    "es": "¿Ya tienes una copia completa? Restaura tu instancia antes de configurar Google.",
+    "fr": "Vous avez déjà une sauvegarde complète ? Restaurez votre instance avant de configurer Google."
   }
 }

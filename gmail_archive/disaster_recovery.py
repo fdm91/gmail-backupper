@@ -36,7 +36,7 @@ from .backup_transport import (BACKUP_ID, HEX, MAX_ASSET, MAX_MANIFEST,
 from .core import (ArchiveError, ID_RE, Storage, init_db, load_config,
                    set_state, write_atomic)
 from .setup import config_path, password_hash, public_origin, save_json, storage_public
-from .storage import (MAX_EML, MAX_META, MARKER, backend, marker_bytes,
+from .storage import (FilesystemBackend, MAX_EML, MAX_META, MARKER, backend, marker_bytes,
                       normalize_options)
 
 SCHEMA = 1
@@ -385,6 +385,16 @@ def restored_config(portable_config,state,key,options,admin_hash):
             'secure_cookie':public_origin().startswith('https://'),'web_password_hash':admin_hash,'storage':options}
 
 
+def durable_archive_entry(b,key):
+    if isinstance(b,FilesystemBackend):
+        p=b._path(key)
+        for directory in (p.parent,*p.parent.parents):
+            fd=os.open(directory,os.O_RDONLY|os.O_DIRECTORY|os.O_NOFOLLOW)
+            try:os.fsync(fd)
+            finally:os.close(fd)
+            if directory==b.base:break
+
+
 def walk_messages(repo,manifest,work,catalogs,*,destinations=None):
     """Validate complete coverage and exact EML hashes with disk-backed seen set.
     Second pass writes only to already initialized fresh archive namespaces.
@@ -419,6 +429,7 @@ def walk_messages(repo,manifest,work,catalogs,*,destinations=None):
                         if destinations is not None:
                             b=destinations[key];obj,meta=archive_keys(msg)
                             b.put(obj,raw,exclusive=True);b.put(meta,side,exclusive=True)
+                            durable_archive_entry(b,obj);durable_archive_entry(b,meta)
                             checked_pair(row,b.get(obj,MAX_EML),b.get(meta,MAX_META))
                         counts[key]+=1
                 seen.commit()
@@ -477,7 +488,8 @@ def restore(primary,options,backup_id,expected_sha,targets,*,new_admin_password)
         # leaves an unactivated partial destination for administrator inspection.
         for k,b in dest.items():
             marker=marker_bytes(configs[k].account,configs[k].archive_id)
-            b.put(MARKER,marker,exclusive=True);require(b.get(MARKER,MAX_META)==marker,'Archive marker readback failed')
+            b.put(MARKER,marker,exclusive=True);durable_archive_entry(b,MARKER)
+            require(b.get(MARKER,MAX_META)==marker,'Archive marker readback failed')
         require(walk_messages(repo,manifest,work,catalogs,destinations=dest)==counts,'Restore coverage mismatch')
         for k,b in dest.items():
             require(b.get(MARKER,MAX_META)==marker_bytes(configs[k].account,configs[k].archive_id),'Restored archive identity changed')
