@@ -1,5 +1,7 @@
 # Changelog
 
+> **1.3.0 scope change (#30):** Withdraw the unreleased PST implementation and all associated runtime/build dependencies. Replace it with portable full-instance EML + SQLite backup and recovery. Earlier PST entries below are historical development notes, not shipped features. Release gate remains blocked pending implementation and review.
+
 ## 1.3.0 — release candidate; publication requires verified security gate
 
 - Refresh the independent PST reader to the hash-locked upstream libpff-python 20261030 wheel, using the existing application interpreter. Synthetic compatibility passed; the new exact-image audit, native provenance and source/notice review remain mandatory. Reject missing reader scanner coverage and obsolete Debian reader/runtime packages. (#29)

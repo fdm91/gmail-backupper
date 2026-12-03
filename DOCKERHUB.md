@@ -72,7 +72,6 @@ Create a Google OAuth **Web application**, enable Gmail API and register the exa
 - Dismiss individual/all notifications per account without deleting operation history.
 - Retry and reconcile transient Gmail message 404s without masking missing archive data.
 - Optional per-account Gmail Trash cleanup after X days, disabled by default. Verified local copies are permanently protected before the remote mutation; never downgrade to an older version after protection exists. Maintain independent state and archive backups.
-- Genuine Unicode PST export of all locally archived, verifiable messages, including protected and remote-absent mail. Each item retains the original MIME and Gmail metadata. Large mailboxes yield multiple standalone PST files; download every part. The state volume must have sufficient space; exports serialize worker jobs and expire after 24 hours.
 
 Genuine Gmail Pub/Sub push is not included; minute polling is not push.
 

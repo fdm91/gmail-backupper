@@ -702,7 +702,7 @@ def dismiss_notification(request: Request, token: str = Form(...), kind: str = F
         return bad_request()
     # The outer account router adds the current account prefix to this redirect.
     # Never trust a browser-supplied host, query, account prefix or arbitrary URL.
-    if not re.fullmatch(r'/(?:runs(?:/[0-9]+)?|messages(?:/[a-zA-Z0-9_-]{4,128})?|labels(?:/[a-zA-Z0-9_-]{4,128}/disable)?|settings|accounts|security|exports/pst)?', return_to):
+    if not re.fullmatch(r'/(?:runs(?:/[0-9]+)?|messages(?:/[a-zA-Z0-9_-]{4,128})?|labels(?:/[a-zA-Z0-9_-]{4,128}/disable)?|settings|accounts|security)?', return_to):
         return_to = '/runs'
     return RedirectResponse(return_to + '?notifications=open', status_code=303)
 
@@ -1085,52 +1085,3 @@ async def account_add(request: Request):
     request.session.pop('oauth_account_id',None)
     request.session['account_add_draft']=draft
     return RedirectResponse(url,303)
-
-
-@app.get('/exports/pst',response_class=HTMLResponse)
-def pst_exports(request:Request):
-    if not authorized(request) or CFG.storage is None:
-        return bad_request()
-    from .pst_export import available, export_jobs
-    return page(request,'pst_exports.html',exports=export_jobs(CFG),pst_available=available())
-
-
-@app.post('/exports/pst')
-def pst_export_start(request:Request,token:str=Form(...)):
-    if not authorized(request) or CFG.storage is None or not validate_csrf(request,token):
-        return bad_request()
-    from .pst_export import available
-    if not available():
-        return RedirectResponse('/exports/pst?error=engine',303)
-    created,_=request_sync(CFG,'pst-export')
-    return RedirectResponse('/exports/pst?queued=1' if created else '/exports/pst?error=busy',303)
-
-
-@app.get('/exports/pst/{job_id}/{name}')
-def pst_export_download(request:Request,job_id:int,name:str):
-    if not authorized(request) or CFG.storage is None:
-        return bad_request()
-    from .pst_export import download_path
-    from starlette.responses import StreamingResponse
-    from starlette.background import BackgroundTask
-    try:
-        path,entry=download_path(CFG,job_id,name)
-        # Open before returning: an expiry cleanup can unlink the name without
-        # invalidating an already-open Linux download descriptor.
-        stream=os.fdopen(os.open(path,os.O_RDONLY|os.O_NOFOLLOW),'rb')
-        if os.fstat(stream.fileno()).st_size!=entry['size']:
-            stream.close()
-            raise ArchiveError('Export changed')
-    except (ArchiveError,OSError,ValueError):
-        return HTMLResponse('Export not available',404)
-    def chunks():
-        try:
-            while block:=stream.read(1024*1024):
-                yield block
-        finally:
-            stream.close()
-    safe_account=re.sub(r'[^A-Za-z0-9._-]','_',CFG.account)
-    download_name=f'gmail-{safe_account}-{job_id}-{name}'
-    return StreamingResponse(chunks(),media_type='application/vnd.ms-outlook',
-        headers={'Content-Disposition':f'attachment; filename="{download_name}"','Content-Length':str(entry['size'])},
-        background=BackgroundTask(stream.close))

@@ -151,12 +151,9 @@ def recover_interrupted(db):
 
 def execute_job(cfg, reason: str, job_id: int | None = None) -> tuple[int, int | None]:
     """Eseguo un singolo job persistente e restituisco rc/run_id per la coda."""
+    # A legacy development request must never fall through to a Gmail sync.
     if reason == 'pst-export':
-        if job_id is None:
-            raise ArchiveError('PST export job has no request ID')
-        from .pst_export import execute_export
-        execute_export(cfg,job_id)
-        return 0,None
+        raise ArchiveError('Obsolete export request')
     if reason.startswith('local-delete:'):
         msg_id = reason.split(':', 1)[1]
         delete_local_message(cfg, msg_id)
@@ -250,8 +247,6 @@ def worker_forever(cfg):
                         maybe_schedule(db, current)
                         if time.monotonic() - maintenance.get(current.db_path, -3600) > 3600:
                             prune_logs(db, current.archive_history_days)
-                            from .pst_export import reap_exports
-                            reap_exports(current)
                             if managed:
                                 from .oauth_renewal import discard_expired_renewal
                                 discard_expired_renewal(current)

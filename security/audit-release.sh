@@ -178,20 +178,6 @@ for service in app worker; do
   docker exec -i "$cid" python - < "$scratch/source/security/runtime_evidence.py" > "$report/$service-evidence.json"
 done
 docker exec "$app" dpkg-query -W -f='${Package} ${Version}\n' > "$report/debian-packages.txt"
-if [[ "$version" == 1.3.0 ]]; then
-  for service in app worker; do
-    if [[ "$service" == app ]]; then cid=$app; else cid=$worker; fi
-    docker exec -i "$cid" python - < "$scratch/source/security/pst_evidence.py" > "$report/pst-$service-evidence.json"
-  done
-  cmp "$report/pst-app-evidence.json" "$report/pst-worker-evidence.json"
-  # Re-run the real independent readback on the final candidate bytes with no
-  # live mounts. The probe's own space check requires a larger temporary FS.
-  docker run --rm --pull=never --network none --read-only --cap-drop=ALL --security-opt=no-new-privileges:true \
-    --cpus=1 --memory=2g --tmpfs /tmp:rw,nosuid,nodev,noexec,size=1024m,mode=1777 \
-    --entrypoint python "$image" -m gmail_archive.pst_probe 2>&1 | tee "$report/pst-probe.log"
-  grep -Fxq 'PST_PROBE_OK messages=3 parts=1 unicode=true independent_mime_sha256=true' "$report/pst-probe.log"
-  printf 'Exact candidate PST readback: PASS\n' | tee -a "$report/inventory.txt"
-fi
 printf 'Isolated app and worker smoke: PASS\n' | tee -a "$report/inventory.txt"
 docker rm -f "$worker" "$app" >/dev/null; worker= app=
 docker volume rm "$archive" "$state" >/dev/null; archive= state=

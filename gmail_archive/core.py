@@ -223,13 +223,6 @@ def init_db(cfg: Config) -> None:
                 reason TEXT NOT NULL, state TEXT NOT NULL DEFAULT 'QUEUED',
                 run_id INTEGER
             );
-            CREATE TABLE IF NOT EXISTS pst_exports (
-                job_id INTEGER PRIMARY KEY,
-                created_at INTEGER NOT NULL,
-                expires_at INTEGER NOT NULL,
-                message_count INTEGER NOT NULL,
-                files_json TEXT NOT NULL
-            );
             CREATE TABLE IF NOT EXISTS notification_dismissals (
                 kind TEXT NOT NULL CHECK(kind IN ('run','request')),
                 failure_id INTEGER NOT NULL,

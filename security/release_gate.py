@@ -206,18 +206,9 @@ def evaluate(policy, root, report, revision, digest, layers, now=None):
     require(sbom.get('bomFormat')=='CycloneDX' and isinstance(sbom.get('components'),list) and sbom['components'], 'SBOM missing/invalid')
     for service in ('app','worker'):
         evidence_ok(read_json(report/(service+'-evidence.json')),policy)
-    pst_files=[]
-    if policy['version']=='1.3.0':
-        require(policy['schema']==2,'PST release requires exact-candidate policy')
-        from pst_evidence import check_report
-        pst=check_report(report,data,source,sha256(Path(root)/'gmail_archive/pst_writer/packages.lock.json'),
-                         sha256(Path(root)/'security/pst-reader/requirements.txt'))
-        require(isinstance(policy.get('pst_review'),str) and policy['pst_review'].strip(),
-                'Missing separate PST binary provenance and distribution review')
-        require(pst['evidence_sha256']==policy.get('reviewed_pst_evidence_sha256')
-                and pst['scan_inventory']==policy.get('reviewed_pst_scan_inventory'),
-                'PST evidence or scan inventory changed; new review required')
-        pst_files=[report/'pst-app-evidence.json',report/'pst-worker-evidence.json',report/'pst-probe.log']
+    # 1.3.0 is intentionally blocked until the replacement backup/restore
+    # exact-image evidence gate is implemented and reviewed.
+    require(policy['version']!='1.3.0','Backup/restore release evidence gate pending')
     configs=sorted(report.glob('compose-*.json'))
     expected_configs={'compose-base.json','compose-image.json','compose-nfs.json','compose-local.json','compose-combined.json','compose-image-combined.json'}
     if tuple(map(int,policy['version'].split('.'))) >= (1,2,0):
@@ -278,7 +269,7 @@ def evaluate(policy, root, report, revision, digest, layers, now=None):
             'config_digest':digest,'checked_at':now.isoformat(),'expires_at':policy['expires_at'],
             'raw_counts':{':'.join(k):v for k,v in sorted(counts.items())},'decisions':decisions,
             'note':'Exceptions are not fixes. Conditional decisions require the documented runtime profile. No host-runtime assurance.',
-            'evidence_sha256':{p.name:sha256(p) for p in [report/'image.json',report/'source.json',report/'db-metadata.json',report/'sbom.cdx.json',report/'app-evidence.json',report/'worker-evidence.json',report/'debian-packages.txt',report/'inventory.txt',report/'pytest.log',report/'node.log',*configs,*pst_files]}}
+            'evidence_sha256':{p.name:sha256(p) for p in [report/'image.json',report/'source.json',report/'db-metadata.json',report/'sbom.cdx.json',report/'app-evidence.json',report/'worker-evidence.json',report/'debian-packages.txt',report/'inventory.txt',report/'pytest.log',report/'node.log',*configs]}}
 
 
 def main():

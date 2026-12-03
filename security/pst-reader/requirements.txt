@@ -1,3 +1,0 @@
-# Exact CPython 3.13 linux/amd64 wheel tested in the synthetic PST probe.
-# Binary-only installation with --require-hashes; no sdist fallback.
-libpff-python==20261030 --hash=sha256:697d12582c4c963a9e2c8c7789ef59a8a5ff8dd4ef7ddbd3fa5717512d9ec51a
