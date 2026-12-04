@@ -535,3 +535,23 @@ def test_request_body_mismatch_rejected_before_oauth(instance):
     assert response.status_code==413
     assert path.read_bytes()==old and not list(account_ids(path))
     assert not (path.parent/'account-add.pending.json').exists()
+
+
+def test_dashboard_distinguishes_operation_states(instance):
+    client,path,root,exchanged=instance
+    cfg=account_config(path)
+    with contextlib.closing(core.connection(cfg)) as db:
+        sync=core.start_run(db,'manual','FULL')
+        core.finish_run(db,sync,'FAILED','synthetic sync failure')
+        audit=core.start_run(db,'manual','AUDIT')
+        core.finish_run(db,audit,'SUCCESS','synthetic audit success')
+        restore=core.start_run(db,'manual','RESTORE')
+        core.finish_run(db,restore,'FAILED','synthetic restore failure')
+        health=core.health_data(db,cfg)
+    assert health['sync_state']=='FAILED' and health['audit_state']=='SUCCESS'
+    assert health['restore_state']=='FAILED' and health['backup_state']=='IDLE'
+    page=client.get('/?lang=en')
+    assert page.status_code==200 and 'data-live="operation-states"' in page.text
+    for label in ('Gmail synchronization','Instance backup'):
+        assert label in page.text
+    assert 'automatic deletion is not available' not in page.text.lower()

@@ -414,6 +414,19 @@ def health_data(db: sqlite3.Connection, cfg: Config) -> dict:
            AND NOT EXISTS (SELECT 1 FROM json_each(messages.labels_json) WHERE value IN ({placeholders}))
            AND NOT EXISTS (SELECT 1 FROM gmail_restores r WHERE r.restored_gmail_id=messages.gmail_id)""",
            (cutoff,*exclusions)).fetchone()[0])
+    backup_state='MISSING'
+    if cfg.storage is not None and cfg.config_source is not None:
+        try:
+            from .backup_policy import status
+            source=cfg.config_source
+            primary=source.parent.parent.parent/'config.json' if source.parent.parent.name=='accounts' else source
+            backup_state=status(primary)['state']
+        except (ArchiveError,OSError,ValueError,TypeError,KeyError):
+            backup_state='UNKNOWN'
+    full_cycles=int(get_state(db,'full_verified_cycles','0'))
+    cleanup_ready=bool(configured and full_cycles>=2 and not journal_pending and
+                       (cfg.storage is None or get_state(db,'cleanup_verification_days')==str(cfg.cleanup_days))
+                       and 0<int(get_state(db,'last_full','0'))>=now()-8*86400)
     state = 'FAILED' if journal_pending else health_run['state'] if health_run else 'MISSING'
     last_ok = int(get_state(db, 'last_success', '0'))
     return {
@@ -430,6 +443,9 @@ def health_data(db: sqlite3.Connection, cfg: Config) -> dict:
         'sync_state': latest_sync['state'] if latest_sync else 'MISSING',
         'audit_state': latest_audit['state'] if latest_audit else 'MISSING',
         'restore_state': latest_restore['state'] if latest_restore else 'MISSING',
+        'backup_state':backup_state,
+        'cleanup_ready':cleanup_ready,
+        'cleanup_full_cycles':full_cycles if configured else 0,
         'archive_intent_pending': journal_pending,
         'detail': ('Archive recovery required' if journal_pending else
                    health_run['detail'] if health_run else 'Non esistono sincronizzazioni')[:160]

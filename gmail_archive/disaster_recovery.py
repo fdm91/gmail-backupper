@@ -163,15 +163,19 @@ def portable(cfg):
 
 
 def checked_pair(row,raw,side):
-    require(0<len(raw)<=MAX_EML and len(side)<=MAX_META,'Invalid EML or metadata size')
-    sha=hashlib.sha256(raw).hexdigest(); info=json.loads(side)
+    checked_pair_digest(row,hashlib.sha256(raw).hexdigest(),len(raw),side)
+
+
+def checked_pair_digest(row,sha,size,side):
+    require(0<size<=MAX_EML and len(side)<=MAX_META,'Invalid EML or metadata size')
+    info=json.loads(side)
     labels=json.loads(row['labels_json'])
     require(isinstance(info,dict) and info.get('schema')==2
             and isinstance(info.get('label_ids'),list) and isinstance(labels,list)
             and all(isinstance(x,str) for x in labels+info['label_ids'])
-            and row['byte_size']==len(raw) and row['sha256']==sha
+            and row['byte_size']==size and row['sha256']==sha
             and info.get('id')==row['gmail_id'] and info.get('sha256')==sha
-            and info.get('size')==len(raw) and sorted(info['label_ids'])==sorted(labels),
+            and info.get('size')==size and sorted(info['label_ids'])==sorted(labels),
             'EML, metadata and catalog do not agree')
     require(row['retention_protected_at'] is None or (row['local_deleted']==0 and row['sync_excluded']==0
             and row['retention_labels_json'] is not None),'Invalid protected message state')
@@ -274,16 +278,19 @@ def backup(primary,options,*,allow_local=False,part_bytes=PART_BYTES,backup_id=N
                         msg=row['gmail_id']
                         require(0<=row['byte_size']<=MAX_EML,'Catalogued EML exceeds backup limit')
                         free(work,row['byte_size']+MAX_META+1024**2)
-                        # One verified read of the original EML and exact sidecar.
-                        raw,side=store.read_verified_pair(row)
-                        checked_pair(row,raw,side)
-                        cost=len(raw)+len(side)
+                        # Preserve the exact sidecar. Stream the original EML
+                        # into the private ZIP; a failed check aborts before upload.
+                        side=store.read_verified_sidecar(row)
+                        checked_pair_digest(row,row['sha256'],row['byte_size'],side)
+                        cost=row['byte_size']+len(side)
                         if z is not None and (size+cost>part_bytes or entries>=MAX_MESSAGES_PER_PART):flush()
                         if z is None:
                             number+=1;require(number<=MAX_PARTS,'Backup has too many ZIP parts')
                             part=work/f'messages-{number:06d}.zip';z=write_zip(part)
                         free(work,cost+1024**2)
-                        z.writestr(f'accounts/{key}/eml/{msg}.eml',raw)
+                        with z.open(f'accounts/{key}/eml/{msg}.eml','w') as destination:
+                            sha,actual_size=store.copy_verified_eml(row,destination,sidecar=side)
+                        checked_pair_digest(row,sha,actual_size,side)
                         z.writestr(f'accounts/{key}/metadata/{msg}.json',side)
                         size+=cost;entries+=1
                     store.check_readonly()

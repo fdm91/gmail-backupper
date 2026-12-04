@@ -13,7 +13,7 @@ import json
 import uuid
 
 from .core import ArchiveError, ID_RE, connection, set_state
-from .storage import MAX_EML, MAX_META, digest
+from .storage import MAX_EML, MAX_META
 
 PREFIX='archive_intent:'
 CATALOG_FIELDS=('gmail_id','thread_id','internal_ms','byte_size','sha256','labels_json',
@@ -91,7 +91,7 @@ def begin(db,store,msg_id,operation,after,*,mode='upsert',metadata=None):
         if operation=='save' and has_obj:
             # Never replace different bytes, including a changed draft or an
             # orphan from an older release. Keep them for explicit recovery.
-            if digest(store.backend.get(obj,MAX_EML))!=(target['sha256'],target['byte_size']):
+            if store.backend.hash(obj,MAX_EML)!=(target['sha256'],target['byte_size']):
                 raise ArchiveError('Existing EML differs; preserved for manual recovery')
         if operation=='save' and has_side and (before is None or not store.verified(before)):
             if old_meta!=metadata:
@@ -171,7 +171,7 @@ def reconcile(db,cfg):
         else:
             target=intent['after'] if intent['mode']=='upsert' else {**before,**intent['after']}
             expected=intent['metadata'].encode('utf-8')
-            exact_eml=has_obj and digest(store.backend.get(obj,MAX_EML))==(target['sha256'],target['byte_size'])
+            exact_eml=has_obj and store.backend.hash(obj,MAX_EML)==(target['sha256'],target['byte_size'])
             if exact_eml and current_meta==expected and store.verified(target,read_only=True):
                 _apply(db,intent)
             elif exact_eml and not has_side and operation=='save':

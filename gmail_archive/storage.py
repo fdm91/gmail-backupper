@@ -31,11 +31,40 @@ def key_ok(key):
     return key
 
 
+READ_CHUNK = 1024 * 1024
+
+
+def digest_stream(stream, limit, destination=None):
+    """Hash and optionally copy a complete object using bounded reads."""
+    h = hashlib.sha256()
+    size = 0
+    while True:
+        data = stream.read(min(READ_CHUNK, limit - size + 1))
+        if not data:
+            break
+        size += len(data)
+        if size > limit:
+            raise ArchiveError('Archive object exceeds maximum size')
+        h.update(data)
+        if destination is not None:
+            destination.write(data)
+    return h.hexdigest(), size
+
+
 def read_bounded(stream, limit):
-    data = stream.read(limit + 1)
-    if len(data) > limit:
-        raise ArchiveError('Archive object exceeds maximum size')
-    return data
+    with io.BytesIO() as data:
+        digest_stream(stream,limit,data)
+        return data.getvalue()
+
+
+class ReadableBackend:
+    def get(self, key, limit):
+        with self.reader(key, limit) as source:
+            return read_bounded(source,limit)
+
+    def hash(self, key, limit, destination=None):
+        with self.reader(key,limit) as source:
+            return digest_stream(source,limit,destination)
 
 
 def clean_rel(value, *, allow_empty=False):
@@ -64,7 +93,7 @@ def digest(data):
     return hashlib.sha256(data).hexdigest(), len(data)
 
 
-class FilesystemBackend:
+class FilesystemBackend(ReadableBackend):
     def __init__(self, base: Path, subdir: str, *, nfs=False, key_validator=key_ok):
         self.key_validator = key_validator
         self.base, self.subdir, self.nfs = base, clean_rel(subdir), nfs
@@ -91,13 +120,17 @@ class FilesystemBackend:
         ensure_safe_dir(self.base, self.root)
         return not any(self.root.iterdir())
 
-    def get(self, key, limit):
+    @contextlib.contextmanager
+    def reader(self, key, limit):
         p = self._path(key)
         fd = os.open(p, os.O_RDONLY | os.O_NOFOLLOW | os.O_NONBLOCK)
         with os.fdopen(fd, 'rb') as f:
-            if not stat.S_ISREG(os.fstat(f.fileno()).st_mode):
+            info=os.fstat(f.fileno())
+            if not stat.S_ISREG(info.st_mode):
                 raise ArchiveError('Archive object is not a regular file')
-            return read_bounded(f, limit)
+            if info.st_size>limit:
+                raise ArchiveError('Archive object exceeds maximum size')
+            yield f
 
     def exists(self, key):
         try:
@@ -126,7 +159,7 @@ class FilesystemBackend:
         p.unlink()
 
 
-class SFTPBackend:
+class SFTPBackend(ReadableBackend):
     def __init__(self, options, *, key_validator=key_ok):
         self.key_validator = key_validator
         self.options = options
@@ -236,10 +269,14 @@ class SFTPBackend:
             self._dir(sftp, self.root, True)
             return not sftp.listdir(self.root)
 
-    def get(self, key, limit):
+    @contextlib.contextmanager
+    def reader(self, key, limit):
         with self._session() as sftp:
-            with sftp.open(self._file(sftp, key), 'rb') as f:
-                return read_bounded(f, limit)
+            path=self._file(sftp,key)
+            if sftp.lstat(path).st_size>limit:
+                raise ArchiveError('Archive object exceeds maximum size')
+            with sftp.open(path,'rb') as f:
+                yield f
 
     def exists(self, key):
         with self._session() as sftp:
@@ -277,7 +314,7 @@ class SFTPBackend:
                 pass
 
 
-class S3Backend:
+class S3Backend(ReadableBackend):
     def __init__(self, options, *, key_validator=key_ok):
         self.key_validator = key_validator
         import boto3
@@ -311,12 +348,13 @@ class S3Backend:
     def prepare(self):
         return not self._call('list_objects_v2', Prefix=self.prefix, MaxKeys=1).get('Contents')
 
-    def get(self, key, limit):
+    @contextlib.contextmanager
+    def reader(self, key, limit):
         result = self._call('get_object', Key=self._key(key))
         with contextlib.closing(result['Body']) as f:
             if int(result.get('ContentLength', 0)) > limit:
                 raise ArchiveError('Archive object exceeds maximum size')
-            return read_bounded(f, limit)
+            yield f
 
     def exists(self, key):
         try:
@@ -457,17 +495,36 @@ class ManagedStorage:
         raw = self.backend.get(obj,MAX_EML)
         sha, size = digest(raw)
         original_side = self.backend.get(side,MAX_META)
-        metadata = json.loads(original_side)
+        self._verify_pair(row,sha,size,original_side)
+        return raw,original_side
+
+    @staticmethod
+    def _verify_pair(row,sha,size,side):
+        metadata = json.loads(side)
         if not isinstance(metadata,dict) or not isinstance(metadata.get('label_ids'),list):
             raise ArchiveError('Invalid archive metadata')
         if (not hmac.compare_digest(sha,row['sha256']) or size!=row['byte_size'] or metadata.get('id')!=row['gmail_id'] or
             metadata.get('sha256')!=sha or metadata.get('size')!=size or sorted(metadata.get('label_ids',[]))!=sorted(json.loads(row['labels_json']))):
             raise ArchiveError('Integrit\u00e0 EML locale non verificata')
-        return raw,original_side
+
+    def read_verified_sidecar(self,row):
+        self.check_readonly()
+        _,side=self._keys(row['gmail_id'])
+        original=self.backend.get(side,MAX_META)
+        self._verify_pair(row,row['sha256'],row['byte_size'],original)
+        return original
+
+    def copy_verified_eml(self,row,destination=None,*,sidecar=None):
+        self.check_readonly()
+        obj,_=self._keys(row['gmail_id'])
+        side=sidecar if sidecar is not None else self.read_verified_sidecar(row)
+        sha,size=self.backend.hash(obj,MAX_EML,destination)
+        self._verify_pair(row,sha,size,side)
+        return sha,size
 
     def verified(self,row,labels=None,*,read_only=False):
         try:
-            self.read_verified(row,read_only=read_only)
+            self.copy_verified_eml(row)
             return True
         except (ArchiveError,OSError,ValueError,TypeError,KeyError):
             return False
@@ -500,11 +557,11 @@ class ManagedStorage:
         from .archive_journal import require_intent
         require_intent(self.cfg,msg['id'],'save')
         if self.backend.exists(obj):
-            if digest(self.backend.get(obj,MAX_EML))!=digest(raw):
+            if self.backend.hash(obj,MAX_EML)!=digest(raw):
                 raise ArchiveError('Existing EML differs; preserved for manual recovery')
         else:
             self.backend.put(obj,raw,exclusive=True)
-        if digest(self.backend.get(obj,MAX_EML))!=digest(raw):
+        if self.backend.hash(obj,MAX_EML)!=digest(raw):
             raise ArchiveError('Archive EML readback failed')
         self.backend.put(side,json.dumps(meta,ensure_ascii=False).encode())
         if not self.verified({'gmail_id':msg['id'],'sha256':meta['sha256'],'byte_size':meta['size'],'labels_json':json.dumps(meta['label_ids'])}):
@@ -513,21 +570,21 @@ class ManagedStorage:
 
     def relabel(self,row,labels_new,catalog,previous_catalog=None):
         self.check()
-        self.read_verified(row)
+        self.copy_verified_eml(row)
         _,side=self._keys(row['gmail_id'])
         from .archive_journal import require_intent
         require_intent(self.cfg,row['gmail_id'],'relabel')
         data=self.intended_relabel(row,labels_new,catalog)
         self.backend.put(side,data)
         expected=dict(row);expected['labels_json']=json.dumps(sorted(set(labels_new)))
-        self.read_verified(expected)
+        self.copy_verified_eml(expected)
 
     def delete_local(self,row):
         require_local_mutation(self.cfg, str(row['gmail_id']))
         self.check()
         if int(row['local_deleted']):
             return 0
-        self.read_verified(row)
+        self.copy_verified_eml(row)
         obj,side=self._keys(row['gmail_id'])
         from .archive_journal import require_intent
         require_intent(self.cfg,row['gmail_id'],'delete')

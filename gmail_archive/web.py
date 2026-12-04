@@ -34,6 +34,7 @@ from .core import (
     GmailAPI,
     gmail_restore_presence,
     get_state,
+    health_data,
     Storage,
     connection,
     init_db,
@@ -67,7 +68,7 @@ configure_templates(TEMPLATES)
 TEMPLATES.env.filters['fmtdate'] = lambda n: datetime.fromtimestamp(int(n), ZoneInfo(CFG.timezone)).strftime('%d/%m/%Y %H:%M:%S') if n else '—'
 TEMPLATES.env.filters.update(
     mode_label=lambda s: tr({'FULL':'Completo','INCREMENTAL':'Incrementale','AUDIT':'Verifica integrità','RESTORE':'Ripristino'}.get(s,s)),
-    state_label=lambda s: tr({'SUCCESS':'Completato','FAILED':'Fallito','RUNNING':'In esecuzione','QUEUED':'In coda','DONE':'Completato','SUCCESS_WARN':'Completato con avvisi'}.get(s,s)),
+    state_label=lambda s: tr({'SUCCESS':'Completato','FAILED':'Fallito','RUNNING':'In esecuzione','QUEUED':'In coda','DONE':'Completato','SUCCESS_WARN':'Completato con avvisi','MISSING':'Mai eseguito','IDLE':'Inattivo','UNKNOWN':'Non verificabile'}.get(s,s)),
     origin_label=lambda s: tr({'manual-web':'Manuale','manual-web-full':'Manuale','manual-audit':'Manuale','scheduled':'Pianificato','manual':'Manuale'}.get(s,s)),
     level_label=lambda s: tr({'INFO':'Informazione','WARNING':'Avviso','ERROR':'Errore'}.get(s,s)),
 )
@@ -720,8 +721,9 @@ def dashboard(request: Request):
           FROM messages''').fetchone()
         queued = db.execute("SELECT count(*) FROM requests WHERE state IN ('QUEUED','RUNNING')").fetchone()[0]
         errors = db.execute("SELECT * FROM events WHERE level IN ('ERROR','WARNING') ORDER BY id DESC LIMIT 6").fetchall()
-    return page(request, 'dashboard.html', recent=recent, metrics=m, errors=errors,
-                queued=queued, retention=bool(CFG.enable_retention or CFG.cleanup_days), storage=(CFG.storage['kind'].upper() if CFG.storage else CFG.archive_root))
+        health=health_data(db,CFG)
+    return page(request, 'dashboard.html', recent=recent, metrics=m, errors=errors,health=health,
+                queued=queued, retention=bool(health['retention_enabled']), storage=(CFG.storage['kind'].upper() if CFG.storage else CFG.archive_root))
 
 
 @app.post('/sync')

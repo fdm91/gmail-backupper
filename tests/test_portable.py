@@ -536,3 +536,38 @@ def test_health_cleanup_off_and_restore_does_not_hide_sync_failure(tmp_path,monk
         assert health['sync_state']=='FAILED'
         assert health['restore_state']=='SUCCESS'
         assert health['pending_retention']==0
+
+
+def test_streaming_archive_verification_and_backup(tmp_path,monkeypatch):
+    from gmail_archive import disaster_recovery
+    import io
+    cfg=managed_config(tmp_path,monkeypatch)
+    fake=FakeGmail(payload=b'From: sender@example.net\\r\\nSubject: streaming\\r\\n\\r\\n'+b'x'*(3*1024*1024))
+    assert do_sync(cfg,api_override=fake,force_full=True)==0
+    row=row_for(cfg,fake.id)
+    store=Storage(cfg)
+    # Verification and ZIP copy must use the streaming object API, not get().
+    original=storage.FilesystemBackend.get
+    def no_eml_get(self,key,limit):
+        assert not key.endswith('.eml')
+        return original(self,key,limit)
+    monkeypatch.setattr(storage.FilesystemBackend,'get',no_eml_get)
+    assert store.verified(row)
+    with io.BytesIO() as out:
+        assert store.copy_verified_eml(row,out)==(hashlib.sha256(fake.raw).hexdigest(),len(fake.raw))
+        assert out.getvalue()==fake.raw
+    assert verify_archive(cfg)==0
+
+
+def test_streaming_digest_rejects_excess_and_short_reads():
+    import io
+    class ShortRead(io.BytesIO):
+        def read(self,n):
+            assert 0<n<=storage.READ_CHUNK
+            return super().read(min(n,17))
+    payload=b'x'*100
+    with io.BytesIO() as out:
+        assert storage.digest_stream(ShortRead(payload),100,out)==(hashlib.sha256(payload).hexdigest(),100)
+        assert out.getvalue()==payload
+    with pytest.raises(ArchiveError):
+        storage.digest_stream(ShortRead(payload),99)

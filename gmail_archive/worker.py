@@ -258,13 +258,13 @@ def worker_forever(cfg):
                             from .setup import exclusive
                             with exclusive(current.db_path.parent/'gmail-sync.lock'):
                                 init_db(current)
-                            with exclusive(current.db_path.parent/'gmail-sync.lock'),contextlib.closing(connection(current)) as db:
-                                recover_interrupted(db)
-                                if managed:
-                                    from . import archive_journal as journal
-                                    try:journal.reconcile(db,current)
-                                    finally:publish_health(db,current)
-                                else:publish_health(db,current)
+                                with contextlib.closing(connection(current)) as db:
+                                    recover_interrupted(db)
+                                    if managed:
+                                        from . import archive_journal as journal
+                                        try:journal.reconcile(db,current)
+                                        finally:publish_health(db,current)
+                                    else:publish_health(db,current)
                             if not managed:
                                 reconcile_disabled_label_requests(current)
                             recovered.add(current.db_path)
