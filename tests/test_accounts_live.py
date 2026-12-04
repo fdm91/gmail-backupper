@@ -478,3 +478,18 @@ def test_gui_mime_budgets_and_attachment_selection(instance, monkeypatch):
     assert rendered.count(image) == 1
     assert 'position:' not in rendered and 'background:' not in rendered
     assert 'width:100%' in rendered and 'font-size:12px' in rendered
+
+
+def test_missing_reusable_oauth_client_requires_explicit_credentials(instance):
+    from gmail_archive.accounts import start_add
+    client, path, root, exchanged = instance
+    before=path.read_bytes()
+    account_config(path).oauth_client.unlink()
+    with pytest.raises((core.ArchiveError,OSError,ValueError,KeyError)):
+        start_add(path,add_form(client))
+    form=add_form(client)
+    form.update(client_id='synthetic-client.apps.googleusercontent.com',client_secret='synthetic-secret')
+    draft,url=start_add(path,form)
+    assert draft and url.startswith(setup.AUTH_URL)
+    assert path.read_bytes()==before
+    assert not list(account_ids(path)) and not (root/'second').exists()

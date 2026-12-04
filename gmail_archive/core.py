@@ -55,6 +55,26 @@ class SyncReadMissing(GmailMissing):
 SYNC_404_RETRY_DELAYS = (1, 3)
 
 
+def gmail_history_number(value):
+    if not isinstance(value, str) or not re.fullmatch(r'[0-9]{1,40}', value) or int(value) <= 0:
+        raise ArchiveError('Invalid Gmail history boundary')
+    return int(value)
+
+
+def read_gmail_history(api, cursor, *, minimum_end=None):
+    """Validate the observation before using a history cursor or deletion proof."""
+    start = gmail_history_number(cursor)
+    changed, deleted, end = api.changes(cursor)
+    boundary = gmail_history_number(end)
+    if boundary < start or (minimum_end is not None and boundary < minimum_end):
+        raise ArchiveError('Gmail history boundary moved backwards')
+    if not isinstance(changed, set) or not isinstance(deleted, set):
+        raise ArchiveError('Invalid Gmail history ID sets')
+    if changed & deleted or any(not isinstance(i,str) or not ID_RE.fullmatch(i) for i in changed | deleted):
+        raise ArchiveError('Ambiguous Gmail history IDs')
+    return changed, deleted, end
+
+
 @dataclass(frozen=True)
 class Config:
     account: str
@@ -852,9 +872,18 @@ class GmailAPI:
             if token:
                 params['pageToken'] = token
             response = self.req('GET', '/messages', params=params)
-            for message in response.get('messages', []):
-                yield str(message['id'])
+            messages = response.get('messages', [])
+            if (not isinstance(messages, list) or
+                    ('messages' not in response and response.get('resultSizeEstimate') != 0)):
+                raise ArchiveError('Incomplete Gmail message inventory response')
+            for message in messages:
+                msg_id = message.get('id') if isinstance(message, dict) else None
+                if not isinstance(msg_id, str) or not ID_RE.fullmatch(msg_id):
+                    raise ArchiveError('Invalid Gmail inventory ID')
+                yield msg_id
             token = response.get('nextPageToken')
+            if token is not None and not isinstance(token, str):
+                raise ArchiveError('Invalid Gmail inventory page token')
             if not token:
                 break
             if token in seen_tokens:
@@ -865,12 +894,17 @@ class GmailAPI:
         token = None
         changed, deleted = set(), set()
         history_id = cursor
+        seen_tokens = set()
+        gmail_history_number(cursor)
         while True:
             params = {'startHistoryId': cursor, 'maxResults': 500}
             if token:
                 params['pageToken'] = token
             response = self.req('GET', '/history', params=params)
-            history_id = str(response.get('historyId', history_id))
+            new_history = response.get('historyId')
+            if gmail_history_number(new_history) < gmail_history_number(history_id):
+                raise ArchiveError('Gmail history boundary moved backwards')
+            history_id = new_history
             for h in response.get('history', []):
                 for key in ('messagesAdded', 'labelsAdded', 'labelsRemoved'):
                     for entry in h.get(key, []):
@@ -880,8 +914,13 @@ class GmailAPI:
                     if entry.get('message', {}).get('id'):
                         deleted.add(entry['message']['id'])
             token = response.get('nextPageToken')
+            if token is not None and not isinstance(token, str):
+                raise ArchiveError('Invalid Gmail history page token')
             if not token:
                 break
+            if token in seen_tokens:
+                raise ArchiveError('Gmail repeated a history page token')
+            seen_tokens.add(token)
         return changed - deleted, deleted, history_id
 
     def get(self, msg_id: str, fmt: str = 'raw') -> dict:
@@ -956,16 +995,12 @@ def gmail_restore_presence(api, account, candidates, *, history_cursor=''):
             except GmailMissing:continue
             return present(candidate,doc)
         return None
-    def history_number(value):
-        if not isinstance(value,str) or not re.fullmatch(r'[0-9]{1,40}',value) or int(value)<=0:
-            raise ArchiveError('Invalid Gmail history boundary')
-        return int(value)
     try:
         profile=api.profile()
         if profile.get('emailAddress','').lower()!=account.lower():
             raise ArchiveError('Gmail OAuth account mismatch')
-        baseline=str(profile['historyId'])
-        boundary=history_number(baseline)
+        baseline=profile['historyId']
+        boundary=gmail_history_number(baseline)
         result=read_known_ids()
         if result:return result
         for delay in SYNC_404_RETRY_DELAYS:
@@ -975,10 +1010,9 @@ def gmail_restore_presence(api, account, candidates, *, history_cursor=''):
         known=set(ids)
         if history_cursor:
             try:
-                if history_number(history_cursor)<=boundary:
-                    changed,deleted,end=api.changes(history_cursor)
-                    if (history_number(str(end))>=boundary and known<=set(deleted)
-                            and not known.intersection(changed)):
+                if gmail_history_number(history_cursor)<=boundary:
+                    changed,deleted,end=read_gmail_history(api,history_cursor,minimum_end=boundary)
+                    if known<=deleted:
                         return read_known_ids() or {'state':'missing'}
             except GmailMissing:
                 # The older cursor may have expired. A fresh complete inventory
@@ -991,8 +1025,8 @@ def gmail_restore_presence(api, account, candidates, *, history_cursor=''):
                 raise ArchiveError('Gmail presence inventory exceeded its budget')
         if time.monotonic()-start>RESTORE_INVENTORY_SECONDS:
             raise ArchiveError('Gmail presence inventory exceeded its budget')
-        changed,deleted,end=api.changes(baseline)
-        if history_number(str(end))<boundary or known.intersection(changed):
+        changed,deleted,end=read_gmail_history(api,baseline,minimum_end=boundary)
+        if known.intersection(changed):
             raise ArchiveError('Gmail presence changed during inventory')
         return read_known_ids() or {'state':'missing'}
     except (ArchiveError,OSError,ValueError,TypeError,KeyError):
@@ -1338,6 +1372,8 @@ def restore_message_to_gmail(cfg: Config, source_msg_id: str, *, api_override=No
     """Ripristino Gmail da copia locale verificata, ammesso solo se il messaggio è assente da Gmail."""
     if not ID_RE.fullmatch(source_msg_id):
         raise ArchiveError('ID Gmail non valido')
+    if cfg.restore_pending:
+        raise ArchiveError('Reauthorize the restored Google account first')
     init_db(cfg)
     lock = cfg.db_path.parent / 'gmail-sync.lock'
     with lock.open('a+') as lock_file:
@@ -1347,7 +1383,9 @@ def restore_message_to_gmail(cfg: Config, source_msg_id: str, *, api_override=No
             raise ArchiveError('Sync o audit in corso: ripristino Gmail bloccato') from e
         if cfg.storage is not None and cfg.config_source is not None:
             cfg = load_config(cfg.config_source)
-        with contextlib.closing(connection(cfg)) as db:
+        if cfg.restore_pending:
+            raise ArchiveError('Reauthorize the restored Google account first')
+        with contextlib.closing(connection(cfg)) as db, contextlib.ExitStack() as jobs:
             run_id = start_run(db, 'manual-web-restore', 'RESTORE')
             publish_health(db, cfg)
             try:
@@ -1360,9 +1398,8 @@ def restore_message_to_gmail(cfg: Config, source_msg_id: str, *, api_override=No
                 if int(row['local_deleted']) != 0 or int(row['sync_excluded']) != 0:
                     raise ArchiveError('Copia EML locale non disponibile per il ripristino')
                 store = Storage(cfg)
+                jobs.enter_context(store.job_scope())
                 store.check()
-                if not store.verified(row):
-                    raise ArchiveError('Integrità EML locale non verificata: ripristino Gmail bloccato')
                 raw = store.read_verified(row)
 
                 api = api_override or GmailAPI(cfg)
@@ -1400,6 +1437,8 @@ def restore_message_to_gmail(cfg: Config, source_msg_id: str, *, api_override=No
                 if desired_labels:
                     restored = api.modify_labels(restored_id, desired_labels)
                 remote = api.get(restored_id, 'raw')
+                if remote.get('id') != restored_id:
+                    raise ArchiveError('Gmail returned a different restored ID')
                 remote_hash = hashlib.sha256(extract_raw(remote)).hexdigest()
                 same_sha = hmac.compare_digest(remote_hash, row['sha256'])
                 detail = f'EML reinserito su Gmail come {restored_id}'
@@ -1433,6 +1472,8 @@ def reconcile_gmail_restore(cfg: Config, source_id: str, restored_id: str, *, ap
     from .setup import exclusive
     with exclusive(cfg.db_path.parent/'gmail-sync.lock'):
         if cfg.config_source is not None:cfg=load_config(cfg.config_source)
+        if cfg.restore_pending:
+            raise ArchiveError('Reauthorize the restored Google account first')
         with contextlib.closing(connection(cfg)) as db:
             key='restore_pending:'+source_id
             if not get_state(db,key):
@@ -1493,6 +1534,9 @@ def prune_old(db: sqlite3.Connection, cfg: Config, store: Storage, api: GmailAPI
     last_full = int(get_state(db, 'last_full', '0'))
     if last_full == 0 or now() - last_full > 8 * 86400:
         raise ArchiveError('Ultimo inventario completo oltre 8 giorni: retention bloccata')
+    if managed and get_state(db,'cleanup_verification_days') != str(cfg.cleanup_days):
+        event(db, run_id, 'WARNING', 'RETENTION_WAIT', 'Cleanup policy requires a new verification epoch')
+        return
     if int(get_state(db, 'full_verified_cycles', '0')) < 2:
         event(db, run_id, 'WARNING', 'RETENTION_WAIT', 'Attendo 2 FULL scan completi prima di poter pulire Gmail')
         return
@@ -1578,7 +1622,13 @@ def do_sync(cfg: Config, *, origin: str = 'manual', api_override=None, force_ful
             last_full = int(get_state(db, 'last_full', '0'))
             cursor = get_state(db, 'history_id', '')
             policy_dirty = get_state(db, 'labels_policy_dirty', '0') == '1'
-            full = force_full or policy_dirty or not cursor or not last_full or (now() - last_full > cfg.full_rescan_days * 86400)
+            if cfg.storage is not None and get_state(db,'cleanup_verification_days') != str(cfg.cleanup_days):
+                set_state(db,'cleanup_verification_days',cfg.cleanup_days)
+                set_state(db,'full_verified_cycles',0)
+                db.commit()
+            cleanup_wait = bool(cfg.storage is not None and cfg.cleanup_days and
+                                int(get_state(db,'full_verified_cycles','0')) < 2)
+            full = force_full or policy_dirty or cleanup_wait or not cursor or not last_full or (now() - last_full > cfg.full_rescan_days * 86400)
             mode = 'FULL' if full else 'INCREMENTAL'
             run_id = start_run(db, origin, mode)
             publish_health(db, cfg)
@@ -1614,13 +1664,14 @@ def do_sync(cfg: Config, *, origin: str = 'manual', api_override=None, force_ful
                     db.execute('UPDATE runs SET mode=? WHERE id=?', (mode, run_id))
                     db.commit()
                 if full:
-                    baseline_history_id = str(profile['historyId'])
+                    baseline_history_id = profile['historyId']
+                    gmail_history_number(baseline_history_id)
                     ids = api.list_ids()
                     deleted = set()
                     next_history = baseline_history_id
                 else:
                     try:
-                        changed, deleted, next_history = api.changes(cursor)
+                        changed, deleted, next_history = read_gmail_history(api,cursor)
                     except GmailMissing:
                         # Eseguo una ricognizione totale se l'history cursor e' scaduto.
                         full = True
@@ -1628,7 +1679,8 @@ def do_sync(cfg: Config, *, origin: str = 'manual', api_override=None, force_ful
                         db.execute('UPDATE runs SET mode=? WHERE id=?', (mode, run_id))
                         db.commit()
                         changed, deleted = set(), set()
-                        next_history = str(profile['historyId'])
+                        next_history = profile['historyId']
+                        gmail_history_number(next_history)
                         ids = api.list_ids()
                     else:
                         ids = iter(sorted(changed))
@@ -1691,8 +1743,8 @@ def do_sync(cfg: Config, *, origin: str = 'manual', api_override=None, force_ful
                     # newer cursor: its additions/label changes are unprocessed.
                     confirmed_deleted = set()
                     try:
-                        _, confirmed_deleted, _ = api.changes(next_history)
-                    except ArchiveError:
+                        _, confirmed_deleted, _ = read_gmail_history(api,next_history)
+                    except (ArchiveError,OSError,ValueError,TypeError,KeyError):
                         event(db, run_id, 'WARNING', 'GMAIL_HISTORY_UNAVAILABLE',
                               'Cronologia non disponibile per confermare gli HTTP 404; nessuna rimozione dedotta')
                     for msg_id, fmt in missing.items():
