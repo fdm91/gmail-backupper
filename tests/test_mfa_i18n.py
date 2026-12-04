@@ -216,3 +216,17 @@ def test_compact_language_menu_on_login_and_account_routes(instance):
     assert_language_menu(client.get('/a/'+key+'/runs?lang=es').text,'es','/a/'+key+'/runs')
     client.post('/logout',data={'token':csrf(client.get('/'))})
     assert_language_menu(client.get('/login?lang=it').text,'it','/login')
+
+
+def test_origin_change_revokes_session_without_resetting_mfa(tmp_path):
+    store=mfa.AuthStore(tmp_path/'origin.sqlite3')
+    store.bind_origin('http://localhost:8766')
+    epoch=store.status()[1]
+    token=store.new_session(epoch,False)
+    session={'authenticated':True,'auth_session':token,'auth_epoch':epoch}
+    assert store.authorized(session)
+    store.bind_origin('http://localhost:8766')
+    assert store.authorized(session)
+    store.bind_origin('https://backup.example.net')
+    assert not store.authorized(session)
+    assert store.status()[1]==epoch+1

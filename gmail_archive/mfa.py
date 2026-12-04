@@ -98,6 +98,17 @@ class AuthStore:
             s = self.row(db)
             return bool(s['secret']), s['epoch']
 
+    def bind_origin(self,origin):
+        """Revoke sessions on first migration or origin changes, retaining MFA."""
+        with self.write() as db:
+            db.execute('CREATE TABLE IF NOT EXISTS auth_origin (id INTEGER PRIMARY KEY CHECK(id=1), value TEXT NOT NULL)')
+            row=db.execute('SELECT value FROM auth_origin WHERE id=1').fetchone()
+            if row is not None and row['value']==origin:return
+            db.execute('INSERT INTO auth_origin VALUES(1,?) ON CONFLICT(id) DO UPDATE SET value=excluded.value',(origin,))
+            db.execute('UPDATE security SET epoch=epoch+1 WHERE id=1')
+            for table in ('sessions','challenges','enrollment'):
+                db.execute('DELETE FROM '+table)
+
     def authorized(self, session):
         token=session.get('auth_session')
         if session.get('authenticated') is not True or not isinstance(token,str):return False

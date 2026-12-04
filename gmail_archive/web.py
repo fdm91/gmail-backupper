@@ -15,6 +15,7 @@ import re
 import secrets
 import sqlite3
 import time
+import threading
 from datetime import datetime
 from html.parser import HTMLParser
 from pathlib import Path
@@ -74,11 +75,58 @@ app = FastAPI(title='Gmail Backupper', docs_url=None, redoc_url=None, openapi_ur
 secret = CFG.session_secret.read_text(encoding='utf-8').strip()
 if len(secret) < 48:
     raise RuntimeError('La chiave di sessione richiede almeno 48 caratteri casuali')
-app.add_middleware(SessionMiddleware, secret_key=secret, session_cookie='gmail_archive_session',
-                   same_site='lax' if INITIAL_CFG.storage is not None else 'strict', https_only=CFG.secure_cookie, max_age=8 * 3600)
-app.mount('/static', StaticFiles(directory=str(BASE / 'static')), name='static')
-FAILED_LOGINS: dict[str, list[int]] = {}
 AUTH = AuthStore(INITIAL_CFG.config_source.parent/'web-auth.sqlite3') if INITIAL_CFG.storage is not None else None
+COOKIE_SECURE = INITIAL_CFG.secure_cookie
+if AUTH is not None:
+    from .setup import public_origin
+    origin = public_origin()
+    COOKIE_SECURE = urlsplit(origin).scheme == 'https'
+    AUTH.bind_origin(origin)
+app.add_middleware(SessionMiddleware, secret_key=secret, session_cookie='gmail_archive_session',
+                   same_site='lax' if INITIAL_CFG.storage is not None else 'strict', https_only=COOKIE_SECURE, max_age=8 * 3600)
+app.mount('/static', StaticFiles(directory=str(BASE / 'static')), name='static')
+
+
+class LoginBudget:
+    """Reserve attempts before PBKDF2; bound concurrent work and source state."""
+    def __init__(self, sources=1024, attempts=8, window=900, parallel=4):
+        self.sources=sources
+        self.attempts=attempts
+        self.window=window
+        self._lock=threading.Lock()
+        self._work=threading.BoundedSemaphore(parallel)
+        self._entries={}
+
+    @contextlib.contextmanager
+    def reserve(self, ip):
+        if not self._work.acquire(blocking=False):
+            yield None
+            return
+        try:
+            now=time.monotonic()
+            ticket=object()
+            with self._lock:
+                for key, entries in list(self._entries.items()):
+                    live={t:at for t,at in entries.items() if now-at<self.window}
+                    if live:self._entries[key]=live
+                    else:del self._entries[key]
+                entries=self._entries.get(ip)
+                allowed=(entries is not None and len(entries)<self.attempts or
+                         entries is None and len(self._entries)<self.sources)
+                if allowed:self._entries.setdefault(ip,{})[ticket]=now
+            yield ticket if allowed else None
+        finally:
+            self._work.release()
+
+    def success(self,ip,ticket):
+        with self._lock:
+            entries=self._entries.get(ip)
+            if entries is not None:
+                entries.pop(ticket,None)
+                if not entries:del self._entries[ip]
+
+
+LOGIN_BUDGET=LoginBudget()
 
 
 class _EmailHTMLSanitizer(HTMLParser):
@@ -229,7 +277,7 @@ async def security_headers(request: Request, call_next):
                 response=HTMLResponse(tr('Riconfigura OAuth prima di modificare gli archivi ripristinati.'),409)
             else:
                 response = await call_next(request)
-            locale_cookie(request, response, INITIAL_CFG.secure_cookie)
+            locale_cookie(request, response, COOKIE_SECURE)
     finally:
         if config_token is not None:
             _cfg_context.reset(config_token)
@@ -256,7 +304,7 @@ async def security_headers(request: Request, call_next):
 def check_password(password: str, spec: str) -> bool:
     try:
         name, rounds, salt_hex, key_hex = spec.split('$')
-        if name != 'pbkdf2_sha256' or int(rounds) < 310000:
+        if name != 'pbkdf2_sha256' or not 310000 <= int(rounds) <= 2000000 or len(password)>256:
             return False
         expected = bytes.fromhex(key_hex)
         calculated = hashlib.pbkdf2_hmac('sha256', password.encode(), bytes.fromhex(salt_hex), int(rounds))
@@ -453,15 +501,14 @@ def login(request: Request, username: str = Form(...), password: str = Form(...)
     if not validate_csrf(request, token):
         return bad_request()
     client_ip = request.client.host if request.client else 'unknown'
-    attempts = [t for t in FAILED_LOGINS.get(client_ip, []) if time.time() - t < 900]
-    if len(attempts) >= 8:
-        return page(request, 'login.html', error='Troppi tentativi. Riprovare tra 15 minuti.')
-    user_ok = hmac.compare_digest(username.encode(), INITIAL_CFG.web_username.encode())
-    password_ok = check_password(password, INITIAL_CFG.web_password_hash)
-    if not (user_ok and password_ok):
-        FAILED_LOGINS[client_ip] = (attempts + [int(time.time())])[-8:]
-        return page(request, 'login.html', error='Credenziali non valide.')
-    FAILED_LOGINS.pop(client_ip, None)
+    with LOGIN_BUDGET.reserve(client_ip) as ticket:
+        if ticket is None:
+            return page(request, 'login.html', error='Troppi tentativi. Riprovare tra 15 minuti.')
+        user_ok = len(username)<=256 and hmac.compare_digest(username.encode(), INITIAL_CFG.web_username.encode())
+        password_ok = check_password(password, INITIAL_CFG.web_password_hash)
+        if not (user_ok and password_ok):
+            return page(request, 'login.html', error='Credenziali non valide.')
+        LOGIN_BUDGET.success(client_ip,ticket)
     if AUTH is not None:
         AUTH.revoke_session(request.session.get('auth_session'))
         epoch, challenge = AUTH.begin_login()
@@ -525,7 +572,7 @@ def cancel_login(request:Request, token:str=Form(...)):
 def security_origin(request):
     from .setup import public_origin
     origin=urlsplit(public_origin())
-    return request.headers.get('host','').lower()==origin.netloc.lower() and ((origin.scheme=='https' and INITIAL_CFG.secure_cookie) or (origin.scheme=='http' and origin.hostname in ('localhost','127.0.0.1','::1')))
+    return request.headers.get('host','').lower()==origin.netloc.lower() and ((origin.scheme=='https' and COOKIE_SECURE) or (origin.scheme=='http' and origin.hostname in ('localhost','127.0.0.1','::1')))
 
 
 def security_page_response(request,error='',codes=None):
@@ -563,12 +610,11 @@ def security_save(request:Request, token:str=Form(...), action:str=Form(...), pa
     elif action in ('enroll','disable','regenerate'):
         # Reauthentication uses the same primary administrator, not a selected Gmail account.
         ip=request.client.host if request.client else 'unknown'
-        attempts=[t for t in FAILED_LOGINS.get(ip,[]) if time.time()-t<900]
-        if len(attempts)>=8:return security_page_response(request,'Troppi tentativi. Riprovare tra 15 minuti.')
-        if not check_password(password,INITIAL_CFG.web_password_hash):
-            FAILED_LOGINS[ip]=(attempts+[int(time.time())])[-8:]
-            return security_page_response(request,'Credenziali non valide.')
-        FAILED_LOGINS.pop(ip,None)
+        with LOGIN_BUDGET.reserve(ip) as ticket:
+            if ticket is None:return security_page_response(request,'Troppi tentativi. Riprovare tra 15 minuti.')
+            if not check_password(password,INITIAL_CFG.web_password_hash):
+                return security_page_response(request,'Credenziali non valide.')
+            LOGIN_BUDGET.success(ip,ticket)
         if action=='enroll':
             if AUTH.enroll(owner,epoch):return RedirectResponse('/security',303)
             return security_page_response(request,'Operazione non disponibile. Riprova più tardi.')

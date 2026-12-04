@@ -507,3 +507,19 @@ def test_partial_delete_intent_never_replays_destructive_action(tmp_path,monkeyp
         assert len(journal.pending(db))==1
     assert Storage(cfg).presence(fake.id)==(False,True)
     assert row_for(cfg,fake.id)['local_deleted']==0
+
+
+def test_health_cleanup_off_and_restore_does_not_hide_sync_failure(tmp_path,monkeypatch):
+    cfg=managed_config(tmp_path,monkeypatch)
+    core.init_db(cfg)
+    with contextlib.closing(connection(cfg)) as db:
+        sync=core.start_run(db,'manual','FULL')
+        db.execute("UPDATE runs SET state='FAILED' WHERE id=?",(sync,))
+        restore=core.start_run(db,'manual','RESTORE')
+        db.execute("UPDATE runs SET state='SUCCESS' WHERE id=?",(restore,))
+        db.commit()
+        health=core.health_data(db,cfg)
+        assert health['state']==core.STATES['FAILED']
+        assert health['sync_state']=='FAILED'
+        assert health['restore_state']=='SUCCESS'
+        assert health['pending_retention']==0

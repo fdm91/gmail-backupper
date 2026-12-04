@@ -370,7 +370,8 @@ def prune_logs(db: sqlite3.Connection, days: int = 15) -> None:
 
 def health_data(db: sqlite3.Connection, cfg: Config) -> dict:
     latest = db.execute('SELECT * FROM runs ORDER BY id DESC LIMIT 1').fetchone()
-    latest_sync = db.execute("SELECT * FROM runs WHERE mode != 'AUDIT' ORDER BY id DESC LIMIT 1").fetchone()
+    latest_sync = db.execute("SELECT * FROM runs WHERE mode IN ('FULL','INCREMENTAL') ORDER BY id DESC LIMIT 1").fetchone()
+    latest_restore = db.execute("SELECT * FROM runs WHERE mode = 'RESTORE' ORDER BY id DESC LIMIT 1").fetchone()
     latest_audit = db.execute("SELECT * FROM runs WHERE mode = 'AUDIT' ORDER BY id DESC LIMIT 1").fetchone()
     # Un audit riuscito non deve cancellare il FAILED di una sincronizzazione precedente.
     health_run = latest_sync
@@ -380,11 +381,20 @@ def health_data(db: sqlite3.Connection, cfg: Config) -> dict:
     if latest and latest['state'] == 'RUNNING':
         health_run = latest
     count = int(db.execute('SELECT count(*) FROM messages WHERE local_deleted=0 AND sync_excluded=0').fetchone()[0])
-    cutoff = now() * 1000 - cfg.cleanup_days * 86400000 if cfg.cleanup_days else cutoff_ms()
-    pending = int(db.execute("""SELECT count(*) FROM messages WHERE remote_present=1 AND trashed_at IS NULL
-       AND local_deleted=0 AND sync_excluded=0 AND internal_ms < ? AND NOT EXISTS (SELECT 1 FROM json_each(messages.labels_json)
-       WHERE value IN ('TRASH','SPAM','DRAFT'))""", (cutoff,)).fetchone()[0])
-    state = health_run['state'] if health_run else 'MISSING'
+    configured = bool(cfg.enable_retention or cfg.cleanup_days) and not cfg.restore_pending
+    journal_pending = db.execute("SELECT 1 FROM state WHERE key GLOB 'archive_intent:*' LIMIT 1").fetchone() is not None
+    pending = 0
+    if configured:
+        catalog = json.loads(get_state(db,'labels_catalog','{}'))
+        exclusions = retention_exclusions(db,cfg,catalog)
+        placeholders = ','.join('?' for _ in exclusions)
+        cutoff = now() * 1000 - cfg.cleanup_days * 86400000 if cfg.cleanup_days else cutoff_ms()
+        pending = int(db.execute(f"""SELECT count(*) FROM messages WHERE remote_present=1
+           AND trashed_at IS NULL AND local_deleted=0 AND sync_excluded=0 AND internal_ms < ?
+           AND NOT EXISTS (SELECT 1 FROM json_each(messages.labels_json) WHERE value IN ({placeholders}))
+           AND NOT EXISTS (SELECT 1 FROM gmail_restores r WHERE r.restored_gmail_id=messages.gmail_id)""",
+           (cutoff,*exclusions)).fetchone()[0])
+    state = 'FAILED' if journal_pending else health_run['state'] if health_run else 'MISSING'
     last_ok = int(get_state(db, 'last_success', '0'))
     return {
         'updated': now(), 'state': STATES.get(state, 4),
@@ -396,8 +406,13 @@ def health_data(db: sqlite3.Connection, cfg: Config) -> dict:
         'pending_retention': pending,
         'verified': int(latest['verified']) if latest else 0,
         'trashed_last': int(latest_sync['trashed']) if latest_sync else 0,
-        'retention_enabled': int(bool(cfg.enable_retention or cfg.cleanup_days)),
-        'detail': (health_run['detail'] if health_run else 'Non esistono sincronizzazioni')[:160]
+        'retention_enabled': int(configured),
+        'sync_state': latest_sync['state'] if latest_sync else 'MISSING',
+        'audit_state': latest_audit['state'] if latest_audit else 'MISSING',
+        'restore_state': latest_restore['state'] if latest_restore else 'MISSING',
+        'archive_intent_pending': journal_pending,
+        'detail': ('Archive recovery required' if journal_pending else
+                   health_run['detail'] if health_run else 'Non esistono sincronizzazioni')[:160]
     }
 
 
@@ -1451,6 +1466,14 @@ def retention_armed(cfg: Config) -> bool:
         return False
 
 
+def retention_exclusions(db, cfg, catalog):
+    protected_ids = {k for k, v in catalog.items() if v['name'] in cfg.protected_labels}
+    exclusions = {'TRASH', 'SPAM', 'DRAFT'} | protected_ids
+    if cfg.storage is not None:
+        exclusions |= disabled_label_ids(db)
+    return sorted(exclusions)
+
+
 def prune_old(db: sqlite3.Connection, cfg: Config, store: Storage, api: GmailAPI, catalog: dict, run_id: int) -> None:
     if cfg.storage is not None and cfg.enable_retention:
         raise ArchiveError('Legacy retention cannot be enabled on managed accounts')
@@ -1471,12 +1494,7 @@ def prune_old(db: sqlite3.Connection, cfg: Config, store: Storage, api: GmailAPI
         event(db, run_id, 'WARNING', 'RETENTION_WAIT', 'Attendo 2 FULL scan completi prima di poter pulire Gmail')
         return
     cutoff = now() * 1000 - cfg.cleanup_days * 86400000 if managed else cutoff_ms()
-    protected_ids = {k for k, v in catalog.items() if v['name'] in cfg.protected_labels}
-    # Excluded labels are not part of the opt-in cleanup policy.
-    exclusions = {'TRASH', 'SPAM', 'DRAFT'} | protected_ids
-    if managed:
-        exclusions |= disabled_label_ids(db)
-    exclusions = sorted(exclusions)
+    exclusions = retention_exclusions(db,cfg,catalog)
     placeholders = ','.join('?' for _ in exclusions)
     candidates = db.execute(f'''SELECT * FROM messages
         WHERE remote_present=1 AND trashed_at IS NULL AND local_deleted=0 AND sync_excluded=0 AND internal_ms < ?
@@ -1565,7 +1583,11 @@ def do_sync(cfg: Config, *, origin: str = 'manual', api_override=None, force_ful
             try:
                 if cfg.storage is not None:
                     from . import archive_journal as journal
-                    journal.reconcile(db,cfg)
+                    if journal.reconcile(db,cfg):
+                        full = True
+                        mode = 'FULL'
+                        db.execute('UPDATE runs SET mode=? WHERE id=?',(mode,run_id))
+                        db.commit()
                 store = Storage(cfg)
                 store.check()
                 api = api_override or GmailAPI(cfg)
