@@ -77,6 +77,50 @@ def destination_location(options):
     return (kind,), options['path']
 
 
+def pending_accounts(primary: Path):
+    """Incomplete accounts reserve their identity and destination until recovery."""
+    root = primary.parent / 'accounts'
+    if root.is_symlink():
+        raise ArchiveError('Invalid accounts directory')
+    if not root.is_dir():
+        return
+    for directory in sorted(root.iterdir()):
+        if not ACCOUNT_ID.fullmatch(directory.name):
+            continue
+        directory = account_dir(primary, directory.name)
+        if (directory / 'config.json').exists():
+            continue
+        staged = directory / 'config.pending.json'
+        if staged.is_symlink():
+            raise ArchiveError('Invalid pending account configuration')
+        if not staged.exists():
+            continue
+        if not staged.is_file() or staged.stat().st_mode & 0o077:
+            raise ArchiveError('Invalid pending account configuration')
+        raw = json.loads(staged.read_text())
+        if not ACCOUNT_ID.fullmatch(str(raw.get('archive_id', ''))):
+            raise ArchiveError('Invalid pending archive identity')
+        yield directory.name, raw
+
+
+def destinations_overlap(first, second):
+    location, value = destination_location(first)
+    other, old = destination_location(second)
+    return location == other and (value == old or value.startswith(old + '/') or old.startswith(value + '/'))
+
+
+def recoverable_account(primary, email, options):
+    match = None
+    for key, raw in pending_accounts(primary):
+        same_email = raw['account'] == email
+        same_target = destination_location(raw['storage']) == destination_location(options)
+        if same_email and same_target and match is None:
+            match = (key, raw['archive_id'])
+        elif same_email or destinations_overlap(options, raw['storage']):
+            raise ArchiveError('Pending account reserves this email or destination; retry with the original email and destination.')
+    return match
+
+
 def require_separate_destination(primary, options, *, exclude=''):
     location, value = destination_location(options)
     for key in ('', *account_ids(primary)):
@@ -112,7 +156,8 @@ def start_add(primary: Path, form):
             raise ArchiveError('Inserire entrambe le credenziali OAuth oppure lasciare entrambi i campi vuoti.')
         storage = storage_fields(form)
         require_separate_destination(primary, storage, exclude=None)
-        key = uuid.uuid4().hex
+        recovery = recoverable_account(primary, email, storage)
+        key, archive_id = recovery or (uuid.uuid4().hex, uuid.uuid4().hex)
         directory = account_dir(primary, key)
         # Copy only explicitly shared defaults, never credential generations,
         # restored account policy, or any other account-specific state.
@@ -122,7 +167,7 @@ def start_add(primary: Path, form):
                      'archive_history_days')
         raw = {name: defaults[name] for name in inherited if name in defaults}
         raw.update(secure_cookie=public_origin().startswith('https://'),restore_pending=False)
-        raw.update(account=email, archive_id=uuid.uuid4().hex, storage=storage,
+        raw.update(account=email, archive_id=archive_id, storage=storage,
                    db_path=str(directory / 'archive.sqlite3'), health_path=str(directory / 'health.json'),
                    oauth_client=str(directory / 'client_secret.json'), oauth_token=str(directory / 'token.json'),
                    session_secret=str(directory / 'session.key'), retention_gate=str(directory / 'retention.gate'),
@@ -148,13 +193,17 @@ def complete_add(primary: Path, draft_id, state, code, error):
         if any(account_config(primary, key).account == raw['account'] for key in ('', *account_ids(primary))):
             raise ArchiveError('Account già collegato.')
         require_separate_destination(primary, raw['storage'], exclude=None)
+        recovery = recoverable_account(primary, raw['account'], raw['storage'])
+        if recovery is not None and recovery != (draft['account_id'], raw['archive_id']):
+            raise ArchiveError('Pending account identity changed; restart authorization')
         from .setup import exchange_code
         token, catalog = exchange_code(draft, code)
         directory = account_dir(primary, draft['account_id'])
         directory.parent.mkdir(mode=0o700, exist_ok=True)
-        directory.mkdir(mode=0o700, exist_ok=False)
-        # Validate before claiming a fresh destination. If later setup fails,
-        # preserve the partial account directory and marker for diagnosis.
+        directory.mkdir(mode=0o700, exist_ok=recovery is not None)
+        # A fresh authorization can resume only the exact pending archive.
+        # initialize_archive checks its marker before probing; unrelated data
+        # is never deleted, overwritten or adopted.
         staged = directory / 'config.pending.json'
         save_json(staged, raw)
         cfg = load_config(staged)

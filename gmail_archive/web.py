@@ -157,13 +157,21 @@ class _EmailHTMLSanitizer(HTMLParser):
         self.blocked_stack: list[str] = []
         self.open_tags: list[str] = []
         self.cid_map = cid_map
+        # Count every emitted image URL, including repeated references.
+        self.image_chars_remaining = 7 * 1024 * 1024
 
     @staticmethod
     def _css(value: str) -> str:
         value = re.sub(r'(?is)@import\s+[^;]+;?', '', value)
         value = re.sub(r'(?is)url\s*\([^)]*\)', 'none', value)
         value = re.sub(r'(?is)expression\s*\([^)]*\)', '', value)
-        blocked = {'color','background','background-color','background-image','opacity','visibility','filter'}
+        allowed = {'width','height','max-width','min-width','max-height','min-height',
+                   'margin','margin-top','margin-bottom','margin-left','margin-right',
+                   'padding','padding-top','padding-bottom','padding-left','padding-right',
+                   'border','border-width','border-style','border-color','border-collapse',
+                   'border-spacing','text-align','vertical-align','font-size','font-weight',
+                   'font-style','font-family','line-height','white-space','text-decoration',
+                   'letter-spacing','word-spacing','list-style-type'}
         clean: list[str] = []
         for declaration in value.split(';'):
             if ':' not in declaration:
@@ -171,9 +179,7 @@ class _EmailHTMLSanitizer(HTMLParser):
             prop, raw = declaration.split(':', 1)
             prop = prop.strip().lower()
             raw = raw.strip()
-            if not prop or prop in blocked:
-                continue
-            if prop == 'display' and re.search(r'(?i)\bnone\b', raw):
+            if prop not in allowed or not re.fullmatch(r'[A-Za-z0-9 .,%#_!+\-]+', raw):
                 continue
             if prop == 'font-size' and re.fullmatch(r'(?i)0(?:px|pt|em|rem|%)?\s*(?:!important)?', raw):
                 continue
@@ -183,11 +189,15 @@ class _EmailHTMLSanitizer(HTMLParser):
     def _img_src(self, value: str) -> str | None:
         source = value.strip()
         if source.lower().startswith('cid:'):
-            return self.cid_map.get(source[4:].strip('<>'))
+            source = self.cid_map.get(source[4:].strip('<>'), '')
         lower = source.lower()
-        if any(lower.startswith(f'data:{kind};base64,') for kind in self.SAFE_IMAGE_TYPES):
-            return source
-        return None
+        if (len(source) > self.image_chars_remaining or
+                not any(lower.startswith(f'data:{kind};base64,') for kind in self.SAFE_IMAGE_TYPES)):
+            return None
+        if not re.fullmatch(r'[A-Za-z0-9+/=\s]*', source.split(',', 1)[1]):
+            return None
+        self.image_chars_remaining -= len(source)
+        return source
 
     def handle_starttag(self, tag: str, attrs) -> None:
         tag = tag.lower()
@@ -204,10 +214,12 @@ class _EmailHTMLSanitizer(HTMLParser):
             return
         permitted = self.GLOBAL_ATTRS | self.TAG_ATTRS.get(tag, set())
         clean: list[tuple[str,str]] = []
+        seen = set()
         for key, value in attrs:
             key = key.lower()
-            if value is None or key.startswith('on') or key not in permitted:
+            if value is None or key in seen or key.startswith('on') or key not in permitted:
                 continue
+            seen.add(key)
             if key == 'src' and tag == 'img':
                 value = self._img_src(str(value))
                 if not value:
@@ -275,6 +287,16 @@ async def security_headers(request: Request, call_next):
                     and (route in ('/sync','/settings','/settings/cleanup','/labels','/messages')
                          or route.startswith('/labels/') or route.startswith('/messages/'))):
                 response=HTMLResponse(tr('Riconfigura OAuth prima di modificare gli archivi ripristinati.'),409)
+            elif (request.method == 'GET' and
+                  re.fullmatch(r'/messages/[^/]+(?:/preview|/attachments/[^/]+)?', route)):
+                if not MIME_GUI_BUDGET.acquire(blocking=False):
+                    response = HTMLResponse(tr('Anteprima EML non disponibile'), 503,
+                                            headers={'Retry-After': '2'})
+                else:
+                    try:
+                        response = await call_next(request)
+                    finally:
+                        MIME_GUI_BUDGET.release()
             else:
                 response = await call_next(request)
             locale_cookie(request, response, COOKIE_SECURE)
@@ -389,6 +411,7 @@ def _gmail_remote_presence(source_msg_id: str, restored_ids: list[str] | tuple[s
 MIME_GUI_MAX = 48 * 1024 * 1024
 MIME_PART_MAX = 512
 MIME_DEPTH_MAX = 24
+MIME_GUI_BUDGET = threading.BoundedSemaphore(2)
 
 
 def _bounded_parts(message):
@@ -485,17 +508,21 @@ def _email_preview_document(row: sqlite3.Row) -> str:
     html_parts: list[str] = []
     plain_parts: list[str] = []
     text_budget = 1000000
+    truncated = False
     for part in message.walk() if message.is_multipart() else [message]:
         if part.is_multipart() or part.get_filename() or part.get_content_disposition() == 'attachment':
             continue
         content_type = part.get_content_type()
         if content_type not in ('text/html', 'text/plain'):
             continue
-        payload = part.get_payload(decode=True) or b''
+        if text_budget <= 0:
+            truncated = True
+            break
         try:
             text = str(part.get_content())
         except (LookupError, UnicodeError):
-            text = payload.decode('utf-8', 'replace')
+            text = (part.get_payload(decode=True) or b'').decode('utf-8', 'replace')
+        truncated = truncated or len(text) > text_budget
         text = text[:text_budget]
         text_budget -= len(text)
         if content_type == 'text/html':
@@ -521,6 +548,8 @@ def _email_preview_document(row: sqlite3.Row) -> str:
             fallback = fallback[:500000] + '\n\n'+tr('[Anteprima troncata]')
         content = '<pre class="plain-fallback">' + html.escape(fallback) + '</pre>'
 
+    if truncated:
+        content += '<p>' + html.escape(tr('[Anteprima troncata]')) + '</p>'
     return """<!doctype html><html><head><meta charset=\"utf-8\"><meta name=\"color-scheme\" content=\"light\"><style>
 html,body{color-scheme:light!important;background:#fff!important;color:#111!important}body{margin:0;padding:20px;font:14px/1.5 Arial,sans-serif;overflow-wrap:anywhere;min-height:100vh}body *{color:#111!important;text-shadow:none!important}table,tbody,thead,tfoot,tr,td,th,div,p,span{background-color:transparent!important;background-image:none!important}img{max-width:100%;height:auto}.plain-fallback{white-space:pre-wrap;font:14px/1.55 ui-monospace,monospace}a{pointer-events:none;color:#0645ad!important;text-decoration:underline}
 </style></head><body>""" + content + '</body></html>'
@@ -1122,7 +1151,7 @@ def oauth_renew_callback(request:Request,state:str='',code:str='',error:str=''):
     if request.session.get('account_add_draft'):
         try:
             key=complete_add(INITIAL_CFG.config_source, request.session['account_add_draft'], state, code, error)
-        except (ArchiveError,OSError,ValueError,KeyError,ImportError):
+        except (ArchiveError,OSError,ValueError,KeyError,TypeError,sqlite3.Error,ImportError):
             return RedirectResponse('/accounts?error=add',303)
         request.session.pop('account_add_draft',None)
         return RedirectResponse('/a/'+key+'/settings?added=1',303)

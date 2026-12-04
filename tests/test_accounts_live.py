@@ -385,3 +385,96 @@ def test_backup_completion_reconciled_without_second_upload(instance,monkeypatch
     assert result['state']=='DONE' and result['completed'][0]['id']==backup_id
     assert result['completed'][0]['reconciled'] is True
     assert [p.name for p in (root/'instance-backups'/'snapshots').iterdir()]==[backup_id]
+
+
+def test_resume_partial_account_with_fresh_oauth(instance, monkeypatch):
+    from gmail_archive import accounts
+    client, path, root, exchanged = instance
+    before = path.read_bytes()
+    form = add_form(client)
+    draft, url = accounts.start_add(path, form)
+    state = parse_qs(urlsplit(url).query)['state'][0]
+    real = accounts.init_db
+    def interrupt(cfg):
+        raise OSError('synthetic interruption after marker and credentials')
+    monkeypatch.setattr(accounts, 'init_db', interrupt)
+    with pytest.raises(OSError):
+        accounts.complete_add(path, draft, state, 'first-attempt', None)
+    assert not list(account_ids(path))
+    key, pending = next(accounts.pending_accounts(path))
+    marker = (root/'second'/storage.MARKER).read_bytes()
+    assert marker == storage.marker_bytes('second@example.net', pending['archive_id'])
+    with pytest.raises(FileNotFoundError):
+        accounts.complete_add(path, draft, state, 'replayed', None)
+    assert exchanged[-1] == ('second@example.net', 'first-attempt')
+    for conflicting in (add_form(client,email='other@example.net'),
+                        add_form(client,target='different'),
+                        add_form(client,email='other@example.net',target='second/nested')):
+        with pytest.raises(core.ArchiveError):
+            accounts.start_add(path, conflicting)
+    monkeypatch.setattr(accounts, 'init_db', real)
+    draft2, url2 = accounts.start_add(path, form)
+    state2 = parse_qs(urlsplit(url2).query)['state'][0]
+    assert draft2 != draft and state2 != state
+    assert accounts.complete_add(path, draft2, state2, 'second-attempt', None) == key
+    assert list(account_ids(path)) == [key] and not list(accounts.pending_accounts(path))
+    assert account_config(path, key).archive_id == pending['archive_id']
+    assert (root/'second'/storage.MARKER).read_bytes() == marker
+    assert path.read_bytes() == before
+
+
+def test_pending_onboarding_never_claims_foreign_marker(instance, monkeypatch):
+    from gmail_archive import accounts
+    client, path, root, _ = instance
+    form = add_form(client)
+    draft, url = accounts.start_add(path, form)
+    state = parse_qs(urlsplit(url).query)['state'][0]
+    storage.initialize_archive({'kind':'local','path':'second'}, 'foreign@example.net', 'f'*32)
+    marker = (root/'second'/storage.MARKER).read_bytes()
+    with pytest.raises(core.ArchiveError):
+        accounts.complete_add(path, draft, state, 'first-attempt', None)
+    draft, url = accounts.start_add(path, form)
+    state = parse_qs(urlsplit(url).query)['state'][0]
+    with pytest.raises(core.ArchiveError):
+        accounts.complete_add(path, draft, state, 'retry', None)
+    assert (root/'second'/storage.MARKER).read_bytes() == marker
+    assert not list(account_ids(path))
+
+
+def test_gui_mime_budgets_and_attachment_selection(instance, monkeypatch):
+    from email.message import EmailMessage
+    from gmail_archive import web
+    message = EmailMessage()
+    message.set_content('example body')
+    message.add_attachment(b'first', maintype='application', subtype='octet-stream', filename='first.bin')
+    message.add_attachment(b'second', maintype='application', subtype='octet-stream', filename='second.bin')
+    raw = message.as_bytes()
+    parsed = web._parse_gui_mime(raw)
+    leaves = list(parsed.iter_attachments())
+    def forbidden(*args, **kwargs):
+        raise AssertionError('Attachment decoded during enumeration')
+    original = leaves[0].get_payload
+    monkeypatch.setattr(leaves[0], 'get_payload', forbidden)
+    parts = web._downloadable_parts(parsed)
+    monkeypatch.setattr(leaves[0], 'get_payload', original)
+    assert [item[1] for item in parts] == ['first.bin', 'second.bin']
+    assert parts[1][0].get_payload(decode=True) == b'second'
+    monkeypatch.setattr(web, 'MIME_GUI_MAX', len(raw)-1)
+    with pytest.raises(core.ArchiveError):
+        web._parse_gui_mime(raw)
+    monkeypatch.setattr(web, 'MIME_GUI_MAX', len(raw)+1)
+    monkeypatch.setattr(web, 'MIME_PART_MAX', 3)
+    with pytest.raises(core.ArchiveError):
+        web._parse_gui_mime(raw)
+    monkeypatch.setattr(web, 'MIME_PART_MAX', 512)
+    monkeypatch.setattr(web, 'MIME_DEPTH_MAX', 0)
+    with pytest.raises(core.ArchiveError):
+        web._parse_gui_mime(raw)
+    image = 'data:image/png;base64,AAAA'
+    parser = web._EmailHTMLSanitizer({'x': image})
+    parser.image_chars_remaining = len(image)
+    parser.feed('<img src="cid:x"><img src="cid:x"><div style="width:100%;position:fixed;background:url(test);font-size:12px">ok</div>')
+    rendered = parser.document()
+    assert rendered.count(image) == 1
+    assert 'position:' not in rendered and 'background:' not in rendered
+    assert 'width:100%' in rendered and 'font-size:12px' in rendered
