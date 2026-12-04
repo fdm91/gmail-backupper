@@ -28,6 +28,8 @@ def main():
     reconcile.add_argument('--account-id',default='',help='Secondary account ID; omit for primary')
     backup_reconcile=command.add_parser('reconcile-backup',help='Verify an existing complete snapshot against a trusted local receipt')
     backup_reconcile.add_argument('backup_id')
+    archive_reconcile=command.add_parser('reconcile-archive',help='Reconcile verified local archive intents without Gmail mutation')
+    archive_reconcile.add_argument('--account-id',default='')
     args = parser.parse_args()
 
     if args.command == 'password-hash':
@@ -77,6 +79,23 @@ def main():
             managed_worker(primary)
         else:
             worker_forever(cfg)
+        return 0
+    if args.command=='reconcile-archive':
+        from .backup_lock import lifetime,snapshot,primary_config_path
+        from .setup import config_path,exclusive
+        from .accounts import account_config
+        from .archive_journal import reconcile
+        from .core import connection,publish_health
+        from contextlib import closing
+        primary=primary_config_path(config_path())
+        if cfg.storage is None or primary_config_path(cfg.config_source)!=primary or cfg.db_path.parent!=primary.parent:
+            raise ArchiveError('Use the primary managed configuration for CLI jobs')
+        with lifetime(primary.parent),snapshot(primary.parent):
+            selected=account_config(primary,args.account_id)
+            with exclusive(selected.db_path.parent/'gmail-sync.lock'),closing(connection(selected)) as db:
+                try:count=reconcile(db,selected)
+                finally:publish_health(db,selected)
+        print(f'Reconciled {count} archive intents; no Gmail mutation performed.')
         return 0
     if args.command=='reconcile-backup':
         from .backup_lock import lifetime,snapshot,primary_config_path

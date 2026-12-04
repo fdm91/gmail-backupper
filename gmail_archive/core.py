@@ -1011,6 +1011,8 @@ def sync_get(api: GmailAPI, msg_id: str, fmt: str) -> dict:
 def process_message(db: sqlite3.Connection, cfg: Config, store: Storage, api: GmailAPI,
                     catalog: dict, run_id: int, msg_id: str, previous_catalog: dict | None = None,
                     disabled_labels: set[str] | None = None) -> None:
+    from . import archive_journal as journal
+    if cfg.storage is not None:journal.require_clear(db)
     old = db.execute('SELECT * FROM messages WHERE gmail_id=?', (msg_id,)).fetchone()
     doc = sync_get(api, msg_id, 'metadata')
     if doc.get('id') != msg_id:
@@ -1070,46 +1072,47 @@ def process_message(db: sqlite3.Connection, cfg: Config, store: Storage, api: Gm
         if doc.get('id') != msg_id:
             raise ArchiveError('Gmail returned a different RAW message ID')
         raw = extract_raw(doc)
-        sha, size = store.save(doc, raw, catalog, old, previous_catalog)
-        subject, sender = headers_of(raw)
-        increment(db, run_id, downloaded=1, bytes_written=size, verified=1)
-        event(db, run_id, 'INFO', 'DOWNLOAD', f'EML {size} byte SHA-256 {sha[:16]}', msg_id)
+        sha,size=hashlib.sha256(raw).hexdigest(),len(raw)
+        subject,sender=headers_of(raw)
     else:
         assert old is not None
-        newids = sorted(set(doc.get('labelIds', [])))
-        oldids = sorted(json.loads(old['labels_json']))
-        # Ricostruisco anche le viste per eventuali rinomini etichetta.
-        if newids != oldids or previous_catalog != catalog:
-            store.relabel(old, newids, catalog, previous_catalog)
-            increment(db, run_id, updated=1)
-            event(db, run_id, 'INFO', 'LABEL_UPDATE', f'{len(oldids)} -> {len(newids)} etichette', msg_id)
-        sha, size, subject, sender = old['sha256'], old['byte_size'], old['subject'], old['sender']
-        increment(db, run_id, verified=1)
-    label_ids = sorted(set(doc.get('labelIds', [])))
-    trash_stamp = now() if 'TRASH' in label_ids else None
-    pretrash = old['pretrash_labels_json'] if old and 'pretrash_labels_json' in old.keys() else None
-    if old and 'TRASH' in label_ids and 'TRASH' not in set(json.loads(old['labels_json'])):
-        pretrash = old['labels_json']
-    if 'TRASH' not in label_ids:
-        pretrash = None
-    db.execute('''
-        INSERT INTO messages(gmail_id,thread_id,internal_ms,byte_size,sha256,labels_json,subject,sender,
-          relpath,archived_at,verified_at,last_seen_at,last_seen_run,remote_present,trashed_at,
-          local_deleted,local_deleted_at,sync_excluded,pretrash_labels_json)
-        VALUES(?,?,?,?,?,?,?,?,?,?,?,?,?,1,?,0,NULL,0,?)
-        ON CONFLICT(gmail_id) DO UPDATE SET
-          thread_id=excluded.thread_id,internal_ms=excluded.internal_ms,
-          byte_size=excluded.byte_size,sha256=excluded.sha256,
-          labels_json=excluded.labels_json,subject=excluded.subject,sender=excluded.sender,
-          verified_at=excluded.verified_at,last_seen_at=excluded.last_seen_at,
-          last_seen_run=excluded.last_seen_run,remote_present=1,
-          trashed_at=excluded.trashed_at,local_deleted=0,local_deleted_at=NULL,sync_excluded=0,
-          pretrash_labels_json=excluded.pretrash_labels_json
-    ''', (msg_id, str(doc.get('threadId', '')), ms, size, sha, json.dumps(label_ids), subject, sender,
-          str(store.object_path(msg_id).relative_to(store.root)), old['archived_at'] if old else now(),
-          now(), now(), run_id, trash_stamp, pretrash))
+        sha,size,subject,sender=old['sha256'],old['byte_size'],old['subject'],old['sender']
+    label_ids=sorted(set(doc.get('labelIds',[])))
+    oldids=sorted(json.loads(old['labels_json'])) if old else []
+    relabel=not use_raw and (label_ids!=oldids or previous_catalog!=catalog)
+    trash_stamp=now() if 'TRASH' in label_ids else None
+    pretrash=old['pretrash_labels_json'] if old and 'pretrash_labels_json' in old.keys() else None
+    if old and 'TRASH' in label_ids and 'TRASH' not in oldids:pretrash=old['labels_json']
+    if 'TRASH' not in label_ids:pretrash=None
+    intended={'gmail_id':msg_id,'thread_id':str(doc.get('threadId','')),'internal_ms':ms,
+              'byte_size':size,'sha256':sha,'labels_json':json.dumps(label_ids),
+              'subject':subject,'sender':sender,
+              'relpath':str(store.object_path(msg_id).relative_to(store.root)),
+              'archived_at':old['archived_at'] if old else now(),'verified_at':now(),
+              'last_seen_at':now(),'last_seen_run':run_id,'remote_present':1,
+              'trashed_at':trash_stamp,'local_deleted':0,'local_deleted_at':None,
+              'sync_excluded':0,'pretrash_labels_json':pretrash}
+    if use_raw:
+        if cfg.storage is not None:
+            journal.begin(db,store,msg_id,'save',intended,
+                          metadata=store.intended_metadata(doc,raw,catalog))
+        actual=store.save(doc,raw,catalog,old,previous_catalog)
+        if actual!=(sha,size):raise ArchiveError('Archive save identity changed')
+        increment(db,run_id,downloaded=1,bytes_written=size,verified=1)
+        event(db,run_id,'INFO','DOWNLOAD',f'EML {size} byte SHA-256 {sha[:16]}',msg_id)
+    else:
+        if relabel:
+            if cfg.storage is not None:
+                journal.begin(db,store,msg_id,'relabel',intended,
+                              metadata=store.intended_relabel(old,label_ids,catalog))
+            store.relabel(old,label_ids,catalog,previous_catalog)
+            increment(db,run_id,updated=1)
+            event(db,run_id,'INFO','LABEL_UPDATE',f'{len(oldids)} -> {len(label_ids)} etichette',msg_id)
+        increment(db,run_id,verified=1)
+    journal.write_catalog(db,intended)
+    if cfg.storage is not None:journal.finish(db,msg_id)
     db.commit()
-    increment(db, run_id, examined=1)
+    increment(db,run_id,examined=1)
 
 
 def set_label_enabled(cfg: Config, label_id: str, enabled: bool) -> None:
@@ -1133,6 +1136,19 @@ def set_label_enabled(cfg: Config, label_id: str, enabled: bool) -> None:
             db.commit()
 
 
+def delete_verified_copy(db,cfg,store,row):
+    from . import archive_journal as journal
+    stamp=now()
+    if cfg.storage is not None:
+        journal.begin(db,store,row['gmail_id'],'delete',
+                      {'local_deleted':1,'local_deleted_at':stamp},mode='patch')
+    removed=store.delete_local(row)
+    db.execute('UPDATE messages SET local_deleted=1,local_deleted_at=? WHERE gmail_id=?',(stamp,row['gmail_id']))
+    if cfg.storage is not None:journal.finish(db,row['gmail_id'])
+    db.commit()
+    return removed
+
+
 def delete_local_message(cfg: Config, msg_id: str) -> int:
     """Elimino la copia locale senza effettuare alcuna chiamata Gmail."""
     init_db(cfg)
@@ -1152,9 +1168,8 @@ def delete_local_message(cfg: Config, msg_id: str) -> int:
                 raise ArchiveError('Copia protetta dalla pulizia Gmail: eliminazione vietata')
             if int(row['local_deleted']) == 1:
                 return 0
-            removed = Storage(cfg).delete_local(row)
-            db.execute('UPDATE messages SET local_deleted=1,local_deleted_at=? WHERE gmail_id=?', (now(), msg_id))
-            db.commit()
+            store=Storage(cfg)
+            removed=delete_verified_copy(db,cfg,store,row)
             publish_health(db, cfg)
             return removed
 
@@ -1194,9 +1209,7 @@ def delete_local_messages(cfg: Config, msg_ids: list[str] | tuple[str, ...]) -> 
             deleted_messages = 0
             for msg_id in ids:
                 row = by_id[msg_id]
-                removed_files += store.delete_local(row)
-                db.execute('UPDATE messages SET local_deleted=1,local_deleted_at=? WHERE gmail_id=?', (now(), msg_id))
-                db.commit()
+                removed_files += delete_verified_copy(db,cfg,store,row)
                 deleted_messages += 1
             publish_health(db, cfg)
             return deleted_messages, removed_files
@@ -1270,6 +1283,9 @@ def request_local_restore(cfg: Config, msg_id: str) -> None:
         if cfg.storage is not None and cfg.config_source is not None:
             cfg = load_config(cfg.config_source)
         with contextlib.closing(connection(cfg)) as db:
+            if cfg.storage is not None:
+                from . import archive_journal as journal
+                journal.require_clear(db)
             row = db.execute('SELECT local_deleted FROM messages WHERE gmail_id=?', (msg_id,)).fetchone()
             if row is None:
                 raise ArchiveError('Messaggio non presente nel catalogo locale')
@@ -1317,6 +1333,9 @@ def restore_message_to_gmail(cfg: Config, source_msg_id: str, *, api_override=No
             run_id = start_run(db, 'manual-web-restore', 'RESTORE')
             publish_health(db, cfg)
             try:
+                if cfg.storage is not None:
+                    from . import archive_journal as journal
+                    journal.require_clear(db)
                 row = db.execute('SELECT * FROM messages WHERE gmail_id=?', (source_msg_id,)).fetchone()
                 if row is None:
                     raise ArchiveError('Messaggio non presente nel catalogo locale')
@@ -1495,14 +1514,25 @@ def prune_old(db: sqlite3.Connection, cfg: Config, store: Storage, api: GmailAPI
             db.commit()
             event(db, run_id, 'INFO', 'RETENTION_PROTECTED',
                   'Copia EML protetta permanentemente prima della pulizia Gmail', msg_id)
+        if managed:
+            from . import archive_journal as journal
+            journal.require_clear(db)
         response = api.trash(msg_id)
         if response.get('id') != msg_id or 'TRASH' not in response.get('labelIds', []):
             raise ArchiveError(f'Gmail non conferma TRASH per {msg_id}')
         # Aggiorno le viste locali ma non modifico mai i byte dell'oggetto .eml.
         new_labels = sorted(set(response.get('labelIds', [])))
-        store.relabel(row, new_labels, catalog)
+        stamp=now()
+        if managed:
+            row=db.execute('SELECT * FROM messages WHERE gmail_id=?',(msg_id,)).fetchone()
+            journal.begin(db,store,msg_id,'relabel',
+                          {'labels_json':json.dumps(new_labels),'trashed_at':stamp,'verified_at':stamp,
+                           'pretrash_labels_json':row['labels_json']},mode='patch',
+                          metadata=store.intended_relabel(row,new_labels,catalog))
+        store.relabel(row,new_labels,catalog)
         db.execute('UPDATE messages SET labels_json=?,trashed_at=?,verified_at=?,pretrash_labels_json=? WHERE gmail_id=?',
-                   (json.dumps(new_labels), now(), now(), row['labels_json'], msg_id))
+                   (json.dumps(new_labels),stamp,stamp,row['labels_json'],msg_id))
+        if managed:journal.finish(db,msg_id)
         db.commit()
         increment(db, run_id, trashed=1)
         event(db, run_id, 'INFO', 'TRASH', 'Verifica locale+remota SHA-256 OK; spostata nel Cestino', msg_id)
@@ -1533,6 +1563,9 @@ def do_sync(cfg: Config, *, origin: str = 'manual', api_override=None, force_ful
             publish_health(db, cfg)
             errors = 0
             try:
+                if cfg.storage is not None:
+                    from . import archive_journal as journal
+                    journal.reconcile(db,cfg)
                 store = Storage(cfg)
                 store.check()
                 api = api_override or GmailAPI(cfg)
@@ -1584,6 +1617,7 @@ def do_sync(cfg: Config, *, origin: str = 'manual', api_override=None, force_ful
 
                 def sync_one(msg_id: str):
                     nonlocal errors
+                    if cfg.storage is not None:journal.require_clear(db)
                     try:
                         process_message(db, cfg, store, api, catalog, run_id, msg_id, prev_catalog, disabled_labels)
                     except SyncReadMissing as exc:
@@ -1592,6 +1626,8 @@ def do_sync(cfg: Config, *, origin: str = 'manual', api_override=None, force_ful
                                   f'Gmail HTTP 404 ({exc.fmt}); recupero da riprovare, rimozione non accertata', msg_id)
                         missing[msg_id] = exc.fmt
                     except Exception as exc:
+                        if cfg.storage is not None and journal.pending(db):
+                            raise ArchiveError('Archive write interrupted; reconciliation required') from None
                         missing.pop(msg_id, None)
                         errors += 1
                         increment(db, run_id, errors=1)
@@ -1704,6 +1740,9 @@ def verify_archive(cfg: Config, *, origin: str = 'manual-audit') -> int:
             publish_health(db, cfg)
             errors = 0
             try:
+                if cfg.storage is not None:
+                    from . import archive_journal as journal
+                    journal.require_clear(db)
                 store = Storage(cfg)
                 store.check()
                 catalog = json.loads(get_state(db, 'labels_catalog', '{}'))

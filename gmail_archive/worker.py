@@ -242,9 +242,14 @@ def worker_forever(cfg):
                         continue
                     if current.db_path not in recovered:
                         init_db(current)
-                        with contextlib.closing(connection(current)) as db:
+                        from .setup import exclusive
+                        with exclusive(current.db_path.parent/'gmail-sync.lock'),contextlib.closing(connection(current)) as db:
                             recover_interrupted(db)
-                            publish_health(db, current)
+                            if managed:
+                                from . import archive_journal as journal
+                                try:journal.reconcile(db,current)
+                                finally:publish_health(db,current)
+                            else:publish_health(db,current)
                         if not managed:
                             reconcile_disabled_label_requests(current)
                         recovered.add(current.db_path)

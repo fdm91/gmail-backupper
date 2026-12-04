@@ -443,3 +443,67 @@ def test_reconcile_requires_positive_verified_raw(tmp_path,monkeypatch):
         assert db.execute('SELECT restored_gmail_id FROM gmail_restores WHERE source_gmail_id=?',(fake.id,)).fetchone()[0]==remote_id
     assert core.restore_message_to_gmail(cfg,fake.id,api_override=fake)[0]!=0
     assert fake.calls_to_insert==1
+
+
+def test_save_intent_recovers_after_eml_before_sidecar(tmp_path,monkeypatch):
+    from gmail_archive import archive_journal as journal
+    cfg=managed_config(tmp_path,monkeypatch);fake=FakeGmail()
+    cls=type(Storage(cfg).backend);put=cls.put
+    def interrupt(self,key,data,**kwargs):
+        if key.startswith('metadata/'):raise OSError('synthetic interruption')
+        return put(self,key,data,**kwargs)
+    monkeypatch.setattr(cls,'put',interrupt)
+    assert do_sync(cfg,api_override=fake,force_full=True)!=0
+    assert row_for(cfg,fake.id) is None
+    assert Storage(cfg).presence(fake.id)==(True,False)
+    monkeypatch.setattr(cls,'put',put)
+    with contextlib.closing(connection(cfg)) as db:
+        assert len(journal.pending(db))==1
+        assert journal.reconcile(db,cfg)==1
+        assert not journal.pending(db)
+        assert core.get_state(db,'full_verified_cycles')=='0'
+    assert Storage(cfg).read_verified(row_for(cfg,fake.id))==fake.raw
+
+
+def test_relabel_intent_recovers_protected_remote_absent_copy(tmp_path,monkeypatch):
+    from gmail_archive import archive_journal as journal
+    cfg=managed_config(tmp_path,monkeypatch);fake=FakeGmail()
+    assert do_sync(cfg,api_override=fake,force_full=True)==0
+    with contextlib.closing(connection(cfg)) as db:
+        db.execute("UPDATE messages SET retention_protected_at=1,retention_labels_json=labels_json WHERE gmail_id=?",(fake.id,))
+        db.commit()
+    fake.label_ids=['INBOX']
+    cls=type(Storage(cfg).backend);put=cls.put
+    def interrupt(self,key,data,**kwargs):
+        result=put(self,key,data,**kwargs)
+        if key.startswith('metadata/'):raise OSError('synthetic interruption after relabel')
+        return result
+    monkeypatch.setattr(cls,'put',interrupt)
+    assert do_sync(cfg,api_override=fake,force_full=True)!=0
+    fake.present=False
+    monkeypatch.setattr(cls,'put',put)
+    with contextlib.closing(connection(cfg)) as db:
+        assert journal.reconcile(db,cfg)==1
+    row=row_for(cfg,fake.id)
+    assert row['retention_protected_at']==1 and row['local_deleted']==0
+    assert Storage(cfg).read_verified(row)==fake.raw
+    assert json.loads(row['labels_json'])==['INBOX']
+
+
+def test_partial_delete_intent_never_replays_destructive_action(tmp_path,monkeypatch):
+    from gmail_archive import archive_journal as journal
+    cfg=managed_config(tmp_path,monkeypatch);fake=FakeGmail()
+    assert do_sync(cfg,api_override=fake,force_full=True)==0
+    cls=type(Storage(cfg).backend);delete=cls.delete
+    def interrupt(self,key):
+        if key.startswith('metadata/'):raise OSError('synthetic interruption after EML deletion')
+        return delete(self,key)
+    monkeypatch.setattr(cls,'delete',interrupt)
+    with pytest.raises(OSError):core.delete_local_message(cfg,fake.id)
+    assert Storage(cfg).presence(fake.id)==(False,True)
+    monkeypatch.setattr(cls,'delete',delete)
+    with contextlib.closing(connection(cfg)) as db:
+        with pytest.raises(ArchiveError,match='Partial or ambiguous'):journal.reconcile(db,cfg)
+        assert len(journal.pending(db))==1
+    assert Storage(cfg).presence(fake.id)==(False,True)
+    assert row_for(cfg,fake.id)['local_deleted']==0

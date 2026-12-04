@@ -433,6 +433,16 @@ class ManagedStorage:
         return {'schema':2,'id':msg['id'],'thread_id':msg.get('threadId',''),'internal_ms':int(msg['internalDate']),
                 'size':size,'sha256':sha,'label_ids':ids,'label_names':[labels[x]['name'] for x in ids]}
 
+    def intended_metadata(self,msg,raw,labels):
+        return json.dumps(self._meta(msg,raw,labels),ensure_ascii=False).encode()
+
+    def intended_relabel(self,row,labels_new,catalog):
+        _,side=self._keys(row['gmail_id'])
+        meta=json.loads(self.backend.get(side,MAX_META))
+        meta['label_ids']=sorted(set(labels_new))
+        meta['label_names']=[catalog[x]['name'] for x in meta['label_ids']]
+        return json.dumps(meta,ensure_ascii=False).encode()
+
     def save(self,msg,raw,labels,old,previous_catalog=None):
         self.check()
         if not raw or len(raw)>MAX_EML:
@@ -440,7 +450,13 @@ class ManagedStorage:
         meta=self._meta(msg,raw,labels)
         require_local_mutation(self.cfg, msg['id'], content=(meta['sha256'],meta['size']))
         obj,side=self._keys(msg['id'])
-        self.backend.put(obj,raw)
+        from .archive_journal import require_intent
+        require_intent(self.cfg,msg['id'],'save')
+        if self.backend.exists(obj):
+            if digest(self.backend.get(obj,MAX_EML))!=digest(raw):
+                raise ArchiveError('Existing EML differs; preserved for manual recovery')
+        else:
+            self.backend.put(obj,raw,exclusive=True)
         if digest(self.backend.get(obj,MAX_EML))!=digest(raw):
             raise ArchiveError('Archive EML readback failed')
         self.backend.put(side,json.dumps(meta,ensure_ascii=False).encode())
@@ -452,11 +468,11 @@ class ManagedStorage:
         self.check()
         self.read_verified(row)
         _,side=self._keys(row['gmail_id'])
-        meta=json.loads(self.backend.get(side,MAX_META))
-        meta['label_ids']=sorted(set(labels_new))
-        meta['label_names']=[catalog[x]['name'] for x in meta['label_ids']]
-        self.backend.put(side,json.dumps(meta,ensure_ascii=False).encode())
-        expected=dict(row);expected['labels_json']=json.dumps(meta['label_ids'])
+        from .archive_journal import require_intent
+        require_intent(self.cfg,row['gmail_id'],'relabel')
+        data=self.intended_relabel(row,labels_new,catalog)
+        self.backend.put(side,data)
+        expected=dict(row);expected['labels_json']=json.dumps(sorted(set(labels_new)))
         self.read_verified(expected)
 
     def delete_local(self,row):
@@ -466,6 +482,8 @@ class ManagedStorage:
             return 0
         self.read_verified(row)
         obj,side=self._keys(row['gmail_id'])
+        from .archive_journal import require_intent
+        require_intent(self.cfg,row['gmail_id'],'delete')
         # Explicit deletion is non-atomic across two keys; an interrupted deletion fails closed.
         self.backend.delete(obj)
         self.backend.delete(side)

@@ -105,7 +105,8 @@ def integrity(db):
 
 def check_quiescent(db):
     require(not db.execute("SELECT 1 FROM requests WHERE state='RUNNING' LIMIT 1").fetchone()
-            and not db.execute("SELECT 1 FROM runs WHERE state='RUNNING' LIMIT 1").fetchone(),
+            and not db.execute("SELECT 1 FROM runs WHERE state='RUNNING' LIMIT 1").fetchone()
+            and not db.execute("SELECT 1 FROM state WHERE key GLOB 'archive_intent:*' LIMIT 1").fetchone(),
             'Catalog contains interrupted/running work; recover the worker before backup')
 
 

@@ -881,3 +881,14 @@ python -m gmail_archive.cli --config /data/config.json reconcile-backup BACKUP_I
 ```
 
 A bounded 30-entry UI history is not snapshot retention; independent receipts and remote snapshots are retained. The app does not automatically delete them. Pianificare lo spazio e conservare separatamente ID e SHA-256; la riconciliazione verifica senza riscrivere il backup.
+
+
+### Archive crash recovery (1.3.1 candidate)
+
+Managed EML/sidecar saves, relabels and explicit local deletions now use durable per-message intents, cleared in the same SQLite transaction as the catalog update. Recovery completes only a byte-verified intended result or abandons a completely untouched operation. A missing sidecar for a verified newly written EML can be recreated from its trusted intent without replacing an existing object. An ambiguous/partial deletion is never automatically replayed. Unknown or different existing EML bytes (including changed managed drafts) are preserved for investigation rather than overwritten; this is intentionally stricter than the previous managed behavior. Unresolved intents block snapshot publication and new archive writes. Do not remove intent records, edit the catalog, or delete orphan objects manually.
+
+```sh
+python -m gmail_archive.cli --config /data/config.json reconcile-archive
+```
+
+Add `--account-id ACCOUNT_ID` for a secondary account. The command uses the instance and account locks and does not call Gmail. Reconciliation forces new full verification cycles; protected copies remain protected. If verification fails, preserve the complete state and storage and investigate using an independent backup. These changes still require isolated fault-injection and backend integration acceptance.
