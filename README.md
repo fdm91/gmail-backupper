@@ -896,3 +896,5 @@ python -m gmail_archive.cli --config /data/config.json reconcile-archive
 ```
 
 Add `--account-id ACCOUNT_ID` for a secondary account. The command uses the instance and account locks and does not call Gmail. Reconciliation forces new full verification cycles; protected copies remain protected. If verification fails, preserve the complete state and storage and investigate using an independent backup. These changes still require isolated fault-injection and backend integration acceptance.
+
+Managed and legacy GUI MIME inspection is limited to 48 MiB of original EML, 512 MIME parts and nesting depth 24. Preview text and inline images have aggregate budgets. Attachment downloads decode only the selected attachment; listing computes exact sizes one attachment at a time. These GUI limits do not change original EML archiving or raw EML download limits.

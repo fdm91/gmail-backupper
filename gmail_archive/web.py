@@ -386,16 +386,50 @@ def _gmail_remote_presence(source_msg_id: str, restored_ids: list[str] | tuple[s
     return result
 
 
+MIME_GUI_MAX = 48 * 1024 * 1024
+MIME_PART_MAX = 512
+MIME_DEPTH_MAX = 24
+
+
+def _bounded_parts(message):
+    stack = [(message, 0)]
+    count = 0
+    while stack:
+        part, depth = stack.pop()
+        count += 1
+        if count > MIME_PART_MAX or depth > MIME_DEPTH_MAX:
+            raise ArchiveError('MIME structure exceeds GUI limits')
+        yield part
+        if part.is_multipart():
+            children = part.get_payload()
+            if len(children) + len(stack) + count > MIME_PART_MAX:
+                raise ArchiveError('MIME part count exceeds GUI limits')
+            stack.extend((child, depth + 1) for child in reversed(children))
+
+
+def _parse_gui_mime(raw):
+    if len(raw) > MIME_GUI_MAX:
+        raise ArchiveError('EML exceeds GUI MIME limit')
+    try:
+        message = email.parser.BytesParser(policy=email.policy.default).parsebytes(raw)
+        list(_bounded_parts(message))
+    except RecursionError:
+        raise ArchiveError('MIME nesting exceeds GUI limits') from None
+    return message
+
+
 def _read_message(row: sqlite3.Row):
     if int(row['local_deleted']) != 0 or int(row['sync_excluded']) != 0:
         raise FileNotFoundError('Copia locale non disponibile')
     store = Storage(CFG)
+    if row['byte_size'] > MIME_GUI_MAX:
+        raise ArchiveError('EML exceeds GUI MIME limit')
     raw = store.read_verified(row, read_only=True)
-    return email.parser.BytesParser(policy=email.policy.default).parsebytes(raw)
+    return _parse_gui_mime(raw)
 
 
-def _downloadable_parts(message) -> list[tuple[object, bytes, str, str]]:
-    rows: list[tuple[object, bytes, str, str]] = []
+def _downloadable_parts(message) -> list[tuple[object, str, str]]:
+    rows: list[tuple[object, str, str]] = []
     for part in message.walk() if message.is_multipart() else [message]:
         if part.is_multipart():
             continue
@@ -403,11 +437,10 @@ def _downloadable_parts(message) -> list[tuple[object, bytes, str, str]]:
         disposition = part.get_content_disposition()
         if not filename and disposition != 'attachment':
             continue
-        payload = part.get_payload(decode=True) or b''
         name = str(filename or f'allegato-{len(rows)+1}.bin').replace('\r', ' ').replace('\n', ' ').strip()
         if not name:
             name = f'allegato-{len(rows)+1}.bin'
-        rows.append((part, payload, name[:240], str(part.get_content_type() or 'application/octet-stream')))
+        rows.append((part, name[:240], str(part.get_content_type() or 'application/octet-stream')))
     return rows
 
 
@@ -423,7 +456,8 @@ def _message_content(row: sqlite3.Row) -> dict:
         'subject': str(message.get('Subject', '')),
     }
     attachments = []
-    for index, (_part, payload, name, content_type) in enumerate(_downloadable_parts(message)):
+    for index, (part, name, content_type) in enumerate(_downloadable_parts(message)):
+        payload = part.get_payload(decode=True) or b''
         attachments.append({'index': index, 'name': name, 'type': content_type, 'size': len(payload)})
     has_html = any(
         not part.is_multipart() and part.get_content_type() == 'text/html'
@@ -436,18 +470,21 @@ def _message_content(row: sqlite3.Row) -> dict:
 def _email_preview_document(row: sqlite3.Row) -> str:
     message = _read_message(row)
     cid_map: dict[str, str] = {}
+    image_budget = 5 * 1024 * 1024
     for part in message.walk() if message.is_multipart() else [message]:
         cid = str(part.get('Content-ID', '')).strip().strip('<>')
         content_type = str(part.get_content_type() or '').lower()
         if not cid or content_type not in _EmailHTMLSanitizer.SAFE_IMAGE_TYPES:
             continue
         payload = part.get_payload(decode=True) or b''
-        if len(payload) > 5 * 1024 * 1024:
+        if len(payload) > image_budget or cid in cid_map:
             continue
+        image_budget -= len(payload)
         cid_map[cid] = f'data:{content_type};base64,' + base64.b64encode(payload).decode('ascii')
 
     html_parts: list[str] = []
     plain_parts: list[str] = []
+    text_budget = 1000000
     for part in message.walk() if message.is_multipart() else [message]:
         if part.is_multipart() or part.get_filename() or part.get_content_disposition() == 'attachment':
             continue
@@ -459,6 +496,8 @@ def _email_preview_document(row: sqlite3.Row) -> str:
             text = str(part.get_content())
         except (LookupError, UnicodeError):
             text = payload.decode('utf-8', 'replace')
+        text = text[:text_budget]
+        text_budget -= len(text)
         if content_type == 'text/html':
             html_parts.append(text)
         else:
@@ -869,7 +908,8 @@ def download_attachment(request: Request, msg_id: str, attachment_index: int):
         return HTMLResponse(tr('EML locale non disponibile'), status_code=404)
     if attachment_index >= len(attachments):
         return HTMLResponse(tr('Allegato non presente'), status_code=404)
-    _part, payload, name, _content_type = attachments[attachment_index]
+    part, name, _content_type = attachments[attachment_index]
+    payload = part.get_payload(decode=True) or b''
     fallback = re.sub(r'[^A-Za-z0-9._-]+', '_', name).strip('._')[:120] or f'allegato-{attachment_index+1}.bin'
     disposition = f"attachment; filename=\"{fallback}\"; filename*=UTF-8''{quote(name, safe='')}"
     return Response(payload, media_type='application/octet-stream', headers={'Content-Disposition': disposition})
