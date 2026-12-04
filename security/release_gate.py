@@ -14,7 +14,7 @@ REPO = 'https://github.com/fdm91github/gmail-backupper'
 SEVERITIES = {'UNKNOWN','LOW','MEDIUM','HIGH','CRITICAL'}
 BLOCKING = {'UNKNOWN','HIGH','CRITICAL'}
 PREFIXES = ('gmail_archive/', 'templates/', 'static/', 'tests/', 'security/')
-SCOPE_FILES = {'.dockerignore','Dockerfile','requirements.txt','requirements-dev.txt','requirements-runtime.lock',
+SCOPE_FILES = {'.dockerignore','Dockerfile','requirements.txt','requirements-dev.txt','requirements-runtime.lock','requirements-runtime-linux-amd64.lock',
                'compose.yaml','compose.portainer.yaml','compose.local.yaml','compose.nfs.yaml',
                'compose.dockerhub.yaml','compose.dockerhub.local.yaml','compose.dockerhub.nfs.yaml','compose.dockerhub.local-nfs.yaml'}
 # Policy includes runtime, test and audit sources, excluding the policy itself.

@@ -56,3 +56,7 @@ PST is withdrawn from the unreleased candidate. The existing security, native pr
 ## 1.3.1 candidate
 
 The schema-2 exact-candidate gate applies the same mandatory DR probe, evidence hash, explicit backup and distribution reviews to 1.3.1. Schema-1 policies remain restricted to historical 1.1.2. Test an actual snapshot from the published 1.3.0 image in a fresh isolated instance as well as a 1.3.1 round trip. No 1.3.0 approval, evidence digest or exception is carried forward. The new release remains blocked until all release-scope regressions and external integration checks are complete.
+
+### Runtime wheel identity (1.3.1, Linux/amd64)
+
+The runtime dependency stage and CI consume the reviewed `requirements-runtime-linux-amd64.lock` with pip `--require-hashes --only-binary=:all:`. `security/check_runtime_lock.py` checks exact agreement with the version constraints and the installed runtime inventory. Both locks and the verification code are in the reviewed source scope. The 42-wheel closure was collected against the pinned CPython 3.13 base and installed offline with hash checking before adoption; the exact candidate must still build and pass the image audit. The hash lock does not certify publisher identity or legal/source provenance. Test-only requirements remain separate and version-constrained; they do not enter the final runtime. Any dependency/base change requires a new reviewed lock as appropriate and a fresh candidate audit. No fallback to unhashed runtime installs or unreviewed platforms.
