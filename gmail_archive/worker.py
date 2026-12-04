@@ -180,6 +180,8 @@ def execute_job(cfg, reason: str, job_id: int | None = None) -> tuple[int, int |
         return 0, None
     if reason.startswith('gmail-restore:'):
         return restore_message_to_gmail(cfg, reason.split(':', 1)[1])
+    if reason not in ('manual-audit','manual','scheduled','manual-web','manual-web-full'):
+        raise ArchiveError('Unknown job type')
     rc = verify_archive(cfg, origin=reason) if reason == 'manual-audit' else do_sync(
         cfg, origin=reason, force_full=(reason == 'manual-web-full'))
     with contextlib.closing(connection(cfg)) as db:
@@ -188,8 +190,16 @@ def execute_job(cfg, reason: str, job_id: int | None = None) -> tuple[int, int |
     return rc, run_id
 
 
-def process_one(cfg):
-    """Claim and finish one job in this account's own persistent queue."""
+def process_one(cfg, *, primary=None):
+    """Claim and finish a job while holding the managed instance barrier."""
+    from .backup_lock import snapshot,primary_config_path
+    if primary is not None:
+        with snapshot(primary_config_path(primary).parent):
+            return _process_one(cfg)
+    return _process_one(cfg)
+
+
+def _process_one(cfg):
     with contextlib.closing(connection(cfg)) as db:
         db.execute('BEGIN IMMEDIATE')
         job = db.execute("SELECT * FROM requests WHERE state='QUEUED' ORDER BY id LIMIT 1").fetchone()
@@ -223,6 +233,9 @@ def worker_forever(cfg):
     signal.signal(signal.SIGINT, shutdown)
     managed = cfg.storage is not None
     primary = cfg.config_source
+    if managed:
+        from .backup_lock import primary_config_path,snapshot
+        primary = primary_config_path(primary)
     recovered = set()
     maintenance = {}
     while not STOP:
@@ -236,39 +249,46 @@ def worker_forever(cfg):
             # Schedule every account before starting potentially long-running jobs.
             for key in keys:
                 try:
-                    current = account_config(primary, key) if managed else cfg
-                    if current.restore_pending:
-                        # Keep recovered historical state intact while offline.
-                        continue
-                    if current.db_path not in recovered:
-                        init_db(current)
-                        from .setup import exclusive
-                        with exclusive(current.db_path.parent/'gmail-sync.lock'),contextlib.closing(connection(current)) as db:
-                            recover_interrupted(db)
-                            if managed:
-                                from . import archive_journal as journal
-                                try:journal.reconcile(db,current)
-                                finally:publish_health(db,current)
-                            else:publish_health(db,current)
-                        if not managed:
-                            reconcile_disabled_label_requests(current)
-                        recovered.add(current.db_path)
-                    with contextlib.closing(connection(current)) as db:
-                        maybe_schedule(db, current)
-                        if time.monotonic() - maintenance.get(current.db_path, -3600) > 3600:
-                            prune_logs(db, current.archive_history_days)
-                            if managed:
-                                from .oauth_renewal import discard_expired_renewal
-                                discard_expired_renewal(current)
-                            maintenance[current.db_path] = time.monotonic()
-                        if int(time.time()) % 60 < 10:
-                            publish_health(db, current)
-                    active.append(current)
+                    with (snapshot(primary.parent) if managed else contextlib.nullcontext()):
+                        current = account_config(primary, key) if managed else cfg
+                        if current.restore_pending:
+                            # Keep recovered historical state intact while offline.
+                            continue
+                        if current.db_path not in recovered:
+                            from .setup import exclusive
+                            with exclusive(current.db_path.parent/'gmail-sync.lock'):
+                                init_db(current)
+                            with exclusive(current.db_path.parent/'gmail-sync.lock'),contextlib.closing(connection(current)) as db:
+                                recover_interrupted(db)
+                                if managed:
+                                    from . import archive_journal as journal
+                                    try:journal.reconcile(db,current)
+                                    finally:publish_health(db,current)
+                                else:publish_health(db,current)
+                            if not managed:
+                                reconcile_disabled_label_requests(current)
+                            recovered.add(current.db_path)
+                        with contextlib.closing(connection(current)) as db:
+                            maybe_schedule(db, current)
+                            if time.monotonic() - maintenance.get(current.db_path, -3600) > 3600:
+                                prune_logs(db, current.archive_history_days)
+                                if managed:
+                                    from .oauth_renewal import discard_expired_renewal
+                                    discard_expired_renewal(current)
+                                maintenance[current.db_path] = time.monotonic()
+                            if int(time.time()) % 60 < 10:
+                                publish_health(db, current)
+                        active.append(current)
                 except (OSError, sqlite3.Error, ArchiveError, ValueError, KeyError) as error:
                     print(f'Account configuration unavailable ({type(error).__name__})', flush=True)
             if managed and not STOP:
                 try:
                     from .backup_policy import tick
+                    # Pending OAuth drafts contain temporary credentials. Clean
+                    # only expired drafts under the shared mutation barrier.
+                    from .accounts import discard_expired_add
+                    with snapshot(primary.parent):
+                        discard_expired_add(primary)
                     tick(primary)
                 except (OSError, sqlite3.Error, ArchiveError, ValueError, KeyError, TypeError) as error:
                     print(f'Backup scheduling unavailable ({type(error).__name__})', flush=True)
@@ -277,7 +297,7 @@ def worker_forever(cfg):
                 if STOP:
                     break
                 try:
-                    process_one(current)
+                    process_one(current,primary=primary if managed else None)
                 except (OSError, sqlite3.Error, ArchiveError, ValueError, KeyError):
                     continue
         except (OSError, sqlite3.Error, ArchiveError, ValueError, KeyError):

@@ -2551,5 +2551,7 @@
     "en": "← HISTORY",
     "es": "← HISTORIAL",
     "fr": "← HISTORIQUE"
-  }
+  },
+  "Configurazioni account interrotte": {"en":"Interrupted account setups","es":"Configuraciones de cuentas interrumpidas","fr":"Configurations de compte interrompues"},
+  "Per riprendere la configurazione, inserisci lo stesso indirizzo Gmail e la stessa destinazione nel modulo seguente, quindi autorizza nuovamente Google. Nessun archivio parziale viene eliminato automaticamente.": {"en":"To resume setup, enter the same Gmail address and destination below, then authorize Google again. No partial archive is automatically deleted.","es":"Para reanudar la configuración, introduce la misma dirección de Gmail y el mismo destino abajo y vuelve a autorizar Google. No se elimina automáticamente ningún archivo parcial.","fr":"Pour reprendre la configuration, saisissez la même adresse Gmail et la même destination ci-dessous, puis autorisez de nouveau Google. Aucune archive partielle n’est supprimée automatiquement."}
 }

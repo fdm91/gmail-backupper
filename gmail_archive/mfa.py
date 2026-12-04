@@ -272,7 +272,10 @@ def main():
     cfg=load_config()
     if cfg.storage is None or cfg.config_source is None:
         parser.error('Managed installation required')
-    AuthStore(cfg.config_source.parent/'web-auth.sqlite3').reset()
+    from .backup_lock import lifetime,snapshot,primary_config_path
+    primary=primary_config_path(cfg.config_source)
+    with lifetime(primary.parent),snapshot(primary.parent,exclusive=True):
+        AuthStore(primary.parent/'web-auth.sqlite3').reset()
     print('MFA disabled; all web sessions invalidated. Password login is required.')
 
 

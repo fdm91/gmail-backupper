@@ -98,3 +98,33 @@ def test_receipt_reconciliation_rejects_corruption(tmp_path,monkeypatch):
     snap=tmp_path/'storage'/'repository'/'snapshots'/result['id']
     with (snap/'instance.zip').open('ab') as out:out.write(b'tamper')
     with pytest.raises(ArchiveError):verify_completed_receipt(primary,opts,result['id'])
+
+
+def test_snapshot_barrier_across_processes(tmp_path):
+    import subprocess
+    import sys
+    script = """
+import sys
+from pathlib import Path
+from gmail_archive.backup_lock import lifetime,snapshot
+from gmail_archive.core import ArchiveError
+kind, path, mode = sys.argv[1:]
+lock = snapshot if kind=='snapshot' else lifetime
+try:
+    with lock(Path(path),exclusive=(mode=='exclusive')):
+        print('ACQUIRED',flush=True)
+except ArchiveError:
+    print('BLOCKED',flush=True)
+"""
+    def attempt(kind, mode):
+        result=subprocess.run([sys.executable,'-c',script,kind,str(tmp_path),mode],
+                              capture_output=True,text=True,check=True,timeout=10)
+        return result.stdout.strip()
+    for name,lock in (('snapshot',snapshot),('lifetime',lifetime)):
+        with lock(tmp_path):
+            assert attempt(name,'shared')=='ACQUIRED'
+            assert attempt(name,'exclusive')=='BLOCKED'
+        with lock(tmp_path,exclusive=True):
+            assert attempt(name,'shared')=='BLOCKED'
+            assert attempt(name,'exclusive')=='BLOCKED'
+        assert attempt(name,'exclusive')=='ACQUIRED'

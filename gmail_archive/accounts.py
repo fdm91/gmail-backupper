@@ -121,15 +121,41 @@ def recoverable_account(primary, email, options):
     return match
 
 
-def require_separate_destination(primary, options, *, exclude=''):
-    location, value = destination_location(options)
+def require_separate_destination(primary, options, *, exclude='', allow_pending=None):
     for key in ('', *account_ids(primary)):
         if key == exclude:
             continue
         cfg = account_config(primary, key)
-        other, old = destination_location(cfg.storage)
-        if location == other and (value == old or value.startswith(old + '/') or old.startswith(value + '/')):
+        if destinations_overlap(options,cfg.storage):
             raise ArchiveError('Usare una destinazione separata dagli archivi degli altri account.')
+    for key, raw in pending_accounts(primary):
+        if key != allow_pending and destinations_overlap(options,raw['storage']):
+            raise ArchiveError('Pending account reserves this destination')
+
+
+def pending_account_list(primary):
+    result = []
+    for key, raw in pending_accounts(primary):
+        options = raw['storage']
+        field = 'prefix' if options['kind'] == 's3' else 'path'
+        result.append({'email':raw['account'], 'kind':options['kind'].upper(), 'path':options[field]})
+    return result
+
+
+def discard_expired_add(primary):
+    """Expire only transient OAuth drafts, never staged account/archive state."""
+    pending = primary.parent / 'account-add.pending.json'
+    if not pending.exists():
+        return
+    try:
+        with exclusive(primary.parent / 'accounts.lock'):
+            if pending.is_symlink() or not pending.is_file() or pending.stat().st_mode & 0o077:
+                return
+            raw = json.loads(pending.read_text())
+            if not 0 <= time.time() - float(raw['created']) <= 1800:
+                pending.unlink(missing_ok=True)
+    except (ArchiveError,OSError,ValueError,TypeError,KeyError):
+        return
 
 
 def suggested_storage(cfg):
@@ -155,9 +181,10 @@ def start_add(primary: Path, form):
         if not re.fullmatch(r'[A-Za-z0-9_.-]{10,250}\.apps\.googleusercontent\.com', client_id) or not 8 <= len(client_secret) <= 512:
             raise ArchiveError('Inserire entrambe le credenziali OAuth oppure lasciare entrambi i campi vuoti.')
         storage = storage_fields(form)
-        require_separate_destination(primary, storage, exclude=None)
         recovery = recoverable_account(primary, email, storage)
         key, archive_id = recovery or (uuid.uuid4().hex, uuid.uuid4().hex)
+        require_separate_destination(primary, storage, exclude=None,
+                                     allow_pending=key if recovery else None)
         directory = account_dir(primary, key)
         # Copy only explicitly shared defaults, never credential generations,
         # restored account policy, or any other account-specific state.
@@ -192,10 +219,11 @@ def complete_add(primary: Path, draft_id, state, code, error):
         raw = draft['conf']
         if any(account_config(primary, key).account == raw['account'] for key in ('', *account_ids(primary))):
             raise ArchiveError('Account già collegato.')
-        require_separate_destination(primary, raw['storage'], exclude=None)
         recovery = recoverable_account(primary, raw['account'], raw['storage'])
         if recovery is not None and recovery != (draft['account_id'], raw['archive_id']):
             raise ArchiveError('Pending account identity changed; restart authorization')
+        require_separate_destination(primary, raw['storage'], exclude=None,
+                                     allow_pending=draft['account_id'] if recovery else None)
         from .setup import exchange_code
         token, catalog = exchange_code(draft, code)
         directory = account_dir(primary, draft['account_id'])

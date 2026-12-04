@@ -1078,8 +1078,6 @@ def settings_page(request:Request):
     if not authorized(request):return login_redirect()
     if INITIAL_CFG.storage is None:return HTMLResponse(tr('Configurazione non gestita dalla GUI'),404)
     from .setup import storage_public, public_origin
-    from .oauth_renewal import discard_expired_renewal
-    discard_expired_renewal(CFG)
     oauth_origin=public_origin()
     return page(request,'settings.html',oauth_origin=oauth_origin,oauth_available=request.headers.get('host','').lower()==urlsplit(oauth_origin).netloc.lower(),storage=storage_public(CFG.storage),auth='key' if CFG.storage.get('private_key') else 'password',
                 cleanup_days=CFG.cleanup_days, cleanup_batch=CFG.max_trash_per_run,
@@ -1178,10 +1176,11 @@ def accounts_page(request: Request):
         return login_redirect()
     if INITIAL_CFG.storage is None:
         return HTMLResponse(tr('Configurazione non gestita dalla GUI'),404)
-    from .accounts import account_list, suggested_storage
+    from .accounts import account_list, suggested_storage, pending_account_list
     from .setup import public_origin, storage_public
     origin=public_origin()
     return page(request, 'accounts.html', accounts=account_list(INITIAL_CFG.config_source),
+                pending_accounts=pending_account_list(INITIAL_CFG.config_source),
                 storage=storage_public(suggested_storage(CFG)), auth='key' if CFG.storage.get('private_key') else 'password',
                 oauth_origin=origin, oauth_available=request.headers.get('host','').lower()==urlsplit(origin).netloc.lower(),
                 run_at=CFG.run_at, timezone=CFG.timezone, schedule_enabled=False)

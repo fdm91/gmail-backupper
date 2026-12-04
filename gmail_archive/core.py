@@ -872,6 +872,8 @@ class GmailAPI:
             if token:
                 params['pageToken'] = token
             response = self.req('GET', '/messages', params=params)
+            if not isinstance(response,dict):
+                raise ArchiveError('Invalid Gmail inventory response')
             messages = response.get('messages', [])
             if (not isinstance(messages, list) or
                     ('messages' not in response and response.get('resultSizeEstimate') != 0)):
@@ -901,18 +903,28 @@ class GmailAPI:
             if token:
                 params['pageToken'] = token
             response = self.req('GET', '/history', params=params)
+            if not isinstance(response,dict):
+                raise ArchiveError('Invalid Gmail history response')
             new_history = response.get('historyId')
             if gmail_history_number(new_history) < gmail_history_number(history_id):
                 raise ArchiveError('Gmail history boundary moved backwards')
             history_id = new_history
-            for h in response.get('history', []):
-                for key in ('messagesAdded', 'labelsAdded', 'labelsRemoved'):
-                    for entry in h.get(key, []):
-                        if entry.get('message', {}).get('id'):
-                            changed.add(entry['message']['id'])
-                for entry in h.get('messagesDeleted', []):
-                    if entry.get('message', {}).get('id'):
-                        deleted.add(entry['message']['id'])
+            history=response.get('history',[])
+            if not isinstance(history,list):
+                raise ArchiveError('Invalid Gmail history records')
+            for h in history:
+                if not isinstance(h,dict):
+                    raise ArchiveError('Invalid Gmail history record')
+                for key in ('messagesAdded','labelsAdded','labelsRemoved','messagesDeleted'):
+                    entries=h.get(key,[])
+                    if not isinstance(entries,list):
+                        raise ArchiveError('Invalid Gmail history entries')
+                    for entry in entries:
+                        message=entry.get('message') if isinstance(entry,dict) else None
+                        msg_id=message.get('id') if isinstance(message,dict) else None
+                        if not isinstance(msg_id,str) or not ID_RE.fullmatch(msg_id):
+                            raise ArchiveError('Invalid Gmail history message ID')
+                        (deleted if key=='messagesDeleted' else changed).add(msg_id)
             token = response.get('nextPageToken')
             if token is not None and not isinstance(token, str):
                 raise ArchiveError('Invalid Gmail history page token')

@@ -493,3 +493,45 @@ def test_missing_reusable_oauth_client_requires_explicit_credentials(instance):
     assert draft and url.startswith(setup.AUTH_URL)
     assert path.read_bytes()==before
     assert not list(account_ids(path)) and not (root/'second').exists()
+
+
+def test_managed_worker_cannot_claim_job_during_snapshot(instance):
+    from gmail_archive.backup_lock import snapshot
+    client,path,root,exchanged=instance
+    cfg=account_config(path)
+    accepted,job=worker.request_sync(cfg,'manual-web')
+    assert accepted
+    with snapshot(path.parent,exclusive=True):
+        with pytest.raises(core.ArchiveError):
+            worker.process_one(cfg,primary=path)
+        with contextlib.closing(core.connection(cfg)) as db:
+            assert db.execute('SELECT state FROM requests WHERE id=?',(job,)).fetchone()[0]=='QUEUED'
+
+
+def test_expired_add_draft_removed_without_touching_pending_archive(instance,monkeypatch):
+    from gmail_archive import accounts
+    client,path,root,exchanged=instance
+    draft,url=accounts.start_add(path,add_form(client))
+    pending=path.parent/'account-add.pending.json'
+    raw=json.loads(pending.read_text())
+    raw['created']-=1900
+    setup.save_json(pending,raw)
+    partial=accounts.account_dir(path,raw['account_id'])
+    partial.mkdir(parents=True,mode=0o700)
+    setup.save_json(partial/'config.pending.json',raw['conf'])
+    accounts.discard_expired_add(path)
+    assert not pending.exists()
+    assert (partial/'config.pending.json').exists()
+    assert 'second@example.net' in client.get('/accounts').text
+    with pytest.raises(core.ArchiveError):
+        accounts.require_separate_destination(path,raw['conf']['storage'])
+
+
+def test_request_body_mismatch_rejected_before_oauth(instance):
+    client,path,root,exchanged=instance
+    old=path.read_bytes()
+    response=client.post('/accounts/add',content=b'account=invalid',
+                         headers={'Content-Type':'application/x-www-form-urlencoded','Content-Length':'1'})
+    assert response.status_code==413
+    assert path.read_bytes()==old and not list(account_ids(path))
+    assert not (path.parent/'account-add.pending.json').exists()
