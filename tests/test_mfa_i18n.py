@@ -71,6 +71,7 @@ def test_mfa_store_concurrent_replay_expiration_and_recovery(tmp_path):
 def test_mfa_web_flow_and_cross_account_scope(instance,monkeypatch):
     client,path,root,exchanged=instance
     web=importlib.import_module('gmail_archive.web')
+    initial_epoch=web.AUTH.status()[1]
     key=add_account(client,path)
     primary=path.read_bytes()
     original_cookie=client.cookies.get('gmail_archive_session')
@@ -94,7 +95,7 @@ def test_mfa_web_flow_and_cross_account_scope(instance,monkeypatch):
     assert 'Codici di recupero' in result.text
     codes=re.findall(r'<code>([0-9A-F]{8}(?:-[0-9A-F]{8}){3})</code>',result.text)
     assert len(codes)==10 and secret not in result.text
-    assert web.AUTH.status()==(True,1) and path.read_bytes()==primary
+    assert web.AUTH.status()==(True,initial_epoch+1) and path.read_bytes()==primary
     assert client.get('/security/qr').status_code==403
     assert codes[0] not in client.get('/security').text
     with TestClient(web.app,base_url='https://backup.example.net',client=('127.0.0.1',50000)) as stale:
@@ -123,7 +124,7 @@ def test_mfa_web_flow_and_cross_account_scope(instance,monkeypatch):
     # Disable only after reauth with a fresh factor; old auth epoch revoked.
     security=client.get('/security')
     result=client.post('/security',data={'token':csrf(security),'action':'disable','password':PASSWORD,'code':codes[0]})
-    assert 'Disattivata' in result.text and web.AUTH.status()==(False,2)
+    assert 'Disattivata' in result.text and web.AUTH.status()==(False,initial_epoch+2)
     assert path.read_bytes()==primary
 
 
