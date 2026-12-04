@@ -555,3 +555,47 @@ def test_dashboard_distinguishes_operation_states(instance):
     for label in ('Gmail synchronization','Instance backup'):
         assert label in page.text
     assert 'automatic deletion is not available' not in page.text.lower()
+
+def test_streamed_zip_backup_and_failed_verification_never_complete(instance,monkeypatch):
+    import hashlib
+    import zipfile
+    from gmail_archive import disaster_recovery as dr
+    from gmail_archive.backup_lock import snapshot
+    client,path,root,exchanged=instance
+    cfg=account_config(path)
+    fake=FakeGmail(payload=b'From: sender@example.test\r\nSubject: streamed ZIP\r\n\r\n'+b'x'*(3*1024*1024))
+    assert core.do_sync(cfg,api_override=fake,force_full=True)==0
+    opts={'kind':'local','path':'stream-backup'}
+    original_get=storage.FilesystemBackend.get
+    def no_eml_get(self,key,limit):
+        assert not key.endswith('.eml'), 'Backup must stream EML instead of materializing it'
+        return original_get(self,key,limit)
+    monkeypatch.setattr(storage.FilesystemBackend,'get',no_eml_get)
+    with snapshot(path.parent,exclusive=True):
+        result=dr.backup(path,opts,allow_local=True)
+    snapshots=root/'stream-backup'/'snapshots'
+    complete=snapshots/result['id']
+    assert (complete/'COMPLETE.json').is_file()
+    assert result['messages']==1
+    assert dr.verify_completed_receipt(path,opts,result['id'])==result
+    parts=list(complete.glob('messages-*.zip'))
+    assert len(parts)==1
+    with zipfile.ZipFile(parts[0]) as z:
+        names=[name for name in z.namelist() if name.endswith('.eml')]
+        assert len(names)==1
+        with z.open(names[0]) as eml:
+            assert hashlib.file_digest(eml,'sha256').hexdigest()==hashlib.sha256(fake.raw).hexdigest()
+    # Corrupt only the synthetic fixture: a hash mismatch must not publish
+    # another completion marker or invalidate the preceding good snapshot.
+    obj=root/'mail'/'objects'/fake.id[:2]/(fake.id+'.eml')
+    assert obj.is_file()
+    obj.write_bytes(fake.raw[:-1]+b'y')
+    failed_id=dr.new_backup_id()
+    with snapshot(path.parent,exclusive=True):
+        with pytest.raises(core.ArchiveError):
+            dr.backup(path,opts,allow_local=True,backup_id=failed_id)
+    assert not (snapshots/failed_id/'COMPLETE.json').exists()
+    assert (complete/'COMPLETE.json').is_file()
+    assert dr.verify_completed_receipt(path,opts,result['id'])==result
+    assert obj.read_bytes()==fake.raw[:-1]+b'y'
+
