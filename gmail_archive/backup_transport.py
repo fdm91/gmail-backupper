@@ -16,7 +16,7 @@ from pathlib import Path
 
 from .core import ArchiveError, ensure_safe_dir
 from .storage import (FilesystemBackend, SFTPBackend, S3Backend, backend,
-                      normalize_options)
+                      normalize_options, storage_job_scope)
 
 MARKER = '.gmail-backupper-backups'
 MARKER_BYTES = b'{"application":"gmail-backupper","backup_repository":1}\n'
@@ -76,6 +76,9 @@ class Repository:
     def __init__(self, options):
         self.options = normalize_options(options.get('kind'),options)
         self.b = backend(self.options, key_validator=backup_key)
+
+    def job_scope(self):
+        return storage_job_scope(self.b)
 
     def prepare(self):
         if self.b.prepare():

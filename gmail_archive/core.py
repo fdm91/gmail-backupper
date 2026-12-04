@@ -546,6 +546,9 @@ class Storage:
         self.cfg = cfg
         self.root = cfg.archive_root
 
+    def job_scope(self):
+        return contextlib.nullcontext()
+
     def check_readonly(self) -> None:
         # La GUI gira in un sandbox systemd read-only: verifica mount, sentinel e lettura
         # senza richiedere permessi di scrittura sul volume di archivio.
@@ -1580,6 +1583,7 @@ def do_sync(cfg: Config, *, origin: str = 'manual', api_override=None, force_ful
             run_id = start_run(db, origin, mode)
             publish_health(db, cfg)
             errors = 0
+            jobs=contextlib.ExitStack()
             try:
                 if cfg.storage is not None:
                     from . import archive_journal as journal
@@ -1589,6 +1593,7 @@ def do_sync(cfg: Config, *, origin: str = 'manual', api_override=None, force_ful
                         db.execute('UPDATE runs SET mode=? WHERE id=?',(mode,run_id))
                         db.commit()
                 store = Storage(cfg)
+                jobs.enter_context(store.job_scope())
                 store.check()
                 api = api_override or GmailAPI(cfg)
                 profile = api.profile()
@@ -1739,6 +1744,7 @@ def do_sync(cfg: Config, *, origin: str = 'manual', api_override=None, force_ful
                 event(db, run_id, 'ERROR', 'RUN_FAILED', msg)
                 finish_run(db, run_id, 'FAILED', msg)
             finally:
+                jobs.close()
                 prune_logs(db, cfg.archive_history_days)
                 publish_health(db, cfg)
             status = db.execute('SELECT state FROM runs WHERE id=?', (run_id,)).fetchone()['state']
@@ -1761,11 +1767,13 @@ def verify_archive(cfg: Config, *, origin: str = 'manual-audit') -> int:
             run_id = start_run(db, origin, 'AUDIT')
             publish_health(db, cfg)
             errors = 0
+            jobs=contextlib.ExitStack()
             try:
                 if cfg.storage is not None:
                     from . import archive_journal as journal
                     journal.require_clear(db)
                 store = Storage(cfg)
+                jobs.enter_context(store.job_scope())
                 store.check()
                 catalog = json.loads(get_state(db, 'labels_catalog', '{}'))
                 total = int(db.execute('SELECT count(*) FROM messages WHERE local_deleted=0 AND sync_excluded=0').fetchone()[0])
@@ -1800,6 +1808,7 @@ def verify_archive(cfg: Config, *, origin: str = 'manual-audit') -> int:
                 event(db, run_id, 'ERROR', 'AUDIT_FAILED', f'{type(e).__name__}: {str(e)[:180]}')
                 finish_run(db, run_id, 'FAILED', f'{type(e).__name__}: {str(e)[:180]}')
             finally:
+                jobs.close()
                 prune_logs(db, cfg.archive_history_days)
                 publish_health(db, cfg)
             result = db.execute('SELECT state FROM runs WHERE id=?', (run_id,)).fetchone()['state']

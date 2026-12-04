@@ -37,7 +37,7 @@ from .core import (ArchiveError, ID_RE, Storage, init_db, load_config,
                    set_state, write_atomic)
 from .setup import config_path, password_hash, public_origin, save_json, storage_public
 from .storage import (FilesystemBackend, MAX_EML, MAX_META, MARKER, backend, marker_bytes,
-                      normalize_options)
+                      normalize_options, storage_job_scope)
 
 SCHEMA = 1
 # Schema 1 uses the same catalog and portable configuration in these releases.
@@ -228,11 +228,12 @@ def backup(primary,options,*,allow_local=False,part_bytes=PART_BYTES,backup_id=N
         Storage(cfg).check_readonly()
     backup_id=backup_id if backup_id is not None else new_backup_id()
     receipt,receipt_value=start_receipt(primary,backup_id,options)
-    repo=Repository(options); repo.prepare()
+    repo=Repository(options)
     manifest={'schema':SCHEMA,'application':'gmail-backupper','version':__version__,
               'id':backup_id,'created_at':dt.datetime.now(dt.timezone.utc).isoformat(),
               'accounts':[],'files':[]}
-    with tempfile.TemporaryDirectory(prefix='.dr-backup-',dir=primary.parent) as tmp:
+    with repo.job_scope(), tempfile.TemporaryDirectory(prefix='.dr-backup-',dir=primary.parent) as tmp:
+        repo.prepare()
         work=Path(tmp); catalogs={}
         instance=work/'instance.zip'
         instance_raw=0
@@ -268,12 +269,14 @@ def backup(primary,options,*,allow_local=False,part_bytes=PART_BYTES,backup_id=N
         try:
             for key,cfg in accounts:
                 store=Storage(cfg)
-                with contextlib.closing(source_db(catalogs[key])) as db:
+                with store.job_scope(), contextlib.closing(source_db(catalogs[key])) as db:
                     for row in db.execute('SELECT * FROM messages WHERE '+ACTIVE+' ORDER BY gmail_id'):
-                        msg=row['gmail_id']; obj,sidekey=archive_keys(msg)
-                        # Read the canonical verified MIME and exact original sidecar.
-                        raw=store.read_verified(row,read_only=True)
-                        side=store.backend.get(sidekey,MAX_META);checked_pair(row,raw,side)
+                        msg=row['gmail_id']
+                        require(0<=row['byte_size']<=MAX_EML,'Catalogued EML exceeds backup limit')
+                        free(work,row['byte_size']+MAX_META+1024**2)
+                        # One verified read of the original EML and exact sidecar.
+                        raw,side=store.read_verified_pair(row)
+                        checked_pair(row,raw,side)
                         cost=len(raw)+len(side)
                         if z is not None and (size+cost>part_bytes or entries>=MAX_MESSAGES_PER_PART):flush()
                         if z is None:
@@ -283,7 +286,7 @@ def backup(primary,options,*,allow_local=False,part_bytes=PART_BYTES,backup_id=N
                         z.writestr(f'accounts/{key}/eml/{msg}.eml',raw)
                         z.writestr(f'accounts/{key}/metadata/{msg}.json',side)
                         size+=cost;entries+=1
-                store.check_readonly()
+                    store.check_readonly()
             flush()
         finally:
             if z is not None:z.close()
@@ -459,7 +462,7 @@ def walk_messages(repo,manifest,work,catalogs,*,destinations=None):
     Second pass writes only to already initialized fresh archive namespaces.
     """
     seen_file=work/('seen-write.sqlite3' if destinations is not None else 'seen-check.sqlite3')
-    with contextlib.ExitStack() as stack:
+    with repo.job_scope(), contextlib.ExitStack() as stack:
         seen=stack.enter_context(contextlib.closing(sqlite3.connect(seen_file)))
         seen.execute('CREATE TABLE seen (account TEXT,id TEXT,PRIMARY KEY(account,id)) WITHOUT ROWID')
         dbs={k:stack.enter_context(contextlib.closing(source_db(p))) for k,p in catalogs.items()}
@@ -487,9 +490,10 @@ def walk_messages(repo,manifest,work,catalogs,*,destinations=None):
                         checked_pair(row,raw,side)
                         if destinations is not None:
                             b=destinations[key];obj,meta=archive_keys(msg)
-                            b.put(obj,raw,exclusive=True);b.put(meta,side,exclusive=True)
-                            durable_archive_entry(b,obj);durable_archive_entry(b,meta)
-                            checked_pair(row,b.get(obj,MAX_EML),b.get(meta,MAX_META))
+                            with storage_job_scope(b):
+                                b.put(obj,raw,exclusive=True);b.put(meta,side,exclusive=True)
+                                durable_archive_entry(b,obj);durable_archive_entry(b,meta)
+                                checked_pair(row,b.get(obj,MAX_EML),b.get(meta,MAX_META))
                         counts[key]+=1
                 seen.commit()
             finally:path.unlink(missing_ok=True)

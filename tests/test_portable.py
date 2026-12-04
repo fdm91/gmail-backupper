@@ -152,10 +152,12 @@ def test_sftp_backend_roundtrip_and_pinning(tmp_path,monkeypatch):
         def chmod(self,p,mode):self.local(p).chmod(mode)
         def posix_rename(self,a,b):os.replace(self.local(a),self.local(b))
         def remove(self,p):self.local(p).unlink()
+    connections=[]
     class SSHClient:
         def set_missing_host_key_policy(self,p):self.policy=p
         def connect(self,host,**kwargs):
             assert not kwargs['allow_agent'] and not kwargs['look_for_keys']
+            connections.append(host)
             self.policy.missing_host_key(self,host,types.SimpleNamespace(asbytes=lambda:host_key))
         def open_sftp(self):return Session()
         def close(self):pass
@@ -166,7 +168,18 @@ def test_sftp_backend_roundtrip_and_pinning(tmp_path,monkeypatch):
     cfg=managed_config(tmp_path,monkeypatch,opts);fake=FakeGmail()
     assert do_sync(cfg,api_override=fake,force_full=True)==0
     assert Storage(cfg).read_verified(row_for(cfg,fake.id))==fake.raw
+    b=Storage(cfg).backend
+    before=len(connections)
+    with b.job_scope():
+        assert b.get(storage.MARKER,1024)
+        assert b.get(storage.MARKER,1024)
+    assert len(connections)==before+1
+    assert b._channel is None
+    assert b.get(storage.MARKER,1024)
+    assert len(connections)==before+2
+    before=len(connections)
     assert verify_archive(cfg)==0
+    assert len(connections)==before+1
     core.delete_local_message(cfg,fake.id)
     assert Storage(cfg).presence(fake.id)==(False,False)
 

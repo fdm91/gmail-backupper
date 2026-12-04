@@ -131,9 +131,45 @@ class SFTPBackend:
         self.key_validator = key_validator
         self.options = options
         self.root = '/' + clean_rel(options['path'])
+        self._scope = None
+        self._channel = None
+
+    @contextlib.contextmanager
+    def job_scope(self):
+        # One backend instance per job/account. Never a global credential pool.
+        if self._scope is not None:
+            raise ArchiveError('Nested SFTP job scope')
+        self._scope = contextlib.ExitStack()
+        try:
+            yield
+        finally:
+            scope=self._scope
+            self._scope=None
+            self._channel=None
+            scope.close()
 
     @contextlib.contextmanager
     def _session(self):
+        if self._scope is None:
+            with self._connect() as sftp:
+                yield sftp
+            return
+        if self._channel is None:
+            self._channel=self._scope.enter_context(self._connect())
+        try:
+            yield self._channel
+        except (FileNotFoundError,FileExistsError):
+            raise
+        except BaseException as e:
+            # Drop a failed channel. Do not retry the operation (especially
+            # writes); a later explicit operation must pin a new connection.
+            self._channel=None
+            self._scope.close()
+            if isinstance(e,ArchiveError) or not isinstance(e,Exception):raise
+            raise ArchiveError(f'SFTP operation failed ({type(e).__name__})') from None
+
+    @contextlib.contextmanager
+    def _connect(self):
         import paramiko
         opts = self.options
         expected = opts['fingerprint'].rstrip('=')
@@ -373,12 +409,19 @@ def probe(b):
         raise ArchiveError('Storage probe cleanup failed')
 
 
+def storage_job_scope(backend):
+    return backend.job_scope() if isinstance(backend,SFTPBackend) else contextlib.nullcontext()
+
+
 class ManagedStorage:
     """Same high-level API as legacy Storage, with backend-native operations."""
     def __init__(self,cfg):
         self.cfg=cfg
         self.root=cfg.archive_root  # logical paths only, never opened locally
         self.backend=backend(cfg.storage)
+
+    def job_scope(self):
+        return storage_job_scope(self.backend)
 
     def check_readonly(self):
         try:
@@ -406,17 +449,21 @@ class ManagedStorage:
         return tuple(self.backend.exists(k) for k in self._keys(msg_id))
 
     def read_verified(self,row,*,read_only=False):
+        return self.read_verified_pair(row)[0]
+
+    def read_verified_pair(self,row):
         self.check_readonly()
         obj, side = self._keys(row['gmail_id'])
         raw = self.backend.get(obj,MAX_EML)
         sha, size = digest(raw)
-        metadata = json.loads(self.backend.get(side,MAX_META))
+        original_side = self.backend.get(side,MAX_META)
+        metadata = json.loads(original_side)
         if not isinstance(metadata,dict) or not isinstance(metadata.get('label_ids'),list):
             raise ArchiveError('Invalid archive metadata')
         if (not hmac.compare_digest(sha,row['sha256']) or size!=row['byte_size'] or metadata.get('id')!=row['gmail_id'] or
             metadata.get('sha256')!=sha or metadata.get('size')!=size or sorted(metadata.get('label_ids',[]))!=sorted(json.loads(row['labels_json']))):
             raise ArchiveError('Integrit\u00e0 EML locale non verificata')
-        return raw
+        return raw,original_side
 
     def verified(self,row,labels=None,*,read_only=False):
         try:
