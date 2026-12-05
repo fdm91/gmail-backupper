@@ -9,11 +9,16 @@ RUN apt-get update && \
 
 FROM base AS dependencies
 WORKDIR /build
-COPY requirements.txt requirements-runtime.lock ./
-# The target venv has no pip; use the builder's installer to populate it.
-RUN python -m venv --without-pip /opt/venv && \
-    python -m pip --python /opt/venv install --no-cache-dir -c requirements-runtime.lock -r requirements.txt && \
-    python -m pip --python /opt/venv check
+COPY requirements.txt requirements-runtime.lock requirements-runtime-linux-amd64.lock ./
+COPY security/check_runtime_lock.py ./security/
+# Reject unsupported platforms and inconsistent locks before installation.
+# The runtime venv has no pip, and only the reviewed wheels may be installed.
+RUN python security/check_runtime_lock.py && \
+    python -m venv --without-pip /opt/venv && \
+    python -m pip --isolated --python /opt/venv install --no-cache-dir --index-url https://pypi.org/simple --require-hashes --only-binary=:all: -r requirements-runtime-linux-amd64.lock && \
+    python -m pip --isolated --python /opt/venv install --dry-run --no-index -r requirements.txt && \
+    python -m pip --python /opt/venv check && \
+    /opt/venv/bin/python security/check_runtime_lock.py --installed
 
 # Test-only target, excluded from the final runtime image.
 FROM dependencies AS regression

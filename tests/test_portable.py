@@ -152,10 +152,12 @@ def test_sftp_backend_roundtrip_and_pinning(tmp_path,monkeypatch):
         def chmod(self,p,mode):self.local(p).chmod(mode)
         def posix_rename(self,a,b):os.replace(self.local(a),self.local(b))
         def remove(self,p):self.local(p).unlink()
+    connections=[]
     class SSHClient:
         def set_missing_host_key_policy(self,p):self.policy=p
         def connect(self,host,**kwargs):
             assert not kwargs['allow_agent'] and not kwargs['look_for_keys']
+            connections.append(host)
             self.policy.missing_host_key(self,host,types.SimpleNamespace(asbytes=lambda:host_key))
         def open_sftp(self):return Session()
         def close(self):pass
@@ -166,7 +168,18 @@ def test_sftp_backend_roundtrip_and_pinning(tmp_path,monkeypatch):
     cfg=managed_config(tmp_path,monkeypatch,opts);fake=FakeGmail()
     assert do_sync(cfg,api_override=fake,force_full=True)==0
     assert Storage(cfg).read_verified(row_for(cfg,fake.id))==fake.raw
+    b=Storage(cfg).backend
+    before=len(connections)
+    with b.job_scope():
+        assert b.get(storage.MARKER,1024)
+        assert b.get(storage.MARKER,1024)
+    assert len(connections)==before+1
+    assert b._channel is None
+    assert b.get(storage.MARKER,1024)
+    assert len(connections)==before+2
+    before=len(connections)
     assert verify_archive(cfg)==0
+    assert len(connections)==before+1
     core.delete_local_message(cfg,fake.id)
     assert Storage(cfg).presence(fake.id)==(False,False)
 
@@ -383,3 +396,178 @@ def test_google_token_exchange_identity_check(monkeypatch,tmp_path):
     with pytest.raises(ArchiveError):setup.exchange_code(d,'test-code')
     monkeypatch.setattr(setup.requests,'get',lambda url,**kw:response({'emailAddress':'example@gmail.com'} if url.endswith('/profile') else {'labels':[{'id':'INBOX','name':'INBOX','type':'system'}]}))
     token,labels=setup.exchange_code(d,'test-code');assert token['refresh_token']=='test-refresh' and 'INBOX' in labels
+
+
+@pytest.mark.parametrize('which',['original','restored'])
+def test_restore_transient_404_cannot_duplicate(tmp_path,monkeypatch,which):
+    cfg=managed_config(tmp_path,monkeypatch);fake=FakeGmail()
+    monkeypatch.setattr(core,'SYNC_404_RETRY_DELAYS',(0,0))
+    assert do_sync(cfg,api_override=fake,force_full=True)==0
+    target=fake.id
+    if which=='restored':
+        fake.present=False
+        assert core.restore_message_to_gmail(cfg,fake.id,api_override=fake)[0]==0
+        target=fake.restored_id
+    reads=[]
+    get=fake.get
+    def transient(msg_id,fmt='raw'):
+        if msg_id==target and fmt=='metadata' and not reads:
+            reads.append(msg_id)
+            raise core.GmailMissing('transient')
+        return get(msg_id,fmt)
+    fake.get=transient
+    before=fake.calls_to_insert
+    assert core.restore_message_to_gmail(cfg,fake.id,api_override=fake)[0]!=0
+    assert fake.calls_to_insert==before
+
+
+def test_restore_inconclusive_history_blocks_insert(tmp_path,monkeypatch):
+    cfg=managed_config(tmp_path,monkeypatch);fake=FakeGmail()
+    monkeypatch.setattr(core,'SYNC_404_RETRY_DELAYS',(0,0))
+    assert do_sync(cfg,api_override=fake,force_full=True)==0
+    fake.present=False
+    def no_history(cursor):raise core.GmailMissing('expired')
+    fake.changes=no_history
+    assert core.restore_message_to_gmail(cfg,fake.id,api_override=fake)[0]!=0
+    assert fake.calls_to_insert==0
+
+
+def test_reconcile_requires_positive_verified_raw(tmp_path,monkeypatch):
+    cfg=managed_config(tmp_path,monkeypatch);fake=FakeGmail()
+    monkeypatch.setattr(core,'SYNC_404_RETRY_DELAYS',(0,0))
+    assert do_sync(cfg,api_override=fake,force_full=True)==0
+    fake.present=False
+    insert=fake.insert_raw
+    def ambiguous(raw):
+        insert(raw)
+        raise ArchiveError('outcome unknown')
+    fake.insert_raw=ambiguous
+    assert core.restore_message_to_gmail(cfg,fake.id,api_override=fake)[0]!=0
+    remote_id=fake.restored_id
+    key='restore_pending:'+fake.id
+    original=fake.inserted_raw
+    fake.inserted_raw=b'different EML'
+    with pytest.raises(ArchiveError):core.reconcile_gmail_restore(cfg,fake.id,remote_id,api_override=fake)
+    with contextlib.closing(connection(cfg)) as db:assert core.get_state(db,key)
+    fake.inserted_raw=original
+    core.reconcile_gmail_restore(cfg,fake.id,remote_id,api_override=fake)
+    with contextlib.closing(connection(cfg)) as db:
+        assert not core.get_state(db,key)
+        assert db.execute('SELECT restored_gmail_id FROM gmail_restores WHERE source_gmail_id=?',(fake.id,)).fetchone()[0]==remote_id
+    assert core.restore_message_to_gmail(cfg,fake.id,api_override=fake)[0]!=0
+    assert fake.calls_to_insert==1
+
+
+def test_save_intent_recovers_after_eml_before_sidecar(tmp_path,monkeypatch):
+    from gmail_archive import archive_journal as journal
+    cfg=managed_config(tmp_path,monkeypatch);fake=FakeGmail()
+    cls=type(Storage(cfg).backend);put=cls.put
+    def interrupt(self,key,data,**kwargs):
+        if key.startswith('metadata/'):raise OSError('synthetic interruption')
+        return put(self,key,data,**kwargs)
+    monkeypatch.setattr(cls,'put',interrupt)
+    assert do_sync(cfg,api_override=fake,force_full=True)!=0
+    assert row_for(cfg,fake.id) is None
+    assert Storage(cfg).presence(fake.id)==(True,False)
+    monkeypatch.setattr(cls,'put',put)
+    with contextlib.closing(connection(cfg)) as db:
+        assert len(journal.pending(db))==1
+        assert journal.reconcile(db,cfg)==1
+        assert not journal.pending(db)
+        assert core.get_state(db,'full_verified_cycles')=='0'
+    assert Storage(cfg).read_verified(row_for(cfg,fake.id))==fake.raw
+
+
+def test_relabel_intent_recovers_protected_remote_absent_copy(tmp_path,monkeypatch):
+    from gmail_archive import archive_journal as journal
+    cfg=managed_config(tmp_path,monkeypatch);fake=FakeGmail()
+    assert do_sync(cfg,api_override=fake,force_full=True)==0
+    with contextlib.closing(connection(cfg)) as db:
+        db.execute("UPDATE messages SET retention_protected_at=1,retention_labels_json=labels_json WHERE gmail_id=?",(fake.id,))
+        db.commit()
+    fake.label_ids=['INBOX']
+    cls=type(Storage(cfg).backend);put=cls.put
+    def interrupt(self,key,data,**kwargs):
+        result=put(self,key,data,**kwargs)
+        if key.startswith('metadata/'):raise OSError('synthetic interruption after relabel')
+        return result
+    monkeypatch.setattr(cls,'put',interrupt)
+    assert do_sync(cfg,api_override=fake,force_full=True)!=0
+    fake.present=False
+    monkeypatch.setattr(cls,'put',put)
+    with contextlib.closing(connection(cfg)) as db:
+        assert journal.reconcile(db,cfg)==1
+    row=row_for(cfg,fake.id)
+    assert row['retention_protected_at']==1 and row['local_deleted']==0
+    assert Storage(cfg).read_verified(row)==fake.raw
+    assert json.loads(row['labels_json'])==['INBOX']
+
+
+def test_partial_delete_intent_never_replays_destructive_action(tmp_path,monkeypatch):
+    from gmail_archive import archive_journal as journal
+    cfg=managed_config(tmp_path,monkeypatch);fake=FakeGmail()
+    assert do_sync(cfg,api_override=fake,force_full=True)==0
+    cls=type(Storage(cfg).backend);delete=cls.delete
+    def interrupt(self,key):
+        if key.startswith('metadata/'):raise OSError('synthetic interruption after EML deletion')
+        return delete(self,key)
+    monkeypatch.setattr(cls,'delete',interrupt)
+    with pytest.raises(OSError):core.delete_local_message(cfg,fake.id)
+    assert Storage(cfg).presence(fake.id)==(False,True)
+    monkeypatch.setattr(cls,'delete',delete)
+    with contextlib.closing(connection(cfg)) as db:
+        with pytest.raises(ArchiveError,match='Partial or ambiguous'):journal.reconcile(db,cfg)
+        assert len(journal.pending(db))==1
+    assert Storage(cfg).presence(fake.id)==(False,True)
+    assert row_for(cfg,fake.id)['local_deleted']==0
+
+
+def test_health_cleanup_off_and_restore_does_not_hide_sync_failure(tmp_path,monkeypatch):
+    cfg=managed_config(tmp_path,monkeypatch)
+    core.init_db(cfg)
+    with contextlib.closing(connection(cfg)) as db:
+        sync=core.start_run(db,'manual','FULL')
+        db.execute("UPDATE runs SET state='FAILED' WHERE id=?",(sync,))
+        restore=core.start_run(db,'manual','RESTORE')
+        db.execute("UPDATE runs SET state='SUCCESS' WHERE id=?",(restore,))
+        db.commit()
+        health=core.health_data(db,cfg)
+        assert health['state']==core.STATES['FAILED']
+        assert health['sync_state']=='FAILED'
+        assert health['restore_state']=='SUCCESS'
+        assert health['pending_retention']==0
+
+
+def test_streaming_archive_verification_and_backup(tmp_path,monkeypatch):
+    from gmail_archive import disaster_recovery
+    import io
+    cfg=managed_config(tmp_path,monkeypatch)
+    fake=FakeGmail(payload=b'From: sender@example.net\\r\\nSubject: streaming\\r\\n\\r\\n'+b'x'*(3*1024*1024))
+    assert do_sync(cfg,api_override=fake,force_full=True)==0
+    row=row_for(cfg,fake.id)
+    store=Storage(cfg)
+    # Verification and ZIP copy must use the streaming object API, not get().
+    original=storage.FilesystemBackend.get
+    def no_eml_get(self,key,limit):
+        assert not key.endswith('.eml')
+        return original(self,key,limit)
+    monkeypatch.setattr(storage.FilesystemBackend,'get',no_eml_get)
+    assert store.verified(row)
+    with io.BytesIO() as out:
+        assert store.copy_verified_eml(row,out)==(hashlib.sha256(fake.raw).hexdigest(),len(fake.raw))
+        assert out.getvalue()==fake.raw
+    assert verify_archive(cfg)==0
+
+
+def test_streaming_digest_rejects_excess_and_short_reads():
+    import io
+    class ShortRead(io.BytesIO):
+        def read(self,n):
+            assert 0<n<=storage.READ_CHUNK
+            return super().read(min(n,17))
+    payload=b'x'*100
+    with io.BytesIO() as out:
+        assert storage.digest_stream(ShortRead(payload),100,out)==(hashlib.sha256(payload).hexdigest(),100)
+        assert out.getvalue()==payload
+    with pytest.raises(ArchiveError):
+        storage.digest_stream(ShortRead(payload),99)

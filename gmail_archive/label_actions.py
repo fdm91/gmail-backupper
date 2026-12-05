@@ -7,7 +7,7 @@ import hmac
 import json
 from itertools import zip_longest
 
-from .core import ArchiveError, ID_RE, Storage, connection, load_config, now, publish_health, set_state
+from .core import ArchiveError, ID_RE, Storage, connection, load_config, now, publish_health, set_state, delete_verified_copy
 
 
 class LabelSelectionChanged(ArchiveError):
@@ -159,10 +159,7 @@ def execute_label_delete(cfg, label_id, request_id):
                             row['retention_protected_at'] is not None or
                             item['action'] != 'label-delete:' + _digest(row)):
                         raise LabelSelectionChanged('Deletion selection changed')
-                    store.delete_local(row)
-                    db.execute('UPDATE messages SET local_deleted=1,local_deleted_at=? WHERE gmail_id=?',
-                               (now(), row['gmail_id']))
-                    db.commit()
+                    delete_verified_copy(db,cfg,store,row)
                     deleted += 1
                 last = batch[-1]['gmail_id']
             publish_health(db, cfg)

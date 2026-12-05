@@ -30,6 +30,9 @@ def save_cleanup_policy(cfg, enabled: str, days: str, batch: str, confirm: str):
                 raise ArchiveError('Wait for queued or running operations')
             raw = json.loads(path.read_text())
             raw['cleanup_days'] = int(days) if enabled == '1' else 0
+            if raw['cleanup_days'] != current.cleanup_days:
+                set_state(db,'cleanup_verification_days',raw['cleanup_days'])
+                set_state(db,'full_verified_cycles',0)
             if enabled == '1':
                 raw['max_trash_per_run'] = int(batch)
                 set_state(db, 'labels_policy_dirty', 1)

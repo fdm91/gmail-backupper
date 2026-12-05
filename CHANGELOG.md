@@ -1,8 +1,21 @@
 # Changelog
 
-> **1.3.0 scope change (#30):** Withdraw the unreleased PST implementation and all associated runtime/build dependencies. Replace it with portable full-instance EML + SQLite backup and recovery. Earlier PST entries below are historical development notes, not shipped features. Release gate remains blocked pending implementation and review.
+## 1.3.1 — development candidate, not released
 
-## 1.3.0 — release candidate; publication requires verified security gate
+- Explicitly accept compatible schema-1 snapshots from 1.3.0 and 1.3.1; reject unknown versions and schemas (#31). Real old-image fixture acceptance remains required.
+- Apply mandatory exact-image DR evidence and schema-2 review to 1.3.1; reject historical schema-1 policies for new releases (#38).
+- Refuse a secondary managed configuration as an independent worker/CLI lock namespace and stop updating label preferences from read-only GET views (#32, partial).
+- Restrict account onboarding inheritance to explicit shared defaults; validate config before claiming storage (#34, partial).
+- Remove obsolete PST links and notification label, use runtime version for stylesheet cache and correct history wording (#39, partial).
+- Require repeated Gmail metadata reads plus removal history or bounded full inventory before restore; preserve uncertain INSERT state and offer positive-only reconciliation (#33, pending validation).
+- Validate a backup destination by unique write/readback and durably retain trusted completion receipts for read-only restart reconciliation (#35, pending validation).
+- Record durable managed archive intents for EML saves, relabels and explicit deletion; reconcile verified outcomes without replaying ambiguous deletion (#32, pending validation).
+- Remaining review findings and full isolated validation are pending; no previous security or distribution approval carries forward.
+
+
+> **1.3.0 scope change (#30):** Withdraw the unreleased PST implementation and all associated runtime/build dependencies. Replace it with portable full-instance EML + SQLite backup and recovery. Earlier PST entries below are historical development notes, not shipped features. This note records the historical development scope; the published v1.3.0 release excludes PST.
+
+## 1.3.0 — published release (historical development notes follow)
 
 - Refresh the independent PST reader to the hash-locked upstream libpff-python 20261030 wheel, using the existing application interpreter. Synthetic compatibility passed; the new exact-image audit, native provenance and source/notice review remain mandatory. Reject missing reader scanner coverage and obsolete Debian reader/runtime packages. (#29)
 

@@ -55,6 +55,26 @@ class SyncReadMissing(GmailMissing):
 SYNC_404_RETRY_DELAYS = (1, 3)
 
 
+def gmail_history_number(value):
+    if not isinstance(value, str) or not re.fullmatch(r'[0-9]{1,40}', value) or int(value) <= 0:
+        raise ArchiveError('Invalid Gmail history boundary')
+    return int(value)
+
+
+def read_gmail_history(api, cursor, *, minimum_end=None):
+    """Validate the observation before using a history cursor or deletion proof."""
+    start = gmail_history_number(cursor)
+    changed, deleted, end = api.changes(cursor)
+    boundary = gmail_history_number(end)
+    if boundary < start or (minimum_end is not None and boundary < minimum_end):
+        raise ArchiveError('Gmail history boundary moved backwards')
+    if not isinstance(changed, set) or not isinstance(deleted, set):
+        raise ArchiveError('Invalid Gmail history ID sets')
+    if changed & deleted or any(not isinstance(i,str) or not ID_RE.fullmatch(i) for i in changed | deleted):
+        raise ArchiveError('Ambiguous Gmail history IDs')
+    return changed, deleted, end
+
+
 @dataclass(frozen=True)
 class Config:
     account: str
@@ -370,7 +390,8 @@ def prune_logs(db: sqlite3.Connection, days: int = 15) -> None:
 
 def health_data(db: sqlite3.Connection, cfg: Config) -> dict:
     latest = db.execute('SELECT * FROM runs ORDER BY id DESC LIMIT 1').fetchone()
-    latest_sync = db.execute("SELECT * FROM runs WHERE mode != 'AUDIT' ORDER BY id DESC LIMIT 1").fetchone()
+    latest_sync = db.execute("SELECT * FROM runs WHERE mode IN ('FULL','INCREMENTAL') ORDER BY id DESC LIMIT 1").fetchone()
+    latest_restore = db.execute("SELECT * FROM runs WHERE mode = 'RESTORE' ORDER BY id DESC LIMIT 1").fetchone()
     latest_audit = db.execute("SELECT * FROM runs WHERE mode = 'AUDIT' ORDER BY id DESC LIMIT 1").fetchone()
     # Un audit riuscito non deve cancellare il FAILED di una sincronizzazione precedente.
     health_run = latest_sync
@@ -380,11 +401,33 @@ def health_data(db: sqlite3.Connection, cfg: Config) -> dict:
     if latest and latest['state'] == 'RUNNING':
         health_run = latest
     count = int(db.execute('SELECT count(*) FROM messages WHERE local_deleted=0 AND sync_excluded=0').fetchone()[0])
-    cutoff = now() * 1000 - cfg.cleanup_days * 86400000 if cfg.cleanup_days else cutoff_ms()
-    pending = int(db.execute("""SELECT count(*) FROM messages WHERE remote_present=1 AND trashed_at IS NULL
-       AND local_deleted=0 AND sync_excluded=0 AND internal_ms < ? AND NOT EXISTS (SELECT 1 FROM json_each(messages.labels_json)
-       WHERE value IN ('TRASH','SPAM','DRAFT'))""", (cutoff,)).fetchone()[0])
-    state = health_run['state'] if health_run else 'MISSING'
+    configured = bool(cfg.enable_retention or cfg.cleanup_days) and not cfg.restore_pending
+    journal_pending = db.execute("SELECT 1 FROM state WHERE key GLOB 'archive_intent:*' LIMIT 1").fetchone() is not None
+    pending = 0
+    if configured:
+        catalog = json.loads(get_state(db,'labels_catalog','{}'))
+        exclusions = retention_exclusions(db,cfg,catalog)
+        placeholders = ','.join('?' for _ in exclusions)
+        cutoff = now() * 1000 - cfg.cleanup_days * 86400000 if cfg.cleanup_days else cutoff_ms()
+        pending = int(db.execute(f"""SELECT count(*) FROM messages WHERE remote_present=1
+           AND trashed_at IS NULL AND local_deleted=0 AND sync_excluded=0 AND internal_ms < ?
+           AND NOT EXISTS (SELECT 1 FROM json_each(messages.labels_json) WHERE value IN ({placeholders}))
+           AND NOT EXISTS (SELECT 1 FROM gmail_restores r WHERE r.restored_gmail_id=messages.gmail_id)""",
+           (cutoff,*exclusions)).fetchone()[0])
+    backup_state='MISSING'
+    if cfg.storage is not None and cfg.config_source is not None:
+        try:
+            from .backup_policy import status
+            source=cfg.config_source
+            primary=source.parent.parent.parent/'config.json' if source.parent.parent.name=='accounts' else source
+            backup_state=status(primary)['state']
+        except (ArchiveError,OSError,ValueError,TypeError,KeyError):
+            backup_state='UNKNOWN'
+    full_cycles=int(get_state(db,'full_verified_cycles','0'))
+    cleanup_ready=bool(configured and full_cycles>=2 and not journal_pending and
+                       (cfg.storage is None or get_state(db,'cleanup_verification_days')==str(cfg.cleanup_days))
+                       and 0<int(get_state(db,'last_full','0'))>=now()-8*86400)
+    state = 'FAILED' if journal_pending else health_run['state'] if health_run else 'MISSING'
     last_ok = int(get_state(db, 'last_success', '0'))
     return {
         'updated': now(), 'state': STATES.get(state, 4),
@@ -396,8 +439,16 @@ def health_data(db: sqlite3.Connection, cfg: Config) -> dict:
         'pending_retention': pending,
         'verified': int(latest['verified']) if latest else 0,
         'trashed_last': int(latest_sync['trashed']) if latest_sync else 0,
-        'retention_enabled': int(bool(cfg.enable_retention or cfg.cleanup_days)),
-        'detail': (health_run['detail'] if health_run else 'Non esistono sincronizzazioni')[:160]
+        'retention_enabled': int(configured),
+        'sync_state': latest_sync['state'] if latest_sync else 'MISSING',
+        'audit_state': latest_audit['state'] if latest_audit else 'MISSING',
+        'restore_state': latest_restore['state'] if latest_restore else 'MISSING',
+        'backup_state':backup_state,
+        'cleanup_ready':cleanup_ready,
+        'cleanup_full_cycles':full_cycles if configured else 0,
+        'archive_intent_pending': journal_pending,
+        'detail': ('Archive recovery required' if journal_pending else
+                   health_run['detail'] if health_run else 'Non esistono sincronizzazioni')[:160]
     }
 
 
@@ -530,6 +581,9 @@ class Storage:
     def __init__(self, cfg: Config):
         self.cfg = cfg
         self.root = cfg.archive_root
+
+    def job_scope(self):
+        return contextlib.nullcontext()
 
     def check_readonly(self) -> None:
         # La GUI gira in un sandbox systemd read-only: verifica mount, sentinel e lettura
@@ -828,38 +882,73 @@ class GmailAPI:
 
     def list_ids(self) -> Iterator[str]:
         token = None
+        seen_tokens = set()
         while True:
             params = {'maxResults': 500, 'includeSpamTrash': 'true'}
             if token:
                 params['pageToken'] = token
             response = self.req('GET', '/messages', params=params)
-            for message in response.get('messages', []):
-                yield str(message['id'])
+            if not isinstance(response,dict):
+                raise ArchiveError('Invalid Gmail inventory response')
+            messages = response.get('messages', [])
+            if (not isinstance(messages, list) or
+                    ('messages' not in response and response.get('resultSizeEstimate') != 0)):
+                raise ArchiveError('Incomplete Gmail message inventory response')
+            for message in messages:
+                msg_id = message.get('id') if isinstance(message, dict) else None
+                if not isinstance(msg_id, str) or not ID_RE.fullmatch(msg_id):
+                    raise ArchiveError('Invalid Gmail inventory ID')
+                yield msg_id
             token = response.get('nextPageToken')
+            if token is not None and not isinstance(token, str):
+                raise ArchiveError('Invalid Gmail inventory page token')
             if not token:
                 break
+            if token in seen_tokens:
+                raise ArchiveError('Gmail repeated a message-list page token')
+            seen_tokens.add(token)
 
     def changes(self, cursor: str) -> tuple[set[str], set[str], str]:
         token = None
         changed, deleted = set(), set()
         history_id = cursor
+        seen_tokens = set()
+        gmail_history_number(cursor)
         while True:
             params = {'startHistoryId': cursor, 'maxResults': 500}
             if token:
                 params['pageToken'] = token
             response = self.req('GET', '/history', params=params)
-            history_id = str(response.get('historyId', history_id))
-            for h in response.get('history', []):
-                for key in ('messagesAdded', 'labelsAdded', 'labelsRemoved'):
-                    for entry in h.get(key, []):
-                        if entry.get('message', {}).get('id'):
-                            changed.add(entry['message']['id'])
-                for entry in h.get('messagesDeleted', []):
-                    if entry.get('message', {}).get('id'):
-                        deleted.add(entry['message']['id'])
+            if not isinstance(response,dict):
+                raise ArchiveError('Invalid Gmail history response')
+            new_history = response.get('historyId')
+            if gmail_history_number(new_history) < gmail_history_number(history_id):
+                raise ArchiveError('Gmail history boundary moved backwards')
+            history_id = new_history
+            history=response.get('history',[])
+            if not isinstance(history,list):
+                raise ArchiveError('Invalid Gmail history records')
+            for h in history:
+                if not isinstance(h,dict):
+                    raise ArchiveError('Invalid Gmail history record')
+                for key in ('messagesAdded','labelsAdded','labelsRemoved','messagesDeleted'):
+                    entries=h.get(key,[])
+                    if not isinstance(entries,list):
+                        raise ArchiveError('Invalid Gmail history entries')
+                    for entry in entries:
+                        message=entry.get('message') if isinstance(entry,dict) else None
+                        msg_id=message.get('id') if isinstance(message,dict) else None
+                        if not isinstance(msg_id,str) or not ID_RE.fullmatch(msg_id):
+                            raise ArchiveError('Invalid Gmail history message ID')
+                        (deleted if key=='messagesDeleted' else changed).add(msg_id)
             token = response.get('nextPageToken')
+            if token is not None and not isinstance(token, str):
+                raise ArchiveError('Invalid Gmail history page token')
             if not token:
                 break
+            if token in seen_tokens:
+                raise ArchiveError('Gmail repeated a history page token')
+            seen_tokens.add(token)
         return changed - deleted, deleted, history_id
 
     def get(self, msg_id: str, fmt: str = 'raw') -> dict:
@@ -891,9 +980,12 @@ class GmailAPI:
         url = 'https://gmail.googleapis.com/upload/gmail/v1/users/me/messages'
         params = {'uploadType': 'media', 'internalDateSource': 'dateHeader'}
         try:
-            response = self.session.request('POST', url, params=params, data=raw,
-                headers={'Content-Type':'message/rfc822'}, timeout=(15,120))
-            if not response.ok:
+            # AuthorizedSession normally refreshes and replays a request on 401.
+            # INSERT is non-idempotent: prohibit replay and redirects explicitly.
+            with AuthorizedSession(self.session.credentials,max_refresh_attempts=0) as one_shot:
+                response = one_shot.request('POST',url,params=params,data=raw,
+                    headers={'Content-Type':'message/rfc822'},timeout=(15,120),allow_redirects=False)
+            if not 200 <= response.status_code < 300:
                 raise ArchiveError(f'Gmail INSERT returned HTTP {response.status_code}; no automatic retry')
             doc = response.json()
             if not ID_RE.fullmatch(str(doc.get('id',''))):
@@ -904,6 +996,69 @@ class GmailAPI:
         except Exception as e:
             raise ArchiveError('Gmail INSERT outcome unknown; manual reconciliation required') from None
 
+
+
+RESTORE_INVENTORY_LIMIT = 100000
+RESTORE_INVENTORY_SECONDS = 90
+
+
+def gmail_restore_presence(api, account, candidates, *, history_cursor=''):
+    """Conservative, read-only remote presence attestation shared by UI/worker.
+
+    HTTP 404 is provisional. Confirm absence with explicit removal history or
+    a bounded complete inventory including Spam and Trash plus live history.
+    An incomplete/ambiguous observation can never authorize INSERT.
+    """
+    ids = tuple(dict.fromkeys(candidates))
+    if not ids or any(not isinstance(i,str) or not ID_RE.fullmatch(i) for i in ids):
+        raise ArchiveError('Invalid Gmail restore identity')
+    def present(candidate, doc=None):
+        if doc is not None and doc.get('id')!=candidate:
+            raise ArchiveError('Gmail returned a different message ID')
+        return {'state':'present','gmail_id':candidate,
+                'trashed':bool(doc and 'TRASH' in doc.get('labelIds',[]))}
+    def read_known_ids():
+        for candidate in ids:
+            try:doc=api.get(candidate,'metadata')
+            except GmailMissing:continue
+            return present(candidate,doc)
+        return None
+    try:
+        profile=api.profile()
+        if profile.get('emailAddress','').lower()!=account.lower():
+            raise ArchiveError('Gmail OAuth account mismatch')
+        baseline=profile['historyId']
+        boundary=gmail_history_number(baseline)
+        result=read_known_ids()
+        if result:return result
+        for delay in SYNC_404_RETRY_DELAYS:
+            time.sleep(delay)
+            result=read_known_ids()
+            if result:return result
+        known=set(ids)
+        if history_cursor:
+            try:
+                if gmail_history_number(history_cursor)<=boundary:
+                    changed,deleted,end=read_gmail_history(api,history_cursor,minimum_end=boundary)
+                    if known<=deleted:
+                        return read_known_ids() or {'state':'missing'}
+            except GmailMissing:
+                # The older cursor may have expired. A fresh complete inventory
+                # is acceptable only if its own history boundary can be checked.
+                pass
+        start=time.monotonic()
+        for count,candidate in enumerate(api.list_ids(),1):
+            if candidate in known:return present(candidate)
+            if count>RESTORE_INVENTORY_LIMIT or time.monotonic()-start>RESTORE_INVENTORY_SECONDS:
+                raise ArchiveError('Gmail presence inventory exceeded its budget')
+        if time.monotonic()-start>RESTORE_INVENTORY_SECONDS:
+            raise ArchiveError('Gmail presence inventory exceeded its budget')
+        changed,deleted,end=read_gmail_history(api,baseline,minimum_end=boundary)
+        if known.intersection(changed):
+            raise ArchiveError('Gmail presence changed during inventory')
+        return read_known_ids() or {'state':'missing'}
+    except (ArchiveError,OSError,ValueError,TypeError,KeyError):
+        return {'state':'unknown'}
 
 
 def extract_raw(doc: dict) -> bytes:
@@ -936,6 +1091,8 @@ def sync_get(api: GmailAPI, msg_id: str, fmt: str) -> dict:
 def process_message(db: sqlite3.Connection, cfg: Config, store: Storage, api: GmailAPI,
                     catalog: dict, run_id: int, msg_id: str, previous_catalog: dict | None = None,
                     disabled_labels: set[str] | None = None) -> None:
+    from . import archive_journal as journal
+    if cfg.storage is not None:journal.require_clear(db)
     old = db.execute('SELECT * FROM messages WHERE gmail_id=?', (msg_id,)).fetchone()
     doc = sync_get(api, msg_id, 'metadata')
     if doc.get('id') != msg_id:
@@ -995,46 +1152,47 @@ def process_message(db: sqlite3.Connection, cfg: Config, store: Storage, api: Gm
         if doc.get('id') != msg_id:
             raise ArchiveError('Gmail returned a different RAW message ID')
         raw = extract_raw(doc)
-        sha, size = store.save(doc, raw, catalog, old, previous_catalog)
-        subject, sender = headers_of(raw)
-        increment(db, run_id, downloaded=1, bytes_written=size, verified=1)
-        event(db, run_id, 'INFO', 'DOWNLOAD', f'EML {size} byte SHA-256 {sha[:16]}', msg_id)
+        sha,size=hashlib.sha256(raw).hexdigest(),len(raw)
+        subject,sender=headers_of(raw)
     else:
         assert old is not None
-        newids = sorted(set(doc.get('labelIds', [])))
-        oldids = sorted(json.loads(old['labels_json']))
-        # Ricostruisco anche le viste per eventuali rinomini etichetta.
-        if newids != oldids or previous_catalog != catalog:
-            store.relabel(old, newids, catalog, previous_catalog)
-            increment(db, run_id, updated=1)
-            event(db, run_id, 'INFO', 'LABEL_UPDATE', f'{len(oldids)} -> {len(newids)} etichette', msg_id)
-        sha, size, subject, sender = old['sha256'], old['byte_size'], old['subject'], old['sender']
-        increment(db, run_id, verified=1)
-    label_ids = sorted(set(doc.get('labelIds', [])))
-    trash_stamp = now() if 'TRASH' in label_ids else None
-    pretrash = old['pretrash_labels_json'] if old and 'pretrash_labels_json' in old.keys() else None
-    if old and 'TRASH' in label_ids and 'TRASH' not in set(json.loads(old['labels_json'])):
-        pretrash = old['labels_json']
-    if 'TRASH' not in label_ids:
-        pretrash = None
-    db.execute('''
-        INSERT INTO messages(gmail_id,thread_id,internal_ms,byte_size,sha256,labels_json,subject,sender,
-          relpath,archived_at,verified_at,last_seen_at,last_seen_run,remote_present,trashed_at,
-          local_deleted,local_deleted_at,sync_excluded,pretrash_labels_json)
-        VALUES(?,?,?,?,?,?,?,?,?,?,?,?,?,1,?,0,NULL,0,?)
-        ON CONFLICT(gmail_id) DO UPDATE SET
-          thread_id=excluded.thread_id,internal_ms=excluded.internal_ms,
-          byte_size=excluded.byte_size,sha256=excluded.sha256,
-          labels_json=excluded.labels_json,subject=excluded.subject,sender=excluded.sender,
-          verified_at=excluded.verified_at,last_seen_at=excluded.last_seen_at,
-          last_seen_run=excluded.last_seen_run,remote_present=1,
-          trashed_at=excluded.trashed_at,local_deleted=0,local_deleted_at=NULL,sync_excluded=0,
-          pretrash_labels_json=excluded.pretrash_labels_json
-    ''', (msg_id, str(doc.get('threadId', '')), ms, size, sha, json.dumps(label_ids), subject, sender,
-          str(store.object_path(msg_id).relative_to(store.root)), old['archived_at'] if old else now(),
-          now(), now(), run_id, trash_stamp, pretrash))
+        sha,size,subject,sender=old['sha256'],old['byte_size'],old['subject'],old['sender']
+    label_ids=sorted(set(doc.get('labelIds',[])))
+    oldids=sorted(json.loads(old['labels_json'])) if old else []
+    relabel=not use_raw and (label_ids!=oldids or previous_catalog!=catalog)
+    trash_stamp=now() if 'TRASH' in label_ids else None
+    pretrash=old['pretrash_labels_json'] if old and 'pretrash_labels_json' in old.keys() else None
+    if old and 'TRASH' in label_ids and 'TRASH' not in oldids:pretrash=old['labels_json']
+    if 'TRASH' not in label_ids:pretrash=None
+    intended={'gmail_id':msg_id,'thread_id':str(doc.get('threadId','')),'internal_ms':ms,
+              'byte_size':size,'sha256':sha,'labels_json':json.dumps(label_ids),
+              'subject':subject,'sender':sender,
+              'relpath':str(store.object_path(msg_id).relative_to(store.root)),
+              'archived_at':old['archived_at'] if old else now(),'verified_at':now(),
+              'last_seen_at':now(),'last_seen_run':run_id,'remote_present':1,
+              'trashed_at':trash_stamp,'local_deleted':0,'local_deleted_at':None,
+              'sync_excluded':0,'pretrash_labels_json':pretrash}
+    if use_raw:
+        if cfg.storage is not None:
+            journal.begin(db,store,msg_id,'save',intended,
+                          metadata=store.intended_metadata(doc,raw,catalog))
+        actual=store.save(doc,raw,catalog,old,previous_catalog)
+        if actual!=(sha,size):raise ArchiveError('Archive save identity changed')
+        increment(db,run_id,downloaded=1,bytes_written=size,verified=1)
+        event(db,run_id,'INFO','DOWNLOAD',f'EML {size} byte SHA-256 {sha[:16]}',msg_id)
+    else:
+        if relabel:
+            if cfg.storage is not None:
+                journal.begin(db,store,msg_id,'relabel',intended,
+                              metadata=store.intended_relabel(old,label_ids,catalog))
+            store.relabel(old,label_ids,catalog,previous_catalog)
+            increment(db,run_id,updated=1)
+            event(db,run_id,'INFO','LABEL_UPDATE',f'{len(oldids)} -> {len(label_ids)} etichette',msg_id)
+        increment(db,run_id,verified=1)
+    journal.write_catalog(db,intended)
+    if cfg.storage is not None:journal.finish(db,msg_id)
     db.commit()
-    increment(db, run_id, examined=1)
+    increment(db,run_id,examined=1)
 
 
 def set_label_enabled(cfg: Config, label_id: str, enabled: bool) -> None:
@@ -1058,6 +1216,19 @@ def set_label_enabled(cfg: Config, label_id: str, enabled: bool) -> None:
             db.commit()
 
 
+def delete_verified_copy(db,cfg,store,row):
+    from . import archive_journal as journal
+    stamp=now()
+    if cfg.storage is not None:
+        journal.begin(db,store,row['gmail_id'],'delete',
+                      {'local_deleted':1,'local_deleted_at':stamp},mode='patch')
+    removed=store.delete_local(row)
+    db.execute('UPDATE messages SET local_deleted=1,local_deleted_at=? WHERE gmail_id=?',(stamp,row['gmail_id']))
+    if cfg.storage is not None:journal.finish(db,row['gmail_id'])
+    db.commit()
+    return removed
+
+
 def delete_local_message(cfg: Config, msg_id: str) -> int:
     """Elimino la copia locale senza effettuare alcuna chiamata Gmail."""
     init_db(cfg)
@@ -1077,9 +1248,8 @@ def delete_local_message(cfg: Config, msg_id: str) -> int:
                 raise ArchiveError('Copia protetta dalla pulizia Gmail: eliminazione vietata')
             if int(row['local_deleted']) == 1:
                 return 0
-            removed = Storage(cfg).delete_local(row)
-            db.execute('UPDATE messages SET local_deleted=1,local_deleted_at=? WHERE gmail_id=?', (now(), msg_id))
-            db.commit()
+            store=Storage(cfg)
+            removed=delete_verified_copy(db,cfg,store,row)
             publish_health(db, cfg)
             return removed
 
@@ -1119,9 +1289,7 @@ def delete_local_messages(cfg: Config, msg_ids: list[str] | tuple[str, ...]) -> 
             deleted_messages = 0
             for msg_id in ids:
                 row = by_id[msg_id]
-                removed_files += store.delete_local(row)
-                db.execute('UPDATE messages SET local_deleted=1,local_deleted_at=? WHERE gmail_id=?', (now(), msg_id))
-                db.commit()
+                removed_files += delete_verified_copy(db,cfg,store,row)
                 deleted_messages += 1
             publish_health(db, cfg)
             return deleted_messages, removed_files
@@ -1195,6 +1363,9 @@ def request_local_restore(cfg: Config, msg_id: str) -> None:
         if cfg.storage is not None and cfg.config_source is not None:
             cfg = load_config(cfg.config_source)
         with contextlib.closing(connection(cfg)) as db:
+            if cfg.storage is not None:
+                from . import archive_journal as journal
+                journal.require_clear(db)
             row = db.execute('SELECT local_deleted FROM messages WHERE gmail_id=?', (msg_id,)).fetchone()
             if row is None:
                 raise ArchiveError('Messaggio non presente nel catalogo locale')
@@ -1229,6 +1400,8 @@ def restore_message_to_gmail(cfg: Config, source_msg_id: str, *, api_override=No
     """Ripristino Gmail da copia locale verificata, ammesso solo se il messaggio è assente da Gmail."""
     if not ID_RE.fullmatch(source_msg_id):
         raise ArchiveError('ID Gmail non valido')
+    if cfg.restore_pending:
+        raise ArchiveError('Reauthorize the restored Google account first')
     init_db(cfg)
     lock = cfg.db_path.parent / 'gmail-sync.lock'
     with lock.open('a+') as lock_file:
@@ -1238,19 +1411,23 @@ def restore_message_to_gmail(cfg: Config, source_msg_id: str, *, api_override=No
             raise ArchiveError('Sync o audit in corso: ripristino Gmail bloccato') from e
         if cfg.storage is not None and cfg.config_source is not None:
             cfg = load_config(cfg.config_source)
-        with contextlib.closing(connection(cfg)) as db:
+        if cfg.restore_pending:
+            raise ArchiveError('Reauthorize the restored Google account first')
+        with contextlib.closing(connection(cfg)) as db, contextlib.ExitStack() as jobs:
             run_id = start_run(db, 'manual-web-restore', 'RESTORE')
             publish_health(db, cfg)
             try:
+                if cfg.storage is not None:
+                    from . import archive_journal as journal
+                    journal.require_clear(db)
                 row = db.execute('SELECT * FROM messages WHERE gmail_id=?', (source_msg_id,)).fetchone()
                 if row is None:
                     raise ArchiveError('Messaggio non presente nel catalogo locale')
                 if int(row['local_deleted']) != 0 or int(row['sync_excluded']) != 0:
                     raise ArchiveError('Copia EML locale non disponibile per il ripristino')
                 store = Storage(cfg)
+                jobs.enter_context(store.job_scope())
                 store.check()
-                if not store.verified(row):
-                    raise ArchiveError('Integrità EML locale non verificata: ripristino Gmail bloccato')
                 raw = store.read_verified(row)
 
                 api = api_override or GmailAPI(cfg)
@@ -1266,41 +1443,37 @@ def restore_message_to_gmail(cfg: Config, source_msg_id: str, *, api_override=No
                     (source_msg_id,)).fetchall())
                 candidates = list(dict.fromkeys(candidates))
 
-                for candidate in candidates:
-                    try:
-                        api.get(candidate, 'metadata')
-                    except GmailMissing:
-                        continue
-                    raise ArchiveError('Ripristino non consentito: il messaggio è ancora presente su Gmail')
-
                 pending_key = 'restore_pending:' + source_msg_id
-                if cfg.storage is not None:
-                    if get_state(db,pending_key):
-                        raise ArchiveError('Previous INSERT outcome unknown; manual reconciliation required')
-                    set_state(db,pending_key,now())
-                    db.commit()
+                if get_state(db,pending_key):
+                    raise ArchiveError('Previous INSERT outcome unknown; manual reconciliation required')
+                presence=gmail_restore_presence(api,cfg.account,candidates,
+                                               history_cursor=get_state(db,'history_id'))
+                if presence['state']=='present':
+                    raise ArchiveError('Ripristino non consentito: il messaggio è ancora presente su Gmail')
+                if presence['state']!='missing':
+                    raise ArchiveError('Gmail absence not established; restore blocked')
+                set_state(db,pending_key,now())
+                db.commit()
                 restored = api.insert_raw(raw)
                 restored_id = str(restored['id'])
-                if cfg.storage is not None:
-                    db.execute("INSERT INTO gmail_restores(source_gmail_id,restored_gmail_id,restored_at,method,detail) VALUES(?,?,?,?,?)",
-                               (source_msg_id,restored_id,now(),'INSERT','Inserted; verification pending'))
-                    db.execute('DELETE FROM state WHERE key=?',(pending_key,))
-                    db.commit()
+                if not ID_RE.fullmatch(restored_id) or restored_id in candidates:
+                    raise ArchiveError('Gmail INSERT returned an unexpected ID; manual reconciliation required')
+                db.execute("INSERT INTO gmail_restores(source_gmail_id,restored_gmail_id,restored_at,method,detail) VALUES(?,?,?,?,?)",
+                           (source_msg_id,restored_id,now(),'INSERT','Inserted; verification pending'))
+                db.execute('DELETE FROM state WHERE key=?',(pending_key,))
+                db.commit()
                 if desired_labels:
                     restored = api.modify_labels(restored_id, desired_labels)
                 remote = api.get(restored_id, 'raw')
+                if remote.get('id') != restored_id:
+                    raise ArchiveError('Gmail returned a different restored ID')
                 remote_hash = hashlib.sha256(extract_raw(remote)).hexdigest()
                 same_sha = hmac.compare_digest(remote_hash, row['sha256'])
                 detail = f'EML reinserito su Gmail come {restored_id}'
                 if not same_sha:
                     detail += '; SHA-256 remoto differente dopo INSERT'
-                if cfg.storage is not None:
-                    db.execute('UPDATE gmail_restores SET detail=? WHERE source_gmail_id=? AND restored_gmail_id=?',
-                               (detail,source_msg_id,restored_id))
-                else:
-                    db.execute("""INSERT INTO gmail_restores(source_gmail_id,restored_gmail_id,restored_at,method,detail)
-                                  VALUES(?,?,?,?,?)""",
-                               (source_msg_id, restored_id, now(), 'INSERT', detail))
+                db.execute('UPDATE gmail_restores SET detail=? WHERE source_gmail_id=? AND restored_gmail_id=?',
+                           (detail,source_msg_id,restored_id))
                 set_state(db, 'labels_policy_dirty', 1)
                 db.commit()
                 event(db, run_id, 'INFO' if same_sha else 'WARNING', 'GMAIL_RESTORE', detail, source_msg_id)
@@ -1315,6 +1488,45 @@ def restore_message_to_gmail(cfg: Config, source_msg_id: str, *, api_override=No
                 return 1, run_id
 
 
+def reconcile_gmail_restore(cfg: Config, source_id: str, restored_id: str, *, api_override=None):
+    """Resolve an uncertain INSERT only from a positively verified Gmail copy.
+
+    Never issues INSERT, modifies Gmail, clears an unverified marker or changes
+    any archive/protection. Caller coordinates the instance snapshot barrier.
+    """
+    if (cfg.storage is None or not ID_RE.fullmatch(source_id)
+            or not ID_RE.fullmatch(restored_id) or source_id==restored_id):
+        raise ArchiveError('Invalid managed restore reconciliation identity')
+    from .setup import exclusive
+    with exclusive(cfg.db_path.parent/'gmail-sync.lock'):
+        if cfg.config_source is not None:cfg=load_config(cfg.config_source)
+        if cfg.restore_pending:
+            raise ArchiveError('Reauthorize the restored Google account first')
+        with contextlib.closing(connection(cfg)) as db:
+            key='restore_pending:'+source_id
+            if not get_state(db,key):
+                raise ArchiveError('No uncertain restore to reconcile')
+            row=db.execute('SELECT * FROM messages WHERE gmail_id=?',(source_id,)).fetchone()
+            if (row is None or row['local_deleted'] or row['sync_excluded']
+                    or not Storage(cfg).verified(row,read_only=True)):
+                raise ArchiveError('Verified local source required')
+            if db.execute('SELECT 1 FROM gmail_restores WHERE restored_gmail_id=?',(restored_id,)).fetchone():
+                raise ArchiveError('Gmail ID already associated with a restore')
+            api=api_override or GmailAPI(cfg)
+            if api.profile().get('emailAddress','').lower()!=cfg.account:
+                raise ArchiveError('Gmail OAuth account mismatch')
+            doc=api.get(restored_id,'raw')
+            raw=extract_raw(doc)
+            if (doc.get('id')!=restored_id or len(raw)!=row['byte_size']
+                    or not hmac.compare_digest(hashlib.sha256(raw).hexdigest(),row['sha256'])):
+                raise ArchiveError('Remote EML does not match the verified source')
+            db.execute("INSERT INTO gmail_restores(source_gmail_id,restored_gmail_id,restored_at,method,detail) VALUES(?,?,?,?,?)",
+                       (source_id,restored_id,now(),'INSERT','Manually reconciled; original SHA-256 verified'))
+            db.execute('DELETE FROM state WHERE key=?',(key,))
+            set_state(db,'labels_policy_dirty',1)
+            db.commit()
+
+
 def retention_armed(cfg: Config) -> bool:
     """Richiedo sia opt-in nella configurazione che autorizzazione offline esplicita."""
     try:
@@ -1324,6 +1536,14 @@ def retention_armed(cfg: Config) -> bool:
         return gate.read_text(encoding='utf-8').strip() == f'ALLOW_VERIFIED_TRASH_FOR:{cfg.account}'
     except OSError:
         return False
+
+
+def retention_exclusions(db, cfg, catalog):
+    protected_ids = {k for k, v in catalog.items() if v['name'] in cfg.protected_labels}
+    exclusions = {'TRASH', 'SPAM', 'DRAFT'} | protected_ids
+    if cfg.storage is not None:
+        exclusions |= disabled_label_ids(db)
+    return sorted(exclusions)
 
 
 def prune_old(db: sqlite3.Connection, cfg: Config, store: Storage, api: GmailAPI, catalog: dict, run_id: int) -> None:
@@ -1342,16 +1562,14 @@ def prune_old(db: sqlite3.Connection, cfg: Config, store: Storage, api: GmailAPI
     last_full = int(get_state(db, 'last_full', '0'))
     if last_full == 0 or now() - last_full > 8 * 86400:
         raise ArchiveError('Ultimo inventario completo oltre 8 giorni: retention bloccata')
+    if managed and get_state(db,'cleanup_verification_days') != str(cfg.cleanup_days):
+        event(db, run_id, 'WARNING', 'RETENTION_WAIT', 'Cleanup policy requires a new verification epoch')
+        return
     if int(get_state(db, 'full_verified_cycles', '0')) < 2:
         event(db, run_id, 'WARNING', 'RETENTION_WAIT', 'Attendo 2 FULL scan completi prima di poter pulire Gmail')
         return
     cutoff = now() * 1000 - cfg.cleanup_days * 86400000 if managed else cutoff_ms()
-    protected_ids = {k for k, v in catalog.items() if v['name'] in cfg.protected_labels}
-    # Excluded labels are not part of the opt-in cleanup policy.
-    exclusions = {'TRASH', 'SPAM', 'DRAFT'} | protected_ids
-    if managed:
-        exclusions |= disabled_label_ids(db)
-    exclusions = sorted(exclusions)
+    exclusions = retention_exclusions(db,cfg,catalog)
     placeholders = ','.join('?' for _ in exclusions)
     candidates = db.execute(f'''SELECT * FROM messages
         WHERE remote_present=1 AND trashed_at IS NULL AND local_deleted=0 AND sync_excluded=0 AND internal_ms < ?
@@ -1389,14 +1607,25 @@ def prune_old(db: sqlite3.Connection, cfg: Config, store: Storage, api: GmailAPI
             db.commit()
             event(db, run_id, 'INFO', 'RETENTION_PROTECTED',
                   'Copia EML protetta permanentemente prima della pulizia Gmail', msg_id)
+        if managed:
+            from . import archive_journal as journal
+            journal.require_clear(db)
         response = api.trash(msg_id)
         if response.get('id') != msg_id or 'TRASH' not in response.get('labelIds', []):
             raise ArchiveError(f'Gmail non conferma TRASH per {msg_id}')
         # Aggiorno le viste locali ma non modifico mai i byte dell'oggetto .eml.
         new_labels = sorted(set(response.get('labelIds', [])))
-        store.relabel(row, new_labels, catalog)
+        stamp=now()
+        if managed:
+            row=db.execute('SELECT * FROM messages WHERE gmail_id=?',(msg_id,)).fetchone()
+            journal.begin(db,store,msg_id,'relabel',
+                          {'labels_json':json.dumps(new_labels),'trashed_at':stamp,'verified_at':stamp,
+                           'pretrash_labels_json':row['labels_json']},mode='patch',
+                          metadata=store.intended_relabel(row,new_labels,catalog))
+        store.relabel(row,new_labels,catalog)
         db.execute('UPDATE messages SET labels_json=?,trashed_at=?,verified_at=?,pretrash_labels_json=? WHERE gmail_id=?',
-                   (json.dumps(new_labels), now(), now(), row['labels_json'], msg_id))
+                   (json.dumps(new_labels),stamp,stamp,row['labels_json'],msg_id))
+        if managed:journal.finish(db,msg_id)
         db.commit()
         increment(db, run_id, trashed=1)
         event(db, run_id, 'INFO', 'TRASH', 'Verifica locale+remota SHA-256 OK; spostata nel Cestino', msg_id)
@@ -1421,13 +1650,28 @@ def do_sync(cfg: Config, *, origin: str = 'manual', api_override=None, force_ful
             last_full = int(get_state(db, 'last_full', '0'))
             cursor = get_state(db, 'history_id', '')
             policy_dirty = get_state(db, 'labels_policy_dirty', '0') == '1'
-            full = force_full or policy_dirty or not cursor or not last_full or (now() - last_full > cfg.full_rescan_days * 86400)
+            if cfg.storage is not None and get_state(db,'cleanup_verification_days') != str(cfg.cleanup_days):
+                set_state(db,'cleanup_verification_days',cfg.cleanup_days)
+                set_state(db,'full_verified_cycles',0)
+                db.commit()
+            cleanup_wait = bool(cfg.storage is not None and cfg.cleanup_days and
+                                int(get_state(db,'full_verified_cycles','0')) < 2)
+            full = force_full or policy_dirty or cleanup_wait or not cursor or not last_full or (now() - last_full > cfg.full_rescan_days * 86400)
             mode = 'FULL' if full else 'INCREMENTAL'
             run_id = start_run(db, origin, mode)
             publish_health(db, cfg)
             errors = 0
+            jobs=contextlib.ExitStack()
             try:
+                if cfg.storage is not None:
+                    from . import archive_journal as journal
+                    if journal.reconcile(db,cfg):
+                        full = True
+                        mode = 'FULL'
+                        db.execute('UPDATE runs SET mode=? WHERE id=?',(mode,run_id))
+                        db.commit()
                 store = Storage(cfg)
+                jobs.enter_context(store.job_scope())
                 store.check()
                 api = api_override or GmailAPI(cfg)
                 profile = api.profile()
@@ -1448,13 +1692,14 @@ def do_sync(cfg: Config, *, origin: str = 'manual', api_override=None, force_ful
                     db.execute('UPDATE runs SET mode=? WHERE id=?', (mode, run_id))
                     db.commit()
                 if full:
-                    baseline_history_id = str(profile['historyId'])
+                    baseline_history_id = profile['historyId']
+                    gmail_history_number(baseline_history_id)
                     ids = api.list_ids()
                     deleted = set()
                     next_history = baseline_history_id
                 else:
                     try:
-                        changed, deleted, next_history = api.changes(cursor)
+                        changed, deleted, next_history = read_gmail_history(api,cursor)
                     except GmailMissing:
                         # Eseguo una ricognizione totale se l'history cursor e' scaduto.
                         full = True
@@ -1462,7 +1707,8 @@ def do_sync(cfg: Config, *, origin: str = 'manual', api_override=None, force_ful
                         db.execute('UPDATE runs SET mode=? WHERE id=?', (mode, run_id))
                         db.commit()
                         changed, deleted = set(), set()
-                        next_history = str(profile['historyId'])
+                        next_history = profile['historyId']
+                        gmail_history_number(next_history)
                         ids = api.list_ids()
                     else:
                         ids = iter(sorted(changed))
@@ -1478,6 +1724,7 @@ def do_sync(cfg: Config, *, origin: str = 'manual', api_override=None, force_ful
 
                 def sync_one(msg_id: str):
                     nonlocal errors
+                    if cfg.storage is not None:journal.require_clear(db)
                     try:
                         process_message(db, cfg, store, api, catalog, run_id, msg_id, prev_catalog, disabled_labels)
                     except SyncReadMissing as exc:
@@ -1486,6 +1733,8 @@ def do_sync(cfg: Config, *, origin: str = 'manual', api_override=None, force_ful
                                   f'Gmail HTTP 404 ({exc.fmt}); recupero da riprovare, rimozione non accertata', msg_id)
                         missing[msg_id] = exc.fmt
                     except Exception as exc:
+                        if cfg.storage is not None and journal.pending(db):
+                            raise ArchiveError('Archive write interrupted; reconciliation required') from None
                         missing.pop(msg_id, None)
                         errors += 1
                         increment(db, run_id, errors=1)
@@ -1522,8 +1771,8 @@ def do_sync(cfg: Config, *, origin: str = 'manual', api_override=None, force_ful
                     # newer cursor: its additions/label changes are unprocessed.
                     confirmed_deleted = set()
                     try:
-                        _, confirmed_deleted, _ = api.changes(next_history)
-                    except ArchiveError:
+                        _, confirmed_deleted, _ = read_gmail_history(api,next_history)
+                    except (ArchiveError,OSError,ValueError,TypeError,KeyError):
                         event(db, run_id, 'WARNING', 'GMAIL_HISTORY_UNAVAILABLE',
                               'Cronologia non disponibile per confermare gli HTTP 404; nessuna rimozione dedotta')
                     for msg_id, fmt in missing.items():
@@ -1575,6 +1824,7 @@ def do_sync(cfg: Config, *, origin: str = 'manual', api_override=None, force_ful
                 event(db, run_id, 'ERROR', 'RUN_FAILED', msg)
                 finish_run(db, run_id, 'FAILED', msg)
             finally:
+                jobs.close()
                 prune_logs(db, cfg.archive_history_days)
                 publish_health(db, cfg)
             status = db.execute('SELECT state FROM runs WHERE id=?', (run_id,)).fetchone()['state']
@@ -1597,8 +1847,13 @@ def verify_archive(cfg: Config, *, origin: str = 'manual-audit') -> int:
             run_id = start_run(db, origin, 'AUDIT')
             publish_health(db, cfg)
             errors = 0
+            jobs=contextlib.ExitStack()
             try:
+                if cfg.storage is not None:
+                    from . import archive_journal as journal
+                    journal.require_clear(db)
                 store = Storage(cfg)
+                jobs.enter_context(store.job_scope())
                 store.check()
                 catalog = json.loads(get_state(db, 'labels_catalog', '{}'))
                 total = int(db.execute('SELECT count(*) FROM messages WHERE local_deleted=0 AND sync_excluded=0').fetchone()[0])
@@ -1633,6 +1888,7 @@ def verify_archive(cfg: Config, *, origin: str = 'manual-audit') -> int:
                 event(db, run_id, 'ERROR', 'AUDIT_FAILED', f'{type(e).__name__}: {str(e)[:180]}')
                 finish_run(db, run_id, 'FAILED', f'{type(e).__name__}: {str(e)[:180]}')
             finally:
+                jobs.close()
                 prune_logs(db, cfg.archive_history_days)
                 publish_health(db, cfg)
             result = db.execute('SELECT state FROM runs WHERE id=?', (run_id,)).fetchone()['state']

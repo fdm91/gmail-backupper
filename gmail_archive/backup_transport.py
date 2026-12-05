@@ -11,11 +11,12 @@ import hmac
 import os
 import re
 import stat
+import uuid
 from pathlib import Path
 
 from .core import ArchiveError, ensure_safe_dir
 from .storage import (FilesystemBackend, SFTPBackend, S3Backend, backend,
-                      normalize_options)
+                      normalize_options, storage_job_scope)
 
 MARKER = '.gmail-backupper-backups'
 MARKER_BYTES = b'{"application":"gmail-backupper","backup_repository":1}\n'
@@ -29,6 +30,8 @@ CHUNK = 1024**2
 
 def backup_key(key):
     if key == MARKER:
+        return key
+    if re.fullmatch(r'probes/[0-9a-f]{32}\.json',key):
         return key
     parts = key.split('/')
     if (len(parts) != 3 or parts[0] != 'snapshots' or not BACKUP_ID.fullmatch(parts[1])
@@ -74,11 +77,24 @@ class Repository:
         self.options = normalize_options(options.get('kind'),options)
         self.b = backend(self.options, key_validator=backup_key)
 
+    def job_scope(self):
+        return storage_job_scope(self.b)
+
     def prepare(self):
         if self.b.prepare():
             self.b.put(MARKER,MARKER_BYTES,exclusive=True)
             self.sync_parent(MARKER)
         self.check()
+
+    def probe(self):
+        """Unique tiny write/readback; never require delete or overwrite rights."""
+        self.check()
+        key='probes/'+uuid.uuid4().hex+'.json'
+        data=b'{"backup_repository_write_probe":1}\n'
+        self.b.put(key,data,exclusive=True)
+        self.sync_parent(key)
+        if self.b.get(key,len(data))!=data:
+            raise ArchiveError('Backup destination write/readback probe failed')
 
     def check(self):
         if self.b.get(MARKER,1024) != MARKER_BYTES:

@@ -1,4 +1,5 @@
 """Container entry point: setup before dashboard/worker, no privileged mounts."""
+import asyncio
 import contextlib
 import importlib
 import ipaddress
@@ -45,7 +46,8 @@ def lan_host(authority, port):
 
 
 def create_app():
-    path=config_path();origin=public_origin()
+    from .backup_lock import primary_config_path
+    path=primary_config_path(config_path());origin=public_origin()
     canonical_host=urlsplit(origin).netloc.lower()
     auto_lan=not bool(os.environ.get('GB_PUBLIC_URL'))
     published_port=urlsplit(origin).port or 80
@@ -93,11 +95,41 @@ def create_app():
         if not canonical and (scope['path'] in ('/setup/oauth/callback','/settings/oauth/start','/accounts/add') or
                               (not path.exists() and scope['method'] not in ('GET','HEAD'))):
             return await PlainTextResponse('Complete Google authorization using the configured OAuth URL: '+origin,403)(scope,receive,send)
+        if len(scope.get('query_string',b''))>8192 or len(scope['path'])>4096:
+            return await PlainTextResponse('Request target too large',414)(scope,receive,send)
         if scope['method']=='POST':
-            try: length=int(headers.get(b'content-length',b'-1'))
-            except ValueError:length=-1
-            if not 0<=length<=262144:
-                return await PlainTextResponse('Request too large or missing length',413)(scope,receive,send)
+            lengths=[value for key,value in scope.get('headers',[]) if key==b'content-length']
+            if len(lengths)!=1 or not re.fullmatch(rb'[0-9]{1,6}',lengths[0]) or b'transfer-encoding' in headers:
+                return await PlainTextResponse('Invalid or missing request length',413)(scope,receive,send)
+            length=int(lengths[0])
+            if length>262144:
+                return await PlainTextResponse('Request too large',413)(scope,receive,send)
+            # Do not trust a declared length alone. Read a bounded body once;
+            # reject before form parsing or any state mutation on mismatch.
+            body=bytearray()
+            original_receive=receive
+            try:
+                async with asyncio.timeout(15):
+                    while True:
+                        part=await original_receive()
+                        if part['type']!='http.request':
+                            return await PlainTextResponse('Incomplete request',400)(scope,receive,send)
+                        chunk=part.get('body',b'')
+                        if len(body)+len(chunk)>length:
+                            return await PlainTextResponse('Request length exceeded',413)(scope,receive,send)
+                        body.extend(chunk)
+                        if not part.get('more_body',False):
+                            break
+            except TimeoutError:
+                return await PlainTextResponse('Request body timed out',408)(scope,receive,send)
+            if len(body)!=length:
+                return await PlainTextResponse('Incomplete request',400)(scope,receive,send)
+            delivered=False
+            async def receive():
+                nonlocal delivered
+                if delivered:return await original_receive()
+                delivered=True
+                return {'type':'http.request','body':bytes(body),'more_body':False}
         if scope['path']=='/healthz':
             try:
                 if path.exists():load_config(path)
@@ -144,8 +176,8 @@ def create_app():
 
 
 def managed_worker(path):
-    from .backup_lock import lifetime
-    path=path.absolute();path.parent.mkdir(mode=0o700,parents=True,exist_ok=True)
+    from .backup_lock import lifetime,primary_config_path
+    path=primary_config_path(path);path.parent.mkdir(mode=0o700,parents=True,exist_ok=True)
     with lifetime(path.parent):
         worker(path)
 
@@ -159,7 +191,8 @@ def worker(path=None):
     while not stop and not path.exists():time.sleep(1)
     if stop:return
     cfg=load_config(path)
-    if cfg.storage is None:raise ArchiveError('Managed configuration required')
+    if cfg.storage is None or cfg.db_path.parent!=path.parent:
+        raise ArchiveError('Primary managed configuration required')
     from .worker import worker_forever
     with exclusive(path.parent/'worker-instance.lock'):
         worker_forever(cfg)

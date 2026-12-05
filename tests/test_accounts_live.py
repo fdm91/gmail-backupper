@@ -296,3 +296,306 @@ def test_backup_daily_slot():
     assert due_slot(policy,dt.datetime(2026,1,1,3,29,tzinfo=dt.timezone.utc))==''
     assert due_slot(policy,dt.datetime(2026,1,1,3,30,tzinfo=dt.timezone.utc))=='2026-01-01'
     assert due_slot({**policy,'enabled':False},dt.datetime(2026,1,1,4,0,tzinfo=dt.timezone.utc))==''
+
+
+@pytest.mark.parametrize('schedule_enabled',[False,True])
+def test_add_account_after_recovery_does_not_inherit_pending(instance, schedule_enabled):
+    from gmail_archive.accounts import start_add, complete_add
+    client, path, root, exchanged = instance
+    raw=json.loads(path.read_text())
+    raw.update(restore_pending=True,restored_schedule_enabled=True,
+               restored_cleanup_days=365,schedule_enabled=False,cleanup_days=0)
+    setup.save_json(path,raw)
+    before=path.read_bytes()
+    form=add_form(client)
+    form.update(client_id='synthetic-client.apps.googleusercontent.com',
+                client_secret='synthetic-secret')
+    if schedule_enabled:form['schedule_enabled']='on'
+    expected=setup.schedule_fields(form)['schedule_enabled']
+    draft_id,url=start_add(path,form)
+    state=parse_qs(urlsplit(url).query)['state'][0]
+    key=complete_add(path,draft_id,state,'secondary',None)
+    other=account_config(path,key)
+    assert not other.restore_pending and other.cleanup_days==0
+    assert other.schedule_enabled==expected
+    actual=json.loads(other.config_source.read_text())
+    assert 'restored_schedule_enabled' not in actual and 'restored_cleanup_days' not in actual
+    assert account_config(path).restore_pending and path.read_bytes()==before
+
+
+def test_label_page_does_not_write_preferences(instance):
+    client,path,root,exchanged=instance
+    cfg=account_config(path)
+    with contextlib.closing(core.connection(cfg)) as db:
+        db.execute('UPDATE label_prefs SET updated_at=1')
+        db.commit()
+        before=[tuple(r) for r in db.execute('SELECT * FROM label_prefs ORDER BY label_id')]
+    assert client.get('/labels').status_code==200
+    with contextlib.closing(core.connection(cfg)) as db:
+        assert before==[tuple(r) for r in db.execute('SELECT * FROM label_prefs ORDER BY label_id')]
+
+
+@pytest.mark.parametrize('lang',['en','it','es','fr'])
+def test_account_page_has_no_withdrawn_pst_link(instance,lang):
+    from gmail_archive import __version__
+    client,path,root,exchanged=instance
+    add_account(client,path)
+    page=client.get('/accounts',params={'lang':lang})
+    assert page.status_code==200
+    assert '/exports/pst' not in page.text and '/static/app.css?v='+__version__ in page.text
+
+
+def test_backup_policy_probe_failure_preserves_previous(instance,monkeypatch):
+    from gmail_archive import backup_policy
+    from gmail_archive.backup_transport import Repository
+    client,path,root,exchanged=instance
+    form={'token':csrf(client.get('/backups')),'storage_kind':'local','storage_path':'instance-backups',
+          'backup_time':'04:30','backup_timezone':'UTC','ack_local':'1'}
+    backup_policy.save_policy(path,form)
+    old=(path.parent/backup_policy.POLICY).read_bytes()
+    def denied(self):raise OSError('synthetic write permission denied')
+    monkeypatch.setattr(Repository,'probe',denied)
+    with pytest.raises(OSError):backup_policy.save_policy(path,{**form,'backup_time':'05:30'})
+    assert (path.parent/backup_policy.POLICY).read_bytes()==old
+
+
+def test_backup_completion_reconciled_without_second_upload(instance,monkeypatch):
+    from gmail_archive import backup_policy
+    client,path,root,exchanged=instance
+    cfg=account_config(path)
+    assert core.do_sync(cfg,api_override=FakeGmail(),force_full=True)==0
+    form={'token':csrf(client.get('/backups')),'storage_kind':'local','storage_path':'instance-backups',
+          'backup_time':'04:30','backup_timezone':'UTC','ack_local':'1'}
+    backup_policy.save_policy(path,form)
+    backup_policy.queue_backup(path)
+    real=backup_policy.save_json
+    def interrupt(target,value):
+        if target.name==backup_policy.STATUS and value['state']=='DONE':
+            raise OSError('synthetic interruption after remote completion')
+        return real(target,value)
+    monkeypatch.setattr(backup_policy,'save_json',interrupt)
+    with pytest.raises(OSError):backup_policy.tick(path)
+    interrupted=backup_policy.status(path)
+    assert interrupted['state']=='RUNNING'
+    backup_id=interrupted['attempt_id']
+    assert (root/'instance-backups'/'snapshots'/backup_id/'COMPLETE.json').is_file()
+    monkeypatch.setattr(backup_policy,'save_json',real)
+    assert backup_policy.tick(path)
+    result=backup_policy.status(path)
+    assert result['state']=='DONE' and result['completed'][0]['id']==backup_id
+    assert result['completed'][0]['reconciled'] is True
+    assert [p.name for p in (root/'instance-backups'/'snapshots').iterdir()]==[backup_id]
+
+
+def test_resume_partial_account_with_fresh_oauth(instance, monkeypatch):
+    from gmail_archive import accounts
+    client, path, root, exchanged = instance
+    before = path.read_bytes()
+    form = add_form(client)
+    draft, url = accounts.start_add(path, form)
+    state = parse_qs(urlsplit(url).query)['state'][0]
+    real = accounts.init_db
+    def interrupt(cfg):
+        raise OSError('synthetic interruption after marker and credentials')
+    monkeypatch.setattr(accounts, 'init_db', interrupt)
+    with pytest.raises(OSError):
+        accounts.complete_add(path, draft, state, 'first-attempt', None)
+    assert not list(account_ids(path))
+    key, pending = next(accounts.pending_accounts(path))
+    marker = (root/'second'/storage.MARKER).read_bytes()
+    assert marker == storage.marker_bytes('second@example.net', pending['archive_id'])
+    with pytest.raises(FileNotFoundError):
+        accounts.complete_add(path, draft, state, 'replayed', None)
+    assert exchanged[-1] == ('second@example.net', 'first-attempt')
+    for conflicting in (add_form(client,email='other@example.net'),
+                        add_form(client,target='different'),
+                        add_form(client,email='other@example.net',target='second/nested')):
+        with pytest.raises(core.ArchiveError):
+            accounts.start_add(path, conflicting)
+    monkeypatch.setattr(accounts, 'init_db', real)
+    draft2, url2 = accounts.start_add(path, form)
+    state2 = parse_qs(urlsplit(url2).query)['state'][0]
+    assert draft2 != draft and state2 != state
+    assert accounts.complete_add(path, draft2, state2, 'second-attempt', None) == key
+    assert list(account_ids(path)) == [key] and not list(accounts.pending_accounts(path))
+    assert account_config(path, key).archive_id == pending['archive_id']
+    assert (root/'second'/storage.MARKER).read_bytes() == marker
+    assert path.read_bytes() == before
+
+
+def test_pending_onboarding_never_claims_foreign_marker(instance, monkeypatch):
+    from gmail_archive import accounts
+    client, path, root, _ = instance
+    form = add_form(client)
+    draft, url = accounts.start_add(path, form)
+    state = parse_qs(urlsplit(url).query)['state'][0]
+    storage.initialize_archive({'kind':'local','path':'second'}, 'foreign@example.net', 'f'*32)
+    marker = (root/'second'/storage.MARKER).read_bytes()
+    with pytest.raises(core.ArchiveError):
+        accounts.complete_add(path, draft, state, 'first-attempt', None)
+    draft, url = accounts.start_add(path, form)
+    state = parse_qs(urlsplit(url).query)['state'][0]
+    with pytest.raises(core.ArchiveError):
+        accounts.complete_add(path, draft, state, 'retry', None)
+    assert (root/'second'/storage.MARKER).read_bytes() == marker
+    assert not list(account_ids(path))
+
+
+def test_gui_mime_budgets_and_attachment_selection(instance, monkeypatch):
+    from email.message import EmailMessage
+    from gmail_archive import web
+    message = EmailMessage()
+    message.set_content('example body')
+    message.add_attachment(b'first', maintype='application', subtype='octet-stream', filename='first.bin')
+    message.add_attachment(b'second', maintype='application', subtype='octet-stream', filename='second.bin')
+    raw = message.as_bytes()
+    parsed = web._parse_gui_mime(raw)
+    leaves = list(parsed.iter_attachments())
+    def forbidden(*args, **kwargs):
+        raise AssertionError('Attachment decoded during enumeration')
+    original = leaves[0].get_payload
+    monkeypatch.setattr(leaves[0], 'get_payload', forbidden)
+    parts = web._downloadable_parts(parsed)
+    monkeypatch.setattr(leaves[0], 'get_payload', original)
+    assert [item[1] for item in parts] == ['first.bin', 'second.bin']
+    assert parts[1][0].get_payload(decode=True) == b'second'
+    monkeypatch.setattr(web, 'MIME_GUI_MAX', len(raw)-1)
+    with pytest.raises(core.ArchiveError):
+        web._parse_gui_mime(raw)
+    monkeypatch.setattr(web, 'MIME_GUI_MAX', len(raw)+1)
+    monkeypatch.setattr(web, 'MIME_PART_MAX', 3)
+    with pytest.raises(core.ArchiveError):
+        web._parse_gui_mime(raw)
+    monkeypatch.setattr(web, 'MIME_PART_MAX', 512)
+    monkeypatch.setattr(web, 'MIME_DEPTH_MAX', 0)
+    with pytest.raises(core.ArchiveError):
+        web._parse_gui_mime(raw)
+    image = 'data:image/png;base64,AAAA'
+    parser = web._EmailHTMLSanitizer({'x': image})
+    parser.image_chars_remaining = len(image)
+    parser.feed('<img src="cid:x"><img src="cid:x"><div style="width:100%;position:fixed;background:url(test);font-size:12px">ok</div>')
+    rendered = parser.document()
+    assert rendered.count(image) == 1
+    assert 'position:' not in rendered and 'background:' not in rendered
+    assert 'width:100%' in rendered and 'font-size:12px' in rendered
+
+
+def test_missing_reusable_oauth_client_requires_explicit_credentials(instance):
+    from gmail_archive.accounts import start_add
+    client, path, root, exchanged = instance
+    before=path.read_bytes()
+    account_config(path).oauth_client.unlink()
+    with pytest.raises((core.ArchiveError,OSError,ValueError,KeyError)):
+        start_add(path,add_form(client))
+    form=add_form(client)
+    form.update(client_id='synthetic-client.apps.googleusercontent.com',client_secret='synthetic-secret')
+    draft,url=start_add(path,form)
+    assert draft and url.startswith(setup.AUTH_URL)
+    assert path.read_bytes()==before
+    assert not list(account_ids(path)) and not (root/'second').exists()
+
+
+def test_managed_worker_cannot_claim_job_during_snapshot(instance):
+    from gmail_archive.backup_lock import snapshot
+    client,path,root,exchanged=instance
+    cfg=account_config(path)
+    accepted,job=worker.request_sync(cfg,'manual-web')
+    assert accepted
+    with snapshot(path.parent,exclusive=True):
+        with pytest.raises(core.ArchiveError):
+            worker.process_one(cfg,primary=path)
+        with contextlib.closing(core.connection(cfg)) as db:
+            assert db.execute('SELECT state FROM requests WHERE id=?',(job,)).fetchone()[0]=='QUEUED'
+
+
+def test_expired_add_draft_removed_without_touching_pending_archive(instance,monkeypatch):
+    from gmail_archive import accounts
+    client,path,root,exchanged=instance
+    draft,url=accounts.start_add(path,add_form(client))
+    pending=path.parent/'account-add.pending.json'
+    raw=json.loads(pending.read_text())
+    raw['created']-=1900
+    setup.save_json(pending,raw)
+    partial=accounts.account_dir(path,raw['account_id'])
+    partial.mkdir(parents=True,mode=0o700)
+    setup.save_json(partial/'config.pending.json',raw['conf'])
+    accounts.discard_expired_add(path)
+    assert not pending.exists()
+    assert (partial/'config.pending.json').exists()
+    assert 'second@example.net' in client.get('/accounts').text
+    with pytest.raises(core.ArchiveError):
+        accounts.require_separate_destination(path,raw['conf']['storage'])
+
+
+def test_request_body_mismatch_rejected_before_oauth(instance):
+    client,path,root,exchanged=instance
+    old=path.read_bytes()
+    response=client.post('/accounts/add',content=b'account=invalid',
+                         headers={'Content-Type':'application/x-www-form-urlencoded','Content-Length':'1'})
+    assert response.status_code==413
+    assert path.read_bytes()==old and not list(account_ids(path))
+    assert not (path.parent/'account-add.pending.json').exists()
+
+
+def test_dashboard_distinguishes_operation_states(instance):
+    client,path,root,exchanged=instance
+    cfg=account_config(path)
+    with contextlib.closing(core.connection(cfg)) as db:
+        sync=core.start_run(db,'manual','FULL')
+        core.finish_run(db,sync,'FAILED','synthetic sync failure')
+        audit=core.start_run(db,'manual','AUDIT')
+        core.finish_run(db,audit,'SUCCESS','synthetic audit success')
+        restore=core.start_run(db,'manual','RESTORE')
+        core.finish_run(db,restore,'FAILED','synthetic restore failure')
+        health=core.health_data(db,cfg)
+    assert health['sync_state']=='FAILED' and health['audit_state']=='SUCCESS'
+    assert health['restore_state']=='FAILED' and health['backup_state']=='IDLE'
+    page=client.get('/?lang=en')
+    assert page.status_code==200 and 'data-live="operation-states"' in page.text
+    for label in ('Gmail synchronization','Instance backup'):
+        assert label in page.text
+    assert 'automatic deletion is not available' not in page.text.lower()
+
+def test_streamed_zip_backup_and_failed_verification_never_complete(instance,monkeypatch):
+    import hashlib
+    import zipfile
+    from gmail_archive import disaster_recovery as dr
+    from gmail_archive.backup_lock import snapshot
+    client,path,root,exchanged=instance
+    cfg=account_config(path)
+    fake=FakeGmail(payload=b'From: sender@example.test\r\nSubject: streamed ZIP\r\n\r\n'+b'x'*(3*1024*1024))
+    assert core.do_sync(cfg,api_override=fake,force_full=True)==0
+    opts={'kind':'local','path':'stream-backup'}
+    original_get=storage.FilesystemBackend.get
+    def no_eml_get(self,key,limit):
+        assert not key.endswith('.eml'), 'Backup must stream EML instead of materializing it'
+        return original_get(self,key,limit)
+    monkeypatch.setattr(storage.FilesystemBackend,'get',no_eml_get)
+    with snapshot(path.parent,exclusive=True):
+        result=dr.backup(path,opts,allow_local=True)
+    snapshots=root/'stream-backup'/'snapshots'
+    complete=snapshots/result['id']
+    assert (complete/'COMPLETE.json').is_file()
+    assert result['messages']==1
+    assert dr.verify_completed_receipt(path,opts,result['id'])==result
+    parts=list(complete.glob('messages-*.zip'))
+    assert len(parts)==1
+    with zipfile.ZipFile(parts[0]) as z:
+        names=[name for name in z.namelist() if name.endswith('.eml')]
+        assert len(names)==1
+        with z.open(names[0]) as eml:
+            assert hashlib.file_digest(eml,'sha256').hexdigest()==hashlib.sha256(fake.raw).hexdigest()
+    # Corrupt only the synthetic fixture: a hash mismatch must not publish
+    # another completion marker or invalidate the preceding good snapshot.
+    obj=root/'mail'/'objects'/fake.id[:2]/(fake.id+'.eml')
+    assert obj.is_file()
+    obj.write_bytes(fake.raw[:-1]+b'y')
+    failed_id=dr.new_backup_id()
+    with snapshot(path.parent,exclusive=True):
+        with pytest.raises(core.ArchiveError):
+            dr.backup(path,opts,allow_local=True,backup_id=failed_id)
+    assert not (snapshots/failed_id/'COMPLETE.json').exists()
+    assert (complete/'COMPLETE.json').is_file()
+    assert dr.verify_completed_receipt(path,opts,result['id'])==result
+    assert obj.read_bytes()==fake.raw[:-1]+b'y'
+

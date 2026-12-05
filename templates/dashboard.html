@@ -16,7 +16,15 @@
 </div>
 <div class="grid-two">
   <section class="panel"><div class="panel-head"><h2>{{ tr("Configurazione backup") }}</h2><span class="pill {% if retention %}caution{% else %}green{% endif %}">{% if retention %}{{ tr("CANCELLAZIONE AUTOMATICA CONFIGURATA") }}{% else %}{{ tr("CANCELLAZIONE AUTOMATICA DISATTIVATA") }}{% endif %}</span></div>
-    <div class="policy-mark">🔒 <div><strong>{{ tr("Protezione dei messaggi") }}</strong><p>{% if managed %}{{ tr("La cancellazione automatica da Gmail non è disponibile in questa versione. Il backup conserva le email e verifica l'integrità delle copie.") }}{% else %}{{ tr("Prima dello spostamento nel Cestino ricontrolliamo l'EML locale, i metadati, gli hard link, il digest SHA-256 e la copia Gmail.") }}{% endif %}</p></div></div>
+    <div class="policy-mark">🔒 <div><strong>{{ tr("Protezione dei messaggi") }}</strong><p>{% if managed %}{{ tr("La pulizia Gmail è facoltativa e disattivata per impostazione predefinita. Quando attiva, richiede due scansioni complete con la stessa politica, verifica EML e protegge la copia prima di spostare il messaggio nel Cestino.") }}{% else %}{{ tr("Prima dello spostamento nel Cestino ricontrolliamo l'EML locale, i metadati, gli hard link, il digest SHA-256 e la copia Gmail.") }}{% endif %}</p></div></div>
+    <div data-live="operation-states">
+    {% for name,state in [(tr("Sincronizzazione Gmail"),health.sync_state),(tr("Verifica integrità"),health.audit_state),(tr("Ripristino su Gmail"),health.restore_state)] %}
+    <div class="policy-line"><span>{{ name }}</span><b class="state {{ state|lower }}">{{ state|state_label }}</b></div>
+    {% endfor %}
+    {% if managed %}<div class="policy-line"><span>{{ tr("Backup dell’istanza") }}</span><b><a href="/backups" class="state {{ health.backup_state|lower }}">{{ health.backup_state|state_label }}</a></b></div>
+    {% if retention %}<div class="policy-line"><span>{{ tr("Candidati alla pulizia") }}</span><b>{{ health.pending_retention }}</b></div>
+    {% if not health.cleanup_ready %}<p class="muted">{{ tr("Pulizia in attesa delle verifiche richieste.") }}</p>{% endif %}{% endif %}{% endif %}
+    </div>
     <div class="policy-line"><span>{{ tr("Account") }}</span><b>{{ account }}</b></div><div class="policy-line"><span>{{ tr("Destinazione archivio") }}</span><b class="mono">{{ storage }}</b></div><div class="policy-line"><span>{{ tr("Esclusioni") }}</span><b><a href="{{ account_prefix|default('') }}/labels">{{ tr("Vedi etichette ed esclusioni") }}</a></b></div>
   </section>
   <section class="panel"><div class="panel-head"><h2>{{ tr("Ultime anomalie") }}</h2><a href="{{ account_prefix|default('') }}/runs">{{ tr("Vedi storico ↗") }}</a></div>

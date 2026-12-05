@@ -783,3 +783,36 @@ def test_sync_404_defers_retry_until_other_messages_are_downloaded(env):
     with contextlib.closing(connection(env)) as db:
         assert db.execute('SELECT count(*) FROM messages').fetchone()[0] == 2
         assert db.execute('SELECT errors FROM runs ORDER BY id DESC LIMIT 1').fetchone()[0] == 0
+
+
+@pytest.mark.parametrize('bad_history', ['backwards','overlap','missing_boundary'])
+def test_sync_404_rejects_ambiguous_history_boundary(env,bad_history):
+    fake=FakeGmail()
+    assert do_sync(env,api_override=fake)==0
+    fake.present=False
+    def changes(cursor):
+        if cursor=='1000':
+            return {fake.id},set(),'1200'
+        if bad_history=='backwards':return set(),{fake.id},'1199'
+        if bad_history=='overlap':return {fake.id},{fake.id},'1250'
+        return set(),{fake.id},None
+    fake.changes=changes
+    assert do_sync(env,api_override=fake)==1
+    assert fake.calls_to_trash==0
+    with contextlib.closing(connection(env)) as db:
+        assert get_state(db,'history_id')=='1000'
+        assert db.execute('SELECT remote_present FROM messages WHERE gmail_id=?',(fake.id,)).fetchone()[0]==1
+
+
+def test_gmail_api_404_history_validation_repeated_page_and_missing_boundary():
+    from gmail_archive.core import GmailAPI
+    api=object.__new__(GmailAPI)
+    api.req=lambda *a,**kw:{'historyId':'1200','nextPageToken':'repeat'}
+    with pytest.raises(ArchiveError,match='repeated'):
+        api.changes('1000')
+    api.req=lambda *a,**kw:{'history':[]}
+    with pytest.raises(ArchiveError,match='boundary'):
+        api.changes('1000')
+    api.req=lambda *a,**kw:{}
+    with pytest.raises(ArchiveError,match='Incomplete'):
+        list(api.list_ids())

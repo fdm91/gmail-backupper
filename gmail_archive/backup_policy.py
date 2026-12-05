@@ -12,10 +12,10 @@ from pathlib import Path
 from zoneinfo import ZoneInfo
 
 from .backup_lock import snapshot
-from .backup_transport import Repository
+from .backup_transport import Repository, BACKUP_ID
 from .core import ArchiveError
 from .disaster_recovery import (backup, configured_accounts, private_json,
-                                require, separate)
+                                require, separate, new_backup_id, verify_completed_receipt)
 from .setup import exclusive, save_json, storage_fields, storage_public
 from .storage import normalize_options
 
@@ -43,7 +43,8 @@ def status(primary):
     except FileNotFoundError:return {'state':'IDLE','slot':'','completed':[]}
     require(isinstance(value,dict) and value.get('state') in ('IDLE','QUEUED','RUNNING','DONE','FAILED')
             and isinstance(value.get('completed'),list) and len(value['completed'])<=30
-            and isinstance(value.get('slot'),str),'Invalid backup status')
+            and isinstance(value.get('slot'),str)
+            and ('attempt_id' not in value or (isinstance(value['attempt_id'],str) and BACKUP_ID.fullmatch(value['attempt_id']))),'Invalid backup status')
     return value
 
 
@@ -65,7 +66,9 @@ def save_policy(primary,form):
         require(re.fullmatch(r'(?:[01]\d|2[0-3]):[0-5]\d',at) is not None and len(timezone)<=100,'Invalid backup schedule')
         ZoneInfo(timezone)
         for _,cfg in configured_accounts(primary):separate(opts,cfg.storage)
-        Repository(opts).prepare()
+        repo=Repository(opts)
+        repo.prepare()
+        repo.probe()
         save_json(Path(primary).parent/POLICY,{'schema':1,'storage':opts,
                   'enabled':form.get('backup_enabled')=='on','time':at,'timezone':timezone,'allow_local':ack})
 
@@ -82,6 +85,33 @@ def due_slot(value,instant):
     if not value['enabled']:return ''
     local=instant.astimezone(ZoneInfo(value['timezone']))
     return local.date().isoformat() if local.strftime('%H:%M')>=value['time'] else ''
+
+
+def completed_status(current,result,options,*,reconciled=False):
+    entry={**result,'completed_at':dt.datetime.now(dt.timezone.utc).isoformat(),
+           'storage':storage_public(options)}
+    if reconciled:entry['reconciled']=True
+    previous=[item for item in current['completed'] if item.get('id')!=result['id']]
+    return {**current,'state':'DONE','detail':'','attempt_id':result['id'],
+            'completed':[entry,*previous][:30]}
+
+
+def reconcile(primary,backup_id):
+    """Caller holds the exclusive instance snapshot barrier."""
+    current=status(primary)
+    value=policy(primary)
+    require(value is not None and current['state'] not in ('QUEUED','RUNNING'),
+            'Wait for queued/running backup; current repository is required')
+    result=verify_completed_receipt(primary,value['storage'],backup_id)
+    # Verify an older receipt without masking the status of a newer attempt.
+    if current.get('attempt_id') not in (None,backup_id):
+        updated=completed_status(current,result,value['storage'],reconciled=True)
+        updated.update(state=current['state'],detail=current.get('detail',''),
+                       attempt_id=current['attempt_id'])
+    else:
+        updated=completed_status(current,result,value['storage'],reconciled=True)
+    save_json(Path(primary).parent/STATUS,updated)
+    return result
 
 
 def tick(primary,instant=None):
@@ -101,21 +131,24 @@ def tick(primary,instant=None):
         current=status(primary);value=policy(primary)
         if value is None:return False
         if current['state']=='RUNNING':
-            save_json(Path(primary).parent/STATUS,{**current,'state':'FAILED','detail':'Interrupted backup; completion not attested'})
+            try:
+                result=verify_completed_receipt(primary,value['storage'],current.get('attempt_id'))
+            except Exception:
+                save_json(Path(primary).parent/STATUS,{**current,'state':'FAILED',
+                          'detail':'Interrupted backup; completion not attested. Preserve the receipt and repository.'})
+            else:
+                save_json(Path(primary).parent/STATUS,completed_status(current,result,value['storage'],reconciled=True))
             return True
         slot=due_slot(value,instant)
         if current['state']!='QUEUED' and (not slot or slot<=current['slot']):return False
         started={**current,'state':'RUNNING','slot':max(current['slot'],slot),
-                 'started_at':instant.isoformat(),'detail':''}
+                 'started_at':instant.isoformat(),'detail':'','attempt_id':new_backup_id()}
         save_json(Path(primary).parent/STATUS,started)
         try:
-            result=backup(primary,value['storage'],allow_local=value['allow_local'])
+            result=backup(primary,value['storage'],allow_local=value['allow_local'],backup_id=started['attempt_id'])
         except Exception as error:
             # Never include paths, credentials, EML or provider exception text.
             save_json(Path(primary).parent/STATUS,{**started,'state':'FAILED','detail':type(error).__name__})
         else:
-            entry={**result,'completed_at':dt.datetime.now(dt.timezone.utc).isoformat(),
-                   'storage':storage_public(value['storage'])}
-            save_json(Path(primary).parent/STATUS,{**started,'state':'DONE','detail':'',
-                      'completed':[entry,*current['completed']][:30]})
+            save_json(Path(primary).parent/STATUS,completed_status(started,result,value['storage']))
         return True

@@ -19,6 +19,7 @@
 </section>
 <section class="panel setup-panel"><h2>{{ tr('Stato del backup') }}</h2>
   <p><strong>{{backup_status.state|state_label}}</strong> {{backup_status.detail|default('')}}</p>
+  {% if backup_status.attempt_id %}<p>{{ tr('ID backup') }}: <code>{{backup_status.attempt_id}}</code></p>{% endif %}
   {% if backup_policy %}<form method="post" action="/backups/run"><input type="hidden" name="token" value="{{csrf}}"><button class="btn primary" {% if backup_status.state in ['QUEUED','RUNNING'] %}disabled{% endif %}>{{ tr('Avvia backup completo') }}</button></form>{% endif %}
   <p class="muted">{{ tr('Durante il backup la consultazione resta disponibile; sincronizzazioni e modifiche sono temporaneamente sospese. Ricarica la pagina per aggiornare lo stato.') }}</p>
   {% for item in backup_status.completed %}<article><p><strong>{{item.completed_at}}</strong> · {{item.accounts}} {{tr('Account Gmail')}} · {{item.messages}} {{tr('Messaggi')}}</p><p><code>{{item.id}}</code></p><p>SHA-256 manifest: <code>{{item.manifest_sha256}}</code></p></article>{% endfor %}

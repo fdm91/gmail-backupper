@@ -46,6 +46,7 @@ def collect(report):
     report = Path(report)
     gate.require(not (report/'gate.json').exists(), 'Collection cannot reuse an existing gate result')
     identity = gate.read_json(report/'identity.json')
+    gate.require(identity['version'] in gate.EXACT_RELEASE_VERSIONS, 'Unsupported candidate version')
     image = gate.read_json(report/'image.json')
     source = gate.read_json(report/'source.json')
     meta = image['Metadata']
@@ -84,7 +85,7 @@ def collect(report):
     gate.require(sbom.get('bomFormat')=='CycloneDX' and sbom.get('components'), 'Missing SBOM')
     inv = (report/'inventory.txt').read_text()
     backup_probe_sha256 = None
-    if identity['version']=='1.3.0':
+    if identity['version'] in gate.DR_RELEASE_VERSIONS:
         probe=report/'backup-probe.log'
         gate.require(probe.is_file() and set(probe.read_text().splitlines()) >= {
             'PST_DEPENDENCIES_ABSENT',

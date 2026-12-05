@@ -22,6 +22,14 @@ def main():
     sync_parser.add_argument('--full', action='store_true', help='Forza inventario completo e ricostruzione viste')
     command.add_parser('worker', help='Worker di sincronizzazione e scheduler')
     command.add_parser('audit', help='Verifica tutti gli EML via SHA-256 senza usare Gmail')
+    reconcile = command.add_parser('reconcile-gmail-restore', help='Verify an uncertain INSERT against an explicit Gmail ID; no Gmail mutation')
+    reconcile.add_argument('source_id')
+    reconcile.add_argument('restored_id')
+    reconcile.add_argument('--account-id',default='',help='Secondary account ID; omit for primary')
+    backup_reconcile=command.add_parser('reconcile-backup',help='Verify an existing complete snapshot against a trusted local receipt')
+    backup_reconcile.add_argument('backup_id')
+    archive_reconcile=command.add_parser('reconcile-archive',help='Reconcile verified local archive intents without Gmail mutation')
+    archive_reconcile.add_argument('--account-id',default='')
     args = parser.parse_args()
 
     if args.command == 'password-hash':
@@ -63,20 +71,65 @@ def main():
     if args.command == 'worker':
         if cfg.storage is not None:
             from .runtime import managed_worker
-            managed_worker(cfg.config_source)
+            from .backup_lock import primary_config_path
+            from .setup import config_path
+            primary=primary_config_path(config_path())
+            if primary_config_path(cfg.config_source)!=primary or cfg.db_path.parent!=primary.parent:
+                raise ArchiveError('Use the primary managed configuration for CLI jobs')
+            managed_worker(primary)
         else:
             worker_forever(cfg)
+        return 0
+    if args.command=='reconcile-archive':
+        from .backup_lock import lifetime,snapshot,primary_config_path
+        from .setup import config_path,exclusive
+        from .accounts import account_config
+        from .archive_journal import reconcile
+        from .core import connection,publish_health
+        from contextlib import closing
+        primary=primary_config_path(config_path())
+        if cfg.storage is None or primary_config_path(cfg.config_source)!=primary or cfg.db_path.parent!=primary.parent:
+            raise ArchiveError('Use the primary managed configuration for CLI jobs')
+        with lifetime(primary.parent),snapshot(primary.parent):
+            selected=account_config(primary,args.account_id)
+            with exclusive(selected.db_path.parent/'gmail-sync.lock'),closing(connection(selected)) as db:
+                try:count=reconcile(db,selected)
+                finally:publish_health(db,selected)
+        print(f'Reconciled {count} archive intents; no Gmail mutation performed.')
+        return 0
+    if args.command=='reconcile-backup':
+        from .backup_lock import lifetime,snapshot,primary_config_path
+        from .setup import config_path
+        from .backup_policy import reconcile
+        primary=primary_config_path(config_path())
+        if cfg.storage is None or primary_config_path(cfg.config_source)!=primary or cfg.db_path.parent!=primary.parent:
+            raise ArchiveError('Use the primary managed configuration for CLI jobs')
+        with lifetime(primary.parent),snapshot(primary.parent,exclusive=True):
+            result=reconcile(primary,args.backup_id)
+        print('Backup receipt and all remote assets verified: '+result['id'])
+        return 0
+    if args.command=='reconcile-gmail-restore':
+        from .backup_lock import lifetime,snapshot,primary_config_path
+        from .setup import config_path
+        from .accounts import account_config
+        from .core import reconcile_gmail_restore
+        primary=primary_config_path(config_path())
+        if cfg.storage is None or primary_config_path(cfg.config_source)!=primary or cfg.db_path.parent!=primary.parent:
+            raise ArchiveError('Use the primary managed configuration for CLI jobs')
+        with lifetime(primary.parent),snapshot(primary.parent):
+            reconcile_gmail_restore(account_config(primary,args.account_id),args.source_id,args.restored_id)
+        print('Reconciliation verified; no Gmail mutation performed.')
         return 0
     if args.command in ('sync','audit'):
         from contextlib import ExitStack
         with ExitStack() as stack:
             if cfg.storage is not None:
-                from .backup_lock import lifetime,snapshot
+                from .backup_lock import lifetime,snapshot,primary_config_path
                 from .setup import config_path
-                primary=config_path().absolute()
+                primary=primary_config_path(config_path())
                 # Refuse an arbitrary managed secondary path that cannot be
                 # bound to the instance-wide barrier.
-                if cfg.config_source.absolute()!=primary:
+                if primary_config_path(cfg.config_source)!=primary or cfg.db_path.parent!=primary.parent:
                     raise ArchiveError('Use the primary managed configuration for CLI jobs')
                 stack.enter_context(lifetime(primary.parent));stack.enter_context(snapshot(primary.parent))
             if args.command=='sync':return do_sync(cfg, origin='manual-cli', force_full=args.full)

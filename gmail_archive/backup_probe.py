@@ -21,7 +21,7 @@ from .storage import initialize_archive
 SECOND='b'*32
 
 
-def run_probe(root):
+def run_probe(root, *, snapshot_version=None):
     root=Path(root).resolve()
     local=root/'storage';local.mkdir()
     state=root/'original';state.mkdir()
@@ -67,7 +67,11 @@ def run_probe(root):
                 db.execute("INSERT INTO notification_dismissals(kind,failure_id,dismissed_at) VALUES ('run',?,1700000000)",(rid,))
                 db.commit()
         opts={'kind':'local','path':'repository'}
-        result=backup(primary,opts,allow_local=True,part_bytes=100)
+        # Exercise the historical manifest version with the identical schema.
+        # This is not a substitute for testing a real snapshot from the old image.
+        with (patch('gmail_archive.disaster_recovery.__version__',snapshot_version)
+              if snapshot_version is not None else contextlib.nullcontext()):
+            result=backup(primary,opts,allow_local=True,part_bytes=100)
         assert result['accounts']==2 and result['messages']==4 and result['files']==5
         snap=local/'repository'/'snapshots'/result['id']
         assert (snap/'COMPLETE.json').is_file()

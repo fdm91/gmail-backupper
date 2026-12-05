@@ -43,6 +43,9 @@ def test_cleanup_off_by_default_and_requires_two_full_cycles(managed):
         return original(msg_id)
     api.trash=trash
     assert do_sync(managed,api_override=api,force_full=True)==0
+    assert api.calls_to_trash==0
+    # The second complete FULL under the same active policy is required.
+    assert do_sync(managed,api_override=api)==0
     assert api.calls_to_trash==1
     retained=row(managed,api.id)
     assert 'Label_1' in json.loads(retained['retention_labels_json'])
@@ -95,6 +98,7 @@ def test_cleanup_rejects_changed_or_ineligible_message(managed,change, tmp_path)
     assert do_sync(disabled,api_override=api)==0
     with contextlib.closing(connection(managed)) as db:
         set_state(db,'full_verified_cycles',2)
+        set_state(db,'cleanup_verification_days',managed.cleanup_days)
         db.commit()
         if change=='raw':
             api.raw+=b'changed'
@@ -132,3 +136,17 @@ def test_notification_dismissal_preserves_history_and_later_errors(env):
     assert recent_failures(env)['count']==1
     with pytest.raises(ArchiveError):
         dismiss(env,'all',1)
+
+
+def test_cleanup_policy_change_starts_new_verification_epoch(managed):
+    api = FakeGmail()
+    assert do_sync(managed,api_override=api)==0
+    changed = dataclasses.replace(managed,cleanup_days=366)
+    assert do_sync(changed,api_override=api)==0
+    assert api.calls_to_trash==0
+    with contextlib.closing(connection(changed)) as db:
+        from gmail_archive.core import get_state
+        assert get_state(db,'cleanup_verification_days')=='366'
+        assert get_state(db,'full_verified_cycles')=='1'
+    assert do_sync(changed,api_override=api)==0
+    assert api.calls_to_trash==1

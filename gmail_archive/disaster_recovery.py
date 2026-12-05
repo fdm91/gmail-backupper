@@ -37,9 +37,12 @@ from .core import (ArchiveError, ID_RE, Storage, init_db, load_config,
                    set_state, write_atomic)
 from .setup import config_path, password_hash, public_origin, save_json, storage_public
 from .storage import (FilesystemBackend, MAX_EML, MAX_META, MARKER, backend, marker_bytes,
-                      normalize_options)
+                      normalize_options, storage_job_scope)
 
 SCHEMA = 1
+# Schema 1 uses the same catalog and portable configuration in these releases.
+# Future schema changes require an explicit compatibility/migration path.
+SNAPSHOT_VERSIONS = frozenset(('1.3.0', '1.3.1'))
 MAX_ACCOUNTS = 64
 MAX_PARTS = 10000
 PART_BYTES = 128 * 1024**2
@@ -102,7 +105,8 @@ def integrity(db):
 
 def check_quiescent(db):
     require(not db.execute("SELECT 1 FROM requests WHERE state='RUNNING' LIMIT 1").fetchone()
-            and not db.execute("SELECT 1 FROM runs WHERE state='RUNNING' LIMIT 1").fetchone(),
+            and not db.execute("SELECT 1 FROM runs WHERE state='RUNNING' LIMIT 1").fetchone()
+            and not db.execute("SELECT 1 FROM state WHERE key GLOB 'archive_intent:*' LIMIT 1").fetchone(),
             'Catalog contains interrupted/running work; recover the worker before backup')
 
 
@@ -159,15 +163,19 @@ def portable(cfg):
 
 
 def checked_pair(row,raw,side):
-    require(0<len(raw)<=MAX_EML and len(side)<=MAX_META,'Invalid EML or metadata size')
-    sha=hashlib.sha256(raw).hexdigest(); info=json.loads(side)
+    checked_pair_digest(row,hashlib.sha256(raw).hexdigest(),len(raw),side)
+
+
+def checked_pair_digest(row,sha,size,side):
+    require(0<size<=MAX_EML and len(side)<=MAX_META,'Invalid EML or metadata size')
+    info=json.loads(side)
     labels=json.loads(row['labels_json'])
     require(isinstance(info,dict) and info.get('schema')==2
             and isinstance(info.get('label_ids'),list) and isinstance(labels,list)
             and all(isinstance(x,str) for x in labels+info['label_ids'])
-            and row['byte_size']==len(raw) and row['sha256']==sha
+            and row['byte_size']==size and row['sha256']==sha
             and info.get('id')==row['gmail_id'] and info.get('sha256')==sha
-            and info.get('size')==len(raw) and sorted(info['label_ids'])==sorted(labels),
+            and info.get('size')==size and sorted(info['label_ids'])==sorted(labels),
             'EML, metadata and catalog do not agree')
     require(row['retention_protected_at'] is None or (row['local_deleted']==0 and row['sync_excluded']==0
             and row['retention_labels_json'] is not None),'Invalid protected message state')
@@ -185,7 +193,34 @@ def write_zip(path,compression=zipfile.ZIP_DEFLATED):
     return z
 
 
-def backup(primary,options,*,allow_local=False,part_bytes=PART_BYTES):
+def new_backup_id():
+    return dt.datetime.now(dt.timezone.utc).strftime('%Y%m%dT%H%M%SZ')+'-'+uuid.uuid4().hex
+
+
+def receipt_path(primary,backup_id):
+    require(isinstance(backup_id,str) and BACKUP_ID.fullmatch(backup_id),'Invalid backup ID')
+    directory=Path(primary).parent/'backup-receipts'
+    if directory.exists() or directory.is_symlink():
+        require(directory.is_dir() and not directory.is_symlink()
+                and directory.stat().st_uid==os.geteuid()
+                and not directory.stat().st_mode&0o077,'Unsafe backup receipt directory')
+    return directory/(backup_id+'.json')
+
+
+def start_receipt(primary,backup_id,options):
+    path=receipt_path(primary,backup_id)
+    path.parent.mkdir(mode=0o700,exist_ok=True)
+    fd=os.open(path.parent.parent,os.O_RDONLY|os.O_DIRECTORY|os.O_NOFOLLOW)
+    try:os.fsync(fd)
+    finally:os.close(fd)
+    require(not path.exists() and not path.is_symlink(),'Backup ID already has a local receipt')
+    value={'schema':1,'id':backup_id,'storage':storage_public(options),
+           'started_at':dt.datetime.now(dt.timezone.utc).isoformat(),'result':None}
+    save_json(path,value)
+    return path,value
+
+
+def backup(primary,options,*,allow_local=False,part_bytes=PART_BYTES,backup_id=None):
     """Capture a quiescent managed instance. No source/catalog mutation."""
     primary=Path(primary).absolute()
     options=normalize_options(options.get('kind'),options)
@@ -195,12 +230,14 @@ def backup(primary,options,*,allow_local=False,part_bytes=PART_BYTES):
     for _,cfg in accounts:
         separate(options,cfg.storage)
         Storage(cfg).check_readonly()
-    repo=Repository(options); repo.prepare()
-    backup_id=dt.datetime.now(dt.timezone.utc).strftime('%Y%m%dT%H%M%SZ')+'-'+uuid.uuid4().hex
+    backup_id=backup_id if backup_id is not None else new_backup_id()
+    receipt,receipt_value=start_receipt(primary,backup_id,options)
+    repo=Repository(options)
     manifest={'schema':SCHEMA,'application':'gmail-backupper','version':__version__,
               'id':backup_id,'created_at':dt.datetime.now(dt.timezone.utc).isoformat(),
               'accounts':[],'files':[]}
-    with tempfile.TemporaryDirectory(prefix='.dr-backup-',dir=primary.parent) as tmp:
+    with repo.job_scope(), tempfile.TemporaryDirectory(prefix='.dr-backup-',dir=primary.parent) as tmp:
+        repo.prepare()
         work=Path(tmp); catalogs={}
         instance=work/'instance.zip'
         instance_raw=0
@@ -236,22 +273,27 @@ def backup(primary,options,*,allow_local=False,part_bytes=PART_BYTES):
         try:
             for key,cfg in accounts:
                 store=Storage(cfg)
-                with contextlib.closing(source_db(catalogs[key])) as db:
+                with store.job_scope(), contextlib.closing(source_db(catalogs[key])) as db:
                     for row in db.execute('SELECT * FROM messages WHERE '+ACTIVE+' ORDER BY gmail_id'):
-                        msg=row['gmail_id']; obj,sidekey=archive_keys(msg)
-                        # Read the canonical verified MIME and exact original sidecar.
-                        raw=store.read_verified(row,read_only=True)
-                        side=store.backend.get(sidekey,MAX_META);checked_pair(row,raw,side)
-                        cost=len(raw)+len(side)
+                        msg=row['gmail_id']
+                        require(0<=row['byte_size']<=MAX_EML,'Catalogued EML exceeds backup limit')
+                        free(work,row['byte_size']+MAX_META+1024**2)
+                        # Preserve the exact sidecar. Stream the original EML
+                        # into the private ZIP; a failed check aborts before upload.
+                        side=store.read_verified_sidecar(row)
+                        checked_pair_digest(row,row['sha256'],row['byte_size'],side)
+                        cost=row['byte_size']+len(side)
                         if z is not None and (size+cost>part_bytes or entries>=MAX_MESSAGES_PER_PART):flush()
                         if z is None:
                             number+=1;require(number<=MAX_PARTS,'Backup has too many ZIP parts')
                             part=work/f'messages-{number:06d}.zip';z=write_zip(part)
                         free(work,cost+1024**2)
-                        z.writestr(f'accounts/{key}/eml/{msg}.eml',raw)
+                        with z.open(f'accounts/{key}/eml/{msg}.eml','w') as destination:
+                            sha,actual_size=store.copy_verified_eml(row,destination,sidecar=side)
+                        checked_pair_digest(row,sha,actual_size,side)
                         z.writestr(f'accounts/{key}/metadata/{msg}.json',side)
                         size+=cost;entries+=1
-                store.check_readonly()
+                    store.check_readonly()
             flush()
         finally:
             if z is not None:z.close()
@@ -262,9 +304,13 @@ def backup(primary,options,*,allow_local=False,part_bytes=PART_BYTES):
         checksums=''.join(f"{v['sha256']}  {v['name']}\n" for v in manifest['files'])+f'{sha}  manifest.json\n'
         repo.put_small(backup_id,'manifest.json',raw)
         repo.put_small(backup_id,'SHA256SUMS',checksums.encode('ascii'))
+        result={'id':backup_id,'manifest_sha256':sha,'accounts':len(accounts),
+                'messages':sum(v['messages'] for v in manifest['accounts']),'files':len(manifest['files'])}
+        # Persist an independent trusted digest BEFORE remote completion. A
+        # crash after COMPLETE can now be reconciled without trusting remote metadata.
+        save_json(receipt,{**receipt_value,'result':result})
         repo.put_small(backup_id,'COMPLETE.json',json_bytes({'schema':SCHEMA,'id':backup_id,'manifest_sha256':sha,'manifest_size':len(raw)}))
-    return {'id':backup_id,'manifest_sha256':sha,'accounts':len(accounts),
-            'messages':sum(v['messages'] for v in manifest['accounts']),'files':len(manifest['files'])}
+    return result
 
 
 def load_manifest(repo,backup_id,expected_sha):
@@ -275,8 +321,8 @@ def load_manifest(repo,backup_id,expected_sha):
     require(complete=={'schema':SCHEMA,'id':backup_id,'manifest_sha256':expected_sha,'manifest_size':len(raw)}
             and hmac.compare_digest(hashlib.sha256(raw).hexdigest(),expected_sha),'Incomplete backup or manifest authentication mismatch')
     m=json.loads(raw)
-    require(isinstance(m,dict) and m.get('schema')==SCHEMA and m.get('application')=='gmail-backupper'
-            and m.get('version')==__version__ and m.get('id')==backup_id,'Unsupported backup version or identity')
+    require(isinstance(m,dict) and type(m.get('schema')) is int and m.get('schema')==SCHEMA and m.get('application')=='gmail-backupper'
+            and isinstance(m.get('version'),str) and m['version'] in SNAPSHOT_VERSIONS and m.get('id')==backup_id,'Unsupported backup version or identity')
     accounts=m.get('accounts');files=m.get('files')
     require(isinstance(accounts,list) and 1<=len(accounts)<=MAX_ACCOUNTS and isinstance(files,list)
             and 1<=len(files)<=MAX_PARTS+1,'Invalid backup manifest inventory')
@@ -291,6 +337,29 @@ def load_manifest(repo,backup_id,expected_sha):
         require(f['name']==('instance.zip' if i==0 else f'messages-{i:06d}.zip'),'Unexpected backup file order or name')
     require(len(files)>1 or not sum(a['messages'] for a in accounts),'Missing message ZIPs')
     return m
+
+
+def verify_completed_receipt(primary,options,backup_id):
+    """Read-only reconciliation using the independently persisted local receipt."""
+    options=normalize_options(options.get('kind'),options)
+    receipt=private_json(receipt_path(primary,backup_id))
+    require(isinstance(receipt,dict) and receipt.get('schema')==1
+            and receipt.get('id')==backup_id
+            and receipt.get('storage')==storage_public(options),
+            'No matching trusted local backup receipt')
+    expected=receipt.get('result')
+    require(isinstance(expected,dict) and expected.get('id')==backup_id
+            and isinstance(expected.get('manifest_sha256'),str),'Backup completion was not prepared')
+    repo=Repository(options)
+    manifest=load_manifest(repo,backup_id,expected['manifest_sha256'])
+    actual={'id':backup_id,'manifest_sha256':expected['manifest_sha256'],
+            'accounts':len(manifest['accounts']),
+            'messages':sum(a['messages'] for a in manifest['accounts']),'files':len(manifest['files'])}
+    require(actual==expected,'Backup receipt inventory mismatch')
+    checksums=''.join(f"{v['sha256']}  {v['name']}\n" for v in manifest['files'])+f"{actual['manifest_sha256']}  manifest.json\n"
+    require(repo.small(backup_id,'SHA256SUMS',MAX_MANIFEST)==checksums.encode('ascii'),'Backup checksum list mismatch')
+    for record in manifest['files']:repo.verify(backup_id,record)
+    return actual
 
 
 def members(z,limit,max_entries):
@@ -400,7 +469,7 @@ def walk_messages(repo,manifest,work,catalogs,*,destinations=None):
     Second pass writes only to already initialized fresh archive namespaces.
     """
     seen_file=work/('seen-write.sqlite3' if destinations is not None else 'seen-check.sqlite3')
-    with contextlib.ExitStack() as stack:
+    with repo.job_scope(), contextlib.ExitStack() as stack:
         seen=stack.enter_context(contextlib.closing(sqlite3.connect(seen_file)))
         seen.execute('CREATE TABLE seen (account TEXT,id TEXT,PRIMARY KEY(account,id)) WITHOUT ROWID')
         dbs={k:stack.enter_context(contextlib.closing(source_db(p))) for k,p in catalogs.items()}
@@ -428,9 +497,10 @@ def walk_messages(repo,manifest,work,catalogs,*,destinations=None):
                         checked_pair(row,raw,side)
                         if destinations is not None:
                             b=destinations[key];obj,meta=archive_keys(msg)
-                            b.put(obj,raw,exclusive=True);b.put(meta,side,exclusive=True)
-                            durable_archive_entry(b,obj);durable_archive_entry(b,meta)
-                            checked_pair(row,b.get(obj,MAX_EML),b.get(meta,MAX_META))
+                            with storage_job_scope(b):
+                                b.put(obj,raw,exclusive=True);b.put(meta,side,exclusive=True)
+                                durable_archive_entry(b,obj);durable_archive_entry(b,meta)
+                                checked_pair(row,b.get(obj,MAX_EML),b.get(meta,MAX_META))
                         counts[key]+=1
                 seen.commit()
             finally:path.unlink(missing_ok=True)

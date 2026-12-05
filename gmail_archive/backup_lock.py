@@ -33,6 +33,17 @@ def lock(state, name, exclusive=False):
         yield
 
 
+def primary_config_path(path):
+    """Managed runtime/CLI entry points belong to the primary instance.
+    Never derive an independent lock namespace from a secondary config.
+    """
+    path=Path(path).absolute()
+    if (path.name!='config.json' or path.resolve()!=path
+            or path.parent.parent.name=='accounts'):
+        raise ArchiveError('Use the primary managed configuration for CLI jobs')
+    return path
+
+
 def lifetime(state, *, exclusive=False):
     return lock(state,'.dr-instance.lock',exclusive)
 

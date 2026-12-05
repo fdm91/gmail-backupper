@@ -6,8 +6,15 @@
 {% if request.query_params.get('error') %}<div class="alert danger" role="alert">{{ tr("Account non aggiunto. Controlla indirizzo, autorizzazione Google, destinazione separata e permessi dello storage. L'archivio esistente non viene sostituito.") }}</div>{% endif %}
 <section class="panel"><div class="panel-head"><h2>{{ tr("Account collegati") }}</h2></div>
 <div class="table-scroll"><table><thead><tr><th>{{ tr("Account") }}</th><th>{{ tr("Destinazione") }}</th><th>{{ tr("Sincronizzazione automatica") }}</th><th></th></tr></thead><tbody>
-{% for a in accounts %}<tr><td>{{a.email}}{% if not a.id %} <span class="tag">{{ tr("Principale") }}</span>{% endif %}</td><td>{{a.storage}}</td><td>{{a.schedule|tr}}{% if a.schedule_detail %} · {% if a.schedule_weekday is not none %}{{tr(['Lunedì','Martedì','Mercoledì','Giovedì','Venerdì','Sabato','Domenica'][a.schedule_weekday])}} · {% endif %}{% if a.schedule_monthday is not none %}{{a.schedule_monthday}} · {% endif %}{{a.schedule_detail}}{% endif %}</td><td><a href="{{a.prefix}}/">{{ tr("Apri archivio") }}</a> · <a href="{{a.prefix}}/settings">{{ tr("Impostazioni") }}</a> · <a href="{{a.prefix}}/exports/pst">{{tr("Esporta PST")}}</a></td></tr>{% endfor %}
+{% for a in accounts %}<tr><td>{{a.email}}{% if not a.id %} <span class="tag">{{ tr("Principale") }}</span>{% endif %}</td><td>{{a.storage}}</td><td>{{a.schedule|tr}}{% if a.schedule_detail %} · {% if a.schedule_weekday is not none %}{{tr(['Lunedì','Martedì','Mercoledì','Giovedì','Venerdì','Sabato','Domenica'][a.schedule_weekday])}} · {% endif %}{% if a.schedule_monthday is not none %}{{a.schedule_monthday}} · {% endif %}{{a.schedule_detail}}{% endif %}</td><td><a href="{{a.prefix}}/">{{ tr("Apri archivio") }}</a> · <a href="{{a.prefix}}/settings">{{ tr("Impostazioni") }}</a></td></tr>{% endfor %}
 </tbody></table></div></section>
+{% if pending_accounts %}
+<section class="panel"><div class="panel-head"><h2>{{ tr("Configurazioni account interrotte") }}</h2></div>
+<p>{{ tr("Per riprendere la configurazione, inserisci lo stesso indirizzo Gmail e la stessa destinazione nel modulo seguente, quindi autorizza nuovamente Google. Nessun archivio parziale viene eliminato automaticamente.") }}</p>
+<div class="table-scroll"><table><thead><tr><th>{{ tr("Account") }}</th><th>{{ tr("Destinazione") }}</th></tr></thead><tbody>
+{% for a in pending_accounts %}<tr><td>{{a.email}}</td><td>{{a.kind}} · <code>{{a.path}}</code></td></tr>{% endfor %}
+</tbody></table></div></section>
+{% endif %}
 <section class="panel setup-panel"><h2>{{ tr("Aggiungi account") }}</h2>
 {% if oauth_available %}
 <p>{{ tr("Usa un nuovo account Gmail. Puoi riutilizzare il client OAuth del primo account lasciando entrambi i campi vuoti (aggiungi il nuovo indirizzo ai test user di Google se necessario). Lo storage deve avere una directory o un prefisso dedicato e inizialmente vuoto. Per SFTP e S3 inserisci le credenziali dello storage.") }}</p>

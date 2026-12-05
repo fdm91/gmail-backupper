@@ -183,3 +183,40 @@ def test_exact_candidate_rejects_low_finding_drift(exact_scenario):
 def test_exact_candidate_no_unreviewed_absence(exact_scenario):
     exact_scenario[0]['exceptions'][0]['decision']='proposed-not-affected'
     with pytest.raises(ValueError,match='Invalid new-version exception scope'):evaluate(exact_scenario)
+
+
+
+@pytest.fixture
+def dr_131_scenario(exact_scenario):
+    p,r=exact_scenario
+    p.update(version='1.3.1',approval='maintainer-approved-1.3.1',
+             backup_review='synthetic only',distribution_review='synthetic only')
+    change(exact_scenario,'image.json',lambda d:d['Metadata']['ImageConfig']['config']['Labels'].update({'org.opencontainers.image.version':'1.3.1'}))
+    for name in ('app','worker'):
+        change(exact_scenario,name+'-evidence.json',lambda d:d.update(version='1.3.1'))
+    change(exact_scenario,'identity.json',lambda d:d.update(version='1.3.1'))
+    probe=r/'backup-probe.log'
+    probe.write_text('PST_DEPENDENCIES_ABSENT\nDR_PROBE_OK accounts=2 messages=4 original_eml=verified protected=verified\n')
+    p['backup_probe_sha256']=gate.sha256(probe)
+    with (r/'inventory.txt').open('a') as f:f.write('Exact-image portable disaster recovery: PASS\n')
+    p['reviewed_findings_sha256']=gate.findings_sha256(gate.read_json(r/'image.json'),gate.read_json(r/'source.json'))
+    return exact_scenario
+
+
+def test_131_requires_and_hashes_dr_evidence(dr_131_scenario):
+    result=evaluate(dr_131_scenario)
+    assert result['evidence_sha256']['backup-probe.log']==dr_131_scenario[0]['backup_probe_sha256']
+
+
+@pytest.mark.parametrize('mode',['missing','changed','review','distribution','old_approval','unknown','schema1'])
+def test_131_rejects_incomplete_or_unapproved_evidence(dr_131_scenario,mode):
+    p,r=dr_131_scenario
+    if mode=='missing':(r/'backup-probe.log').unlink()
+    elif mode=='changed':
+        with (r/'backup-probe.log').open('a') as f:f.write('modified\n')
+    elif mode=='review':p.pop('backup_review')
+    elif mode=='distribution':p.pop('distribution_review')
+    elif mode=='old_approval':p['approval']='maintainer-approved-1.3.0'
+    elif mode=='unknown':p.update(version='1.3.2',approval='maintainer-approved-1.3.2')
+    else:p.update(schema=1,exceptions=[],approval='no-exceptions')
+    with pytest.raises(ValueError):evaluate(dr_131_scenario)

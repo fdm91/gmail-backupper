@@ -67,5 +67,6 @@ def language_url(request,code):
 
 
 def configure_templates(templates):
-    templates.env.globals.update(tr=tr,language=language,language_url=language_url)
+    from . import __version__
+    templates.env.globals.update(tr=tr,language=language,language_url=language_url,app_version=__version__)
     templates.env.filters['tr']=tr

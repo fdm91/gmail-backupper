@@ -15,6 +15,7 @@ import re
 import secrets
 import sqlite3
 import time
+import threading
 from datetime import datetime
 from html.parser import HTMLParser
 from pathlib import Path
@@ -31,12 +32,13 @@ from .core import (
     ArchiveError,
     Config,
     GmailAPI,
-    GmailMissing,
+    gmail_restore_presence,
+    get_state,
+    health_data,
     Storage,
     connection,
     init_db,
     load_config,
-    refresh_label_preferences,
     request_local_restore,
     set_label_enabled,
 )
@@ -66,7 +68,7 @@ configure_templates(TEMPLATES)
 TEMPLATES.env.filters['fmtdate'] = lambda n: datetime.fromtimestamp(int(n), ZoneInfo(CFG.timezone)).strftime('%d/%m/%Y %H:%M:%S') if n else '—'
 TEMPLATES.env.filters.update(
     mode_label=lambda s: tr({'FULL':'Completo','INCREMENTAL':'Incrementale','AUDIT':'Verifica integrità','RESTORE':'Ripristino'}.get(s,s)),
-    state_label=lambda s: tr({'SUCCESS':'Completato','FAILED':'Fallito','RUNNING':'In esecuzione','QUEUED':'In coda','DONE':'Completato','SUCCESS_WARN':'Completato con avvisi'}.get(s,s)),
+    state_label=lambda s: tr({'SUCCESS':'Completato','FAILED':'Fallito','RUNNING':'In esecuzione','QUEUED':'In coda','DONE':'Completato','SUCCESS_WARN':'Completato con avvisi','MISSING':'Mai eseguito','IDLE':'Inattivo','UNKNOWN':'Non verificabile'}.get(s,s)),
     origin_label=lambda s: tr({'manual-web':'Manuale','manual-web-full':'Manuale','manual-audit':'Manuale','scheduled':'Pianificato','manual':'Manuale'}.get(s,s)),
     level_label=lambda s: tr({'INFO':'Informazione','WARNING':'Avviso','ERROR':'Errore'}.get(s,s)),
 )
@@ -74,11 +76,58 @@ app = FastAPI(title='Gmail Backupper', docs_url=None, redoc_url=None, openapi_ur
 secret = CFG.session_secret.read_text(encoding='utf-8').strip()
 if len(secret) < 48:
     raise RuntimeError('La chiave di sessione richiede almeno 48 caratteri casuali')
-app.add_middleware(SessionMiddleware, secret_key=secret, session_cookie='gmail_archive_session',
-                   same_site='lax' if INITIAL_CFG.storage is not None else 'strict', https_only=CFG.secure_cookie, max_age=8 * 3600)
-app.mount('/static', StaticFiles(directory=str(BASE / 'static')), name='static')
-FAILED_LOGINS: dict[str, list[int]] = {}
 AUTH = AuthStore(INITIAL_CFG.config_source.parent/'web-auth.sqlite3') if INITIAL_CFG.storage is not None else None
+COOKIE_SECURE = INITIAL_CFG.secure_cookie
+if AUTH is not None:
+    from .setup import public_origin
+    origin = public_origin()
+    COOKIE_SECURE = urlsplit(origin).scheme == 'https'
+    AUTH.bind_origin(origin)
+app.add_middleware(SessionMiddleware, secret_key=secret, session_cookie='gmail_archive_session',
+                   same_site='lax' if INITIAL_CFG.storage is not None else 'strict', https_only=COOKIE_SECURE, max_age=8 * 3600)
+app.mount('/static', StaticFiles(directory=str(BASE / 'static')), name='static')
+
+
+class LoginBudget:
+    """Reserve attempts before PBKDF2; bound concurrent work and source state."""
+    def __init__(self, sources=1024, attempts=8, window=900, parallel=4):
+        self.sources=sources
+        self.attempts=attempts
+        self.window=window
+        self._lock=threading.Lock()
+        self._work=threading.BoundedSemaphore(parallel)
+        self._entries={}
+
+    @contextlib.contextmanager
+    def reserve(self, ip):
+        if not self._work.acquire(blocking=False):
+            yield None
+            return
+        try:
+            now=time.monotonic()
+            ticket=object()
+            with self._lock:
+                for key, entries in list(self._entries.items()):
+                    live={t:at for t,at in entries.items() if now-at<self.window}
+                    if live:self._entries[key]=live
+                    else:del self._entries[key]
+                entries=self._entries.get(ip)
+                allowed=(entries is not None and len(entries)<self.attempts or
+                         entries is None and len(self._entries)<self.sources)
+                if allowed:self._entries.setdefault(ip,{})[ticket]=now
+            yield ticket if allowed else None
+        finally:
+            self._work.release()
+
+    def success(self,ip,ticket):
+        with self._lock:
+            entries=self._entries.get(ip)
+            if entries is not None:
+                entries.pop(ticket,None)
+                if not entries:del self._entries[ip]
+
+
+LOGIN_BUDGET=LoginBudget()
 
 
 class _EmailHTMLSanitizer(HTMLParser):
@@ -109,13 +158,21 @@ class _EmailHTMLSanitizer(HTMLParser):
         self.blocked_stack: list[str] = []
         self.open_tags: list[str] = []
         self.cid_map = cid_map
+        # Count every emitted image URL, including repeated references.
+        self.image_chars_remaining = 7 * 1024 * 1024
 
     @staticmethod
     def _css(value: str) -> str:
         value = re.sub(r'(?is)@import\s+[^;]+;?', '', value)
         value = re.sub(r'(?is)url\s*\([^)]*\)', 'none', value)
         value = re.sub(r'(?is)expression\s*\([^)]*\)', '', value)
-        blocked = {'color','background','background-color','background-image','opacity','visibility','filter'}
+        allowed = {'width','height','max-width','min-width','max-height','min-height',
+                   'margin','margin-top','margin-bottom','margin-left','margin-right',
+                   'padding','padding-top','padding-bottom','padding-left','padding-right',
+                   'border','border-width','border-style','border-color','border-collapse',
+                   'border-spacing','text-align','vertical-align','font-size','font-weight',
+                   'font-style','font-family','line-height','white-space','text-decoration',
+                   'letter-spacing','word-spacing','list-style-type'}
         clean: list[str] = []
         for declaration in value.split(';'):
             if ':' not in declaration:
@@ -123,9 +180,7 @@ class _EmailHTMLSanitizer(HTMLParser):
             prop, raw = declaration.split(':', 1)
             prop = prop.strip().lower()
             raw = raw.strip()
-            if not prop or prop in blocked:
-                continue
-            if prop == 'display' and re.search(r'(?i)\bnone\b', raw):
+            if prop not in allowed or not re.fullmatch(r'[A-Za-z0-9 .,%#_!+\-]+', raw):
                 continue
             if prop == 'font-size' and re.fullmatch(r'(?i)0(?:px|pt|em|rem|%)?\s*(?:!important)?', raw):
                 continue
@@ -135,11 +190,15 @@ class _EmailHTMLSanitizer(HTMLParser):
     def _img_src(self, value: str) -> str | None:
         source = value.strip()
         if source.lower().startswith('cid:'):
-            return self.cid_map.get(source[4:].strip('<>'))
+            source = self.cid_map.get(source[4:].strip('<>'), '')
         lower = source.lower()
-        if any(lower.startswith(f'data:{kind};base64,') for kind in self.SAFE_IMAGE_TYPES):
-            return source
-        return None
+        if (len(source) > self.image_chars_remaining or
+                not any(lower.startswith(f'data:{kind};base64,') for kind in self.SAFE_IMAGE_TYPES)):
+            return None
+        if not re.fullmatch(r'[A-Za-z0-9+/=\s]*', source.split(',', 1)[1]):
+            return None
+        self.image_chars_remaining -= len(source)
+        return source
 
     def handle_starttag(self, tag: str, attrs) -> None:
         tag = tag.lower()
@@ -156,10 +215,12 @@ class _EmailHTMLSanitizer(HTMLParser):
             return
         permitted = self.GLOBAL_ATTRS | self.TAG_ATTRS.get(tag, set())
         clean: list[tuple[str,str]] = []
+        seen = set()
         for key, value in attrs:
             key = key.lower()
-            if value is None or key.startswith('on') or key not in permitted:
+            if value is None or key in seen or key.startswith('on') or key not in permitted:
                 continue
+            seen.add(key)
             if key == 'src' and tag == 'img':
                 value = self._img_src(str(value))
                 if not value:
@@ -227,9 +288,19 @@ async def security_headers(request: Request, call_next):
                     and (route in ('/sync','/settings','/settings/cleanup','/labels','/messages')
                          or route.startswith('/labels/') or route.startswith('/messages/'))):
                 response=HTMLResponse(tr('Riconfigura OAuth prima di modificare gli archivi ripristinati.'),409)
+            elif (request.method == 'GET' and
+                  re.fullmatch(r'/messages/[^/]+(?:/preview|/attachments/[^/]+)?', route)):
+                if not MIME_GUI_BUDGET.acquire(blocking=False):
+                    response = HTMLResponse(tr('Anteprima EML non disponibile'), 503,
+                                            headers={'Retry-After': '2'})
+                else:
+                    try:
+                        response = await call_next(request)
+                    finally:
+                        MIME_GUI_BUDGET.release()
             else:
                 response = await call_next(request)
-            locale_cookie(request, response, INITIAL_CFG.secure_cookie)
+            locale_cookie(request, response, COOKIE_SECURE)
     finally:
         if config_token is not None:
             _cfg_context.reset(config_token)
@@ -256,7 +327,7 @@ async def security_headers(request: Request, call_next):
 def check_password(password: str, spec: str) -> bool:
     try:
         name, rounds, salt_hex, key_hex = spec.split('$')
-        if name != 'pbkdf2_sha256' or int(rounds) < 310000:
+        if name != 'pbkdf2_sha256' or not 310000 <= int(rounds) <= 2000000 or len(password)>256:
             return False
         expected = bytes.fromhex(key_hex)
         calculated = hashlib.pbkdf2_hmac('sha256', password.encode(), bytes.fromhex(salt_hex), int(rounds))
@@ -323,37 +394,66 @@ def _live_catalog(db: sqlite3.Connection) -> dict:
 
 
 def _gmail_remote_presence(source_msg_id: str, restored_ids: list[str] | tuple[str, ...] = ()) -> dict:
-    """Verifica live fail-closed: il restore è ammesso solo se nessun ID noto esiste su Gmail."""
-    candidates = list(dict.fromkeys([source_msg_id, *[str(v) for v in restored_ids if v]]))
+    if CFG.restore_pending:
+        return {'state':'unknown','detail':tr('Archivio ripristinato offline; riconfigura OAuth.')}
     try:
-        api = GmailAPI(CFG)
-        profile = api.profile()
-        if profile.get('emailAddress', '').lower() != CFG.account.lower():
-            return {'state': 'unknown', 'detail': tr('Account OAuth diverso da quello configurato')}
-        for candidate in candidates:
-            try:
-                doc = api.get(candidate, 'metadata')
-            except GmailMissing:
-                continue
-            except ArchiveError as e:
-                return {'state': 'unknown', 'detail': str(e)[:180]}
-            labels = set(doc.get('labelIds', []))
-            return {'state': 'present', 'gmail_id': candidate, 'trashed': 'TRASH' in labels, 'detail': tr('Messaggio presente su Gmail')}
-        return {'state': 'missing', 'detail': tr('Messaggio assente da Gmail')}
-    except ArchiveError as e:
-        return {'state': 'unknown', 'detail': str(e)[:180]}
+        with contextlib.closing(connection(CFG)) as db:
+            cursor=get_state(db,'history_id')
+        result=gmail_restore_presence(GmailAPI(CFG),CFG.account,
+                                      [source_msg_id,*restored_ids],history_cursor=cursor)
+    except (ArchiveError,OSError,ValueError,sqlite3.Error):
+        result={'state':'unknown'}
+    result['detail']=tr({'present':'Messaggio presente su Gmail',
+                         'missing':'Messaggio assente da Gmail',
+                         'unknown':'Stato Gmail non verificabile in questo momento. Il ripristino resta disabilitato per sicurezza.'}[result['state']])
+    return result
+
+
+MIME_GUI_MAX = 48 * 1024 * 1024
+MIME_PART_MAX = 512
+MIME_DEPTH_MAX = 24
+MIME_GUI_BUDGET = threading.BoundedSemaphore(2)
+
+
+def _bounded_parts(message):
+    stack = [(message, 0)]
+    count = 0
+    while stack:
+        part, depth = stack.pop()
+        count += 1
+        if count > MIME_PART_MAX or depth > MIME_DEPTH_MAX:
+            raise ArchiveError('MIME structure exceeds GUI limits')
+        yield part
+        if part.is_multipart():
+            children = part.get_payload()
+            if len(children) + len(stack) + count > MIME_PART_MAX:
+                raise ArchiveError('MIME part count exceeds GUI limits')
+            stack.extend((child, depth + 1) for child in reversed(children))
+
+
+def _parse_gui_mime(raw):
+    if len(raw) > MIME_GUI_MAX:
+        raise ArchiveError('EML exceeds GUI MIME limit')
+    try:
+        message = email.parser.BytesParser(policy=email.policy.default).parsebytes(raw)
+        list(_bounded_parts(message))
+    except RecursionError:
+        raise ArchiveError('MIME nesting exceeds GUI limits') from None
+    return message
 
 
 def _read_message(row: sqlite3.Row):
     if int(row['local_deleted']) != 0 or int(row['sync_excluded']) != 0:
         raise FileNotFoundError('Copia locale non disponibile')
     store = Storage(CFG)
+    if row['byte_size'] > MIME_GUI_MAX:
+        raise ArchiveError('EML exceeds GUI MIME limit')
     raw = store.read_verified(row, read_only=True)
-    return email.parser.BytesParser(policy=email.policy.default).parsebytes(raw)
+    return _parse_gui_mime(raw)
 
 
-def _downloadable_parts(message) -> list[tuple[object, bytes, str, str]]:
-    rows: list[tuple[object, bytes, str, str]] = []
+def _downloadable_parts(message) -> list[tuple[object, str, str]]:
+    rows: list[tuple[object, str, str]] = []
     for part in message.walk() if message.is_multipart() else [message]:
         if part.is_multipart():
             continue
@@ -361,11 +461,10 @@ def _downloadable_parts(message) -> list[tuple[object, bytes, str, str]]:
         disposition = part.get_content_disposition()
         if not filename and disposition != 'attachment':
             continue
-        payload = part.get_payload(decode=True) or b''
         name = str(filename or f'allegato-{len(rows)+1}.bin').replace('\r', ' ').replace('\n', ' ').strip()
         if not name:
             name = f'allegato-{len(rows)+1}.bin'
-        rows.append((part, payload, name[:240], str(part.get_content_type() or 'application/octet-stream')))
+        rows.append((part, name[:240], str(part.get_content_type() or 'application/octet-stream')))
     return rows
 
 
@@ -381,7 +480,8 @@ def _message_content(row: sqlite3.Row) -> dict:
         'subject': str(message.get('Subject', '')),
     }
     attachments = []
-    for index, (_part, payload, name, content_type) in enumerate(_downloadable_parts(message)):
+    for index, (part, name, content_type) in enumerate(_downloadable_parts(message)):
+        payload = part.get_payload(decode=True) or b''
         attachments.append({'index': index, 'name': name, 'type': content_type, 'size': len(payload)})
     has_html = any(
         not part.is_multipart() and part.get_content_type() == 'text/html'
@@ -394,29 +494,38 @@ def _message_content(row: sqlite3.Row) -> dict:
 def _email_preview_document(row: sqlite3.Row) -> str:
     message = _read_message(row)
     cid_map: dict[str, str] = {}
+    image_budget = 5 * 1024 * 1024
     for part in message.walk() if message.is_multipart() else [message]:
         cid = str(part.get('Content-ID', '')).strip().strip('<>')
         content_type = str(part.get_content_type() or '').lower()
         if not cid or content_type not in _EmailHTMLSanitizer.SAFE_IMAGE_TYPES:
             continue
         payload = part.get_payload(decode=True) or b''
-        if len(payload) > 5 * 1024 * 1024:
+        if len(payload) > image_budget or cid in cid_map:
             continue
+        image_budget -= len(payload)
         cid_map[cid] = f'data:{content_type};base64,' + base64.b64encode(payload).decode('ascii')
 
     html_parts: list[str] = []
     plain_parts: list[str] = []
+    text_budget = 1000000
+    truncated = False
     for part in message.walk() if message.is_multipart() else [message]:
         if part.is_multipart() or part.get_filename() or part.get_content_disposition() == 'attachment':
             continue
         content_type = part.get_content_type()
         if content_type not in ('text/html', 'text/plain'):
             continue
-        payload = part.get_payload(decode=True) or b''
+        if text_budget <= 0:
+            truncated = True
+            break
         try:
             text = str(part.get_content())
         except (LookupError, UnicodeError):
-            text = payload.decode('utf-8', 'replace')
+            text = (part.get_payload(decode=True) or b'').decode('utf-8', 'replace')
+        truncated = truncated or len(text) > text_budget
+        text = text[:text_budget]
+        text_budget -= len(text)
         if content_type == 'text/html':
             html_parts.append(text)
         else:
@@ -440,6 +549,8 @@ def _email_preview_document(row: sqlite3.Row) -> str:
             fallback = fallback[:500000] + '\n\n'+tr('[Anteprima troncata]')
         content = '<pre class="plain-fallback">' + html.escape(fallback) + '</pre>'
 
+    if truncated:
+        content += '<p>' + html.escape(tr('[Anteprima troncata]')) + '</p>'
     return """<!doctype html><html><head><meta charset=\"utf-8\"><meta name=\"color-scheme\" content=\"light\"><style>
 html,body{color-scheme:light!important;background:#fff!important;color:#111!important}body{margin:0;padding:20px;font:14px/1.5 Arial,sans-serif;overflow-wrap:anywhere;min-height:100vh}body *{color:#111!important;text-shadow:none!important}table,tbody,thead,tfoot,tr,td,th,div,p,span{background-color:transparent!important;background-image:none!important}img{max-width:100%;height:auto}.plain-fallback{white-space:pre-wrap;font:14px/1.55 ui-monospace,monospace}a{pointer-events:none;color:#0645ad!important;text-decoration:underline}
 </style></head><body>""" + content + '</body></html>'
@@ -459,15 +570,14 @@ def login(request: Request, username: str = Form(...), password: str = Form(...)
     if not validate_csrf(request, token):
         return bad_request()
     client_ip = request.client.host if request.client else 'unknown'
-    attempts = [t for t in FAILED_LOGINS.get(client_ip, []) if time.time() - t < 900]
-    if len(attempts) >= 8:
-        return page(request, 'login.html', error='Troppi tentativi. Riprovare tra 15 minuti.')
-    user_ok = hmac.compare_digest(username.encode(), INITIAL_CFG.web_username.encode())
-    password_ok = check_password(password, INITIAL_CFG.web_password_hash)
-    if not (user_ok and password_ok):
-        FAILED_LOGINS[client_ip] = (attempts + [int(time.time())])[-8:]
-        return page(request, 'login.html', error='Credenziali non valide.')
-    FAILED_LOGINS.pop(client_ip, None)
+    with LOGIN_BUDGET.reserve(client_ip) as ticket:
+        if ticket is None:
+            return page(request, 'login.html', error='Troppi tentativi. Riprovare tra 15 minuti.')
+        user_ok = len(username)<=256 and hmac.compare_digest(username.encode(), INITIAL_CFG.web_username.encode())
+        password_ok = check_password(password, INITIAL_CFG.web_password_hash)
+        if not (user_ok and password_ok):
+            return page(request, 'login.html', error='Credenziali non valide.')
+        LOGIN_BUDGET.success(client_ip,ticket)
     if AUTH is not None:
         AUTH.revoke_session(request.session.get('auth_session'))
         epoch, challenge = AUTH.begin_login()
@@ -531,7 +641,7 @@ def cancel_login(request:Request, token:str=Form(...)):
 def security_origin(request):
     from .setup import public_origin
     origin=urlsplit(public_origin())
-    return request.headers.get('host','').lower()==origin.netloc.lower() and ((origin.scheme=='https' and INITIAL_CFG.secure_cookie) or (origin.scheme=='http' and origin.hostname in ('localhost','127.0.0.1','::1')))
+    return request.headers.get('host','').lower()==origin.netloc.lower() and ((origin.scheme=='https' and COOKIE_SECURE) or (origin.scheme=='http' and origin.hostname in ('localhost','127.0.0.1','::1')))
 
 
 def security_page_response(request,error='',codes=None):
@@ -569,12 +679,11 @@ def security_save(request:Request, token:str=Form(...), action:str=Form(...), pa
     elif action in ('enroll','disable','regenerate'):
         # Reauthentication uses the same primary administrator, not a selected Gmail account.
         ip=request.client.host if request.client else 'unknown'
-        attempts=[t for t in FAILED_LOGINS.get(ip,[]) if time.time()-t<900]
-        if len(attempts)>=8:return security_page_response(request,'Troppi tentativi. Riprovare tra 15 minuti.')
-        if not check_password(password,INITIAL_CFG.web_password_hash):
-            FAILED_LOGINS[ip]=(attempts+[int(time.time())])[-8:]
-            return security_page_response(request,'Credenziali non valide.')
-        FAILED_LOGINS.pop(ip,None)
+        with LOGIN_BUDGET.reserve(ip) as ticket:
+            if ticket is None:return security_page_response(request,'Troppi tentativi. Riprovare tra 15 minuti.')
+            if not check_password(password,INITIAL_CFG.web_password_hash):
+                return security_page_response(request,'Credenziali non valide.')
+            LOGIN_BUDGET.success(ip,ticket)
         if action=='enroll':
             if AUTH.enroll(owner,epoch):return RedirectResponse('/security',303)
             return security_page_response(request,'Operazione non disponibile. Riprova più tardi.')
@@ -612,8 +721,9 @@ def dashboard(request: Request):
           FROM messages''').fetchone()
         queued = db.execute("SELECT count(*) FROM requests WHERE state IN ('QUEUED','RUNNING')").fetchone()[0]
         errors = db.execute("SELECT * FROM events WHERE level IN ('ERROR','WARNING') ORDER BY id DESC LIMIT 6").fetchall()
-    return page(request, 'dashboard.html', recent=recent, metrics=m, errors=errors,
-                queued=queued, retention=bool(CFG.enable_retention or CFG.cleanup_days), storage=(CFG.storage['kind'].upper() if CFG.storage else CFG.archive_root))
+        health=health_data(db,CFG)
+    return page(request, 'dashboard.html', recent=recent, metrics=m, errors=errors,health=health,
+                queued=queued, retention=bool(health['retention_enabled']), storage=(CFG.storage['kind'].upper() if CFG.storage else CFG.archive_root))
 
 
 @app.post('/sync')
@@ -629,9 +739,7 @@ def labels(request: Request):
     if not authorized(request):
         return login_redirect()
     with contextlib.closing(connection(CFG)) as db:
-        catalog = _live_catalog(db)
-        if catalog:
-            refresh_label_preferences(db, catalog)
+        # Preferences are updated by sync/setup, not by a GET request.
         counts = {str(row['label_id']): int(row['n']) for row in db.execute('''
             SELECT je.value label_id,count(*) n
             FROM messages m,json_each(m.labels_json) je
@@ -731,7 +839,7 @@ def run_detail(request: Request, run_id: int, p: int = 1):
     with contextlib.closing(connection(CFG)) as db:
         run = db.execute('SELECT * FROM runs WHERE id=?', (run_id,)).fetchone()
         if run is None:
-            return HTMLResponse(tr('Esecuzione non presente o oltre la retention di 15 giorni'), status_code=404)
+            return HTMLResponse(tr('Esecuzione non presente o oltre la retention configurata'), status_code=404)
         events = db.execute('SELECT * FROM events WHERE run_id=? ORDER BY id DESC LIMIT 200 OFFSET ?',
                             (run_id, (page_num - 1) * 200)).fetchall()
         count = db.execute('SELECT count(*) FROM events WHERE run_id=?', (run_id,)).fetchone()[0]
@@ -831,7 +939,8 @@ def download_attachment(request: Request, msg_id: str, attachment_index: int):
         return HTMLResponse(tr('EML locale non disponibile'), status_code=404)
     if attachment_index >= len(attachments):
         return HTMLResponse(tr('Allegato non presente'), status_code=404)
-    _part, payload, name, _content_type = attachments[attachment_index]
+    part, name, _content_type = attachments[attachment_index]
+    payload = part.get_payload(decode=True) or b''
     fallback = re.sub(r'[^A-Za-z0-9._-]+', '_', name).strip('._')[:120] or f'allegato-{attachment_index+1}.bin'
     disposition = f"attachment; filename=\"{fallback}\"; filename*=UTF-8''{quote(name, safe='')}"
     return Response(payload, media_type='application/octet-stream', headers={'Content-Disposition': disposition})
@@ -858,9 +967,14 @@ def message_detail(request: Request, msg_id: str):
     except (ArchiveError, OSError, ValueError, email.errors.MessageError):
         content = {'headers': {}, 'attachments': [], 'has_html': False}
     local_ok = int(row['local_deleted']) == 0 and int(row['sync_excluded']) == 0 and bool(content.get('headers'))
-    remote = _gmail_remote_presence(msg_id, [r['restored_gmail_id'] for r in restore_rows]) if local_ok else {'state': 'not-applicable', 'detail': ''}
-    if pending_restore:
-        remote={'state':'unknown','detail':'Esito del precedente ripristino non verificato'}
+    if CFG.restore_pending:
+        remote={'state':'unknown','detail':tr('Archivio ripristinato offline; riconfigura OAuth.')}
+    elif pending_restore:
+        remote={'state':'unknown','detail':tr('Esito del precedente ripristino non verificato')}
+    elif local_ok:
+        remote=_gmail_remote_presence(msg_id,[r['restored_gmail_id'] for r in restore_rows])
+    else:
+        remote={'state':'not-applicable','detail':''}
     latest_restore = restore_rows[0] if restore_rows else None
     item = {'id': row['gmail_id'], 'sender': row['sender'], 'subject': row['subject'],
             'date': row['internal_ms']//1000, 'size': row['byte_size'], 'sha': row['sha256'],
@@ -966,8 +1080,6 @@ def settings_page(request:Request):
     if not authorized(request):return login_redirect()
     if INITIAL_CFG.storage is None:return HTMLResponse(tr('Configurazione non gestita dalla GUI'),404)
     from .setup import storage_public, public_origin
-    from .oauth_renewal import discard_expired_renewal
-    discard_expired_renewal(CFG)
     oauth_origin=public_origin()
     return page(request,'settings.html',oauth_origin=oauth_origin,oauth_available=request.headers.get('host','').lower()==urlsplit(oauth_origin).netloc.lower(),storage=storage_public(CFG.storage),auth='key' if CFG.storage.get('private_key') else 'password',
                 cleanup_days=CFG.cleanup_days, cleanup_batch=CFG.max_trash_per_run,
@@ -1039,7 +1151,7 @@ def oauth_renew_callback(request:Request,state:str='',code:str='',error:str=''):
     if request.session.get('account_add_draft'):
         try:
             key=complete_add(INITIAL_CFG.config_source, request.session['account_add_draft'], state, code, error)
-        except (ArchiveError,OSError,ValueError,KeyError,ImportError):
+        except (ArchiveError,OSError,ValueError,KeyError,TypeError,sqlite3.Error,ImportError):
             return RedirectResponse('/accounts?error=add',303)
         request.session.pop('account_add_draft',None)
         return RedirectResponse('/a/'+key+'/settings?added=1',303)
@@ -1066,10 +1178,11 @@ def accounts_page(request: Request):
         return login_redirect()
     if INITIAL_CFG.storage is None:
         return HTMLResponse(tr('Configurazione non gestita dalla GUI'),404)
-    from .accounts import account_list, suggested_storage
+    from .accounts import account_list, suggested_storage, pending_account_list
     from .setup import public_origin, storage_public
     origin=public_origin()
     return page(request, 'accounts.html', accounts=account_list(INITIAL_CFG.config_source),
+                pending_accounts=pending_account_list(INITIAL_CFG.config_source),
                 storage=storage_public(suggested_storage(CFG)), auth='key' if CFG.storage.get('private_key') else 'password',
                 oauth_origin=origin, oauth_available=request.headers.get('host','').lower()==urlsplit(origin).netloc.lower(),
                 run_at=CFG.run_at, timezone=CFG.timezone, schedule_enabled=False)
