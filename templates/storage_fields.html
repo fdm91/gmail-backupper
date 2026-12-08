@@ -3,8 +3,8 @@
   <legend>{{ tr("Destinazione del backup") }}</legend>
   <label>{{ tr("Tipo di storage") }}
     <select name="{{field_prefix}}storage_kind" required>
-      {% for kind,label in [('local','Locale'),('nfs','NFS (volume montato)'),('sftp','SFTP'),('s3','S3 / compatibile S3')] %}
-      <option value="{{kind}}" {% if storage.get('kind','local') == kind %}selected{% endif %}>{{label|tr}}</option>
+      {% for kind,label in [('local',tr('Locale')),('nfs',tr('NFS (volume montato)')),('sftp','SFTP'),('s3',tr('S3 / compatibile S3'))] %}
+      <option value="{{kind}}" {% if storage.get('kind','local') == kind %}selected{% endif %}>{{label}}</option>
       {% endfor %}
     </select>
   </label>
@@ -47,13 +47,13 @@
   <legend>{{ tr("Pianificazione") }}</legend>
   <div class="setup-grid">
     <label>{{ tr("Frequenza") }}<select name="schedule_mode">
-      {% for value, label in [('realtime','Quasi in tempo reale (ogni minuto)'),('hourly','Oraria'),('daily','Giornaliera'),('weekly','Settimanale'),('monthly','Mensile')] %}
-      <option value="{{value}}" {% if mode==value %}selected{% endif %}>{{tr(label)}}</option>{% endfor %}
+      {% for value, label in [('realtime',tr('Quasi in tempo reale (ogni minuto)')),('hourly',tr('Oraria')),('daily',tr('Giornaliera')),('weekly',tr('Settimanale')),('monthly',tr('Mensile'))] %}
+      <option value="{{value}}" {% if mode==value %}selected{% endif %}>{{label}}</option>{% endfor %}
     </select></label>
     <label>{{ tr("Orario") }}<input name="run_at" type="time" required value="{{run_at}}"></label>
     <label>{{ tr("Giorno della settimana") }}<select name="schedule_weekday">
-      {% for day in ['Lunedì','Martedì','Mercoledì','Giovedì','Venerdì','Sabato','Domenica'] %}
-      <option value="{{loop.index0}}" {% if weekday==loop.index0 %}selected{% endif %}>{{tr(day)}}</option>{% endfor %}
+      {% for day in [tr('Lunedì'),tr('Martedì'),tr('Mercoledì'),tr('Giovedì'),tr('Venerdì'),tr('Sabato'),tr('Domenica')] %}
+      <option value="{{loop.index0}}" {% if weekday==loop.index0 %}selected{% endif %}>{{day}}</option>{% endfor %}
     </select></label>
     <label>{{ tr("Giorno del mese") }}<input name="schedule_monthday" type="number" min="1" max="31" required value="{{monthday}}"></label>
     <label>{{ tr("Fuso orario IANA") }}<input name="timezone" value="{{timezone}}" required placeholder="Europe/Rome"></label>

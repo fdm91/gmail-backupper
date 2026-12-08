@@ -1,11 +1,13 @@
-> **Development candidate 1.3.2:** not yet released or audited. The published stable version is [1.3.1](https://github.com/fdm91github/gmail-backupper/releases/tag/v1.3.1). Do not deploy this development branch on a live archive before the release gate and publication.
+> **Development candidate 1.3.3:** not yet released or audited. The published stable version is [1.3.2](https://github.com/fdm91github/gmail-backupper/releases/tag/v1.3.2). Do not deploy this development branch on a live archive before the release gate and publication.
 
-> **Docker Hub installation / Installazione Docker Hub:** this guide targets version `1.3.2`. Deploy it only after the release, matching public image and corresponding-source package have been published and verified. Use the exact version or verified digest for both services. Previous version-specific risk acceptances do not apply to 1.3.2. See the [security release procedure](security/RELEASE-GATE.md). Version-specific corresponding source and notices must be available at [the 1.3.1 distribution release](https://github.com/fdm91github/gmail-backupper-distribution/releases/tag/v1.3.1) before the public image is pushed. / Questa guida riguarda la 1.3.1: installarla solo dopo la verifica della release, dell'immagine pubblica e dei sorgenti corrispondenti. Le approvazioni delle versioni precedenti non si estendono alla nuova versione.
+> **Docker Hub installation / Installazione Docker Hub:** this guide targets version `1.3.3`. Deploy it only after the release, matching public image and corresponding-source package have been published and verified. Use the exact version or verified digest for both services. Previous version-specific risk acceptances do not apply to 1.3.3. See the [security release procedure](security/RELEASE-GATE.md). Version-specific corresponding source and notices must be available at [the 1.3.3 distribution release](https://github.com/fdm91github/gmail-backupper-distribution/releases/tag/v1.3.3) before the public image is pushed. / Questa guida riguarda la 1.3.3: installarla solo dopo la verifica della release, dell'immagine pubblica e dei sorgenti corrispondenti. Le approvazioni delle versioni precedenti non si estendono alla nuova versione.
 
 >
 
 
 # Gmail Backupper
+
+> **1.3.3 exclusion editor / Editor esclusioni:** up to 128 rules per account, compact scrollable summaries with clear enabled/disabled states, modal editing and removal confirmation, non-saving preview dialog preserving all draft fields, and fully localized option labels (EN/IT/ES/FR). Regex time and aggregate input limits remain unchanged. Back up before upgrading; once a catalog contains more than 32 rules, 1.3.2 cannot read that policy. Never downgrade in place: use a verified pre-upgrade snapshot in a fresh instance. / Fino a 128 regole per account, elenco compatto con stato evidente, modifica e conferma di rimozione in dialog, anteprima senza salvataggio che conserva i campi e opzioni tradotte nelle quattro lingue. Limiti regex invariati. Non eseguire downgrade in-place, in particolare dopo aver superato 32 regole.
 
 [English guide](#english-guide) · [Guida italiana](#guida-italiana)
 
@@ -25,7 +27,7 @@ No Git clone, GHCR credentials or local build is required for a public image. / 
 
 1. Read the English or Italian preparation guide below (network origin, backend, Google OAuth and permissions). / Leggi la guida per rete, storage, OAuth e permessi.
 2. Choose exactly one complete Compose below. For CLI save it as `compose.yaml` in a dedicated directory and set `COMPOSE_PROJECT_NAME=gmail-backupper` in `.env` for a new installation. In Portainer choose **Stacks → Add stack → Web editor**, name the stack, paste the complete file and enter the required environment variables. Existing installations must keep their actual stack name, all existing mounts and settings. / Scegli un solo Compose completo; conserva nome e mount effettivi se aggiorni.
-3. Run `docker pull docker.io/fdm91/gmail-backupper:1.3.2`, then `docker compose config --quiet`, `docker compose pull` and `docker compose up -d --no-build` (or **Deploy the stack** in Portainer). Keep schedules disabled until storage, OAuth, backup and recovery checks pass. / Verifica pull, configurazione, storage e ripristino prima di abilitare la pianificazione.
+3. Run `docker pull docker.io/fdm91/gmail-backupper:1.3.3`, then `docker compose config --quiet`, `docker compose pull` and `docker compose up -d --no-build` (or **Deploy the stack** in Portainer). Keep schedules disabled until storage, OAuth, backup and recovery checks pass. / Verifica pull, configurazione, storage e ripristino prima di abilitare la pianificazione.
 
 | Storage / Destinazione | Complete file / File completo | Required extra variables / Variabili |
 | --- | --- | --- |
@@ -40,7 +42,7 @@ All variants use a private local state volume, the same image for app and worker
 
 ```yaml
 x-service: &service
-  image: ${GB_IMAGE:-docker.io/fdm91/gmail-backupper:1.3.2}
+  image: ${GB_IMAGE:-docker.io/fdm91/gmail-backupper:1.3.3}
   restart: unless-stopped
   init: true
   read_only: true
@@ -81,7 +83,7 @@ Create a dedicated directory with correct UID/GID access first (section 3B); nev
 
 ```yaml
 x-service: &service
-  image: ${GB_IMAGE:-docker.io/fdm91/gmail-backupper:1.3.2}
+  image: ${GB_IMAGE:-docker.io/fdm91/gmail-backupper:1.3.3}
   restart: unless-stopped
   init: true
   read_only: true
@@ -125,7 +127,7 @@ Configure the dedicated export first (section 3C). Keep the same volume driver o
 
 ```yaml
 x-service: &service
-  image: ${GB_IMAGE:-docker.io/fdm91/gmail-backupper:1.3.2}
+  image: ${GB_IMAGE:-docker.io/fdm91/gmail-backupper:1.3.3}
   restart: unless-stopped
   init: true
   read_only: true
@@ -171,7 +173,7 @@ volumes:
 
 ```yaml
 x-service: &service
-  image: ${GB_IMAGE:-docker.io/fdm91/gmail-backupper:1.3.2}
+  image: ${GB_IMAGE:-docker.io/fdm91/gmail-backupper:1.3.3}
   restart: unless-stopped
   init: true
   read_only: true
@@ -248,7 +250,7 @@ GB_DEFAULT_LANGUAGE=en
 | `GB_DEFAULT_LANGUAGE` | `en` | Fallback UI language (`en`, `es`, `fr`, `it`); browser preference or explicit selection takes precedence. |
 | `GB_ARCHIVE_PATH` | unset | Absolute existing host directory, used with variants B/D. |
 | `GB_NFS_SERVER` / `GB_NFS_EXPORT` | unset | NAS address and export, used with variants C/D. |
-| `GB_IMAGE` | `docker.io/fdm91/gmail-backupper:1.3.2` | Pin a published version or verified digest for both services. |
+| `GB_IMAGE` | `docker.io/fdm91/gmail-backupper:1.3.3` | Pin a published version or verified digest for both services. |
 
 **Access choices:**
 
@@ -419,7 +421,7 @@ docker compose exec app python -c "import gmail_archive; print(gmail_archive.__v
 docker compose exec worker python -c "import gmail_archive; print(gmail_archive.__version__)"
 ```
 
-Expect `1.3.2` in both services. Health reports `setup required` until onboarding is complete; the worker waits. In Portainer use the **Console** of each container (shell `/bin/sh`) for commands after `exec ...`. For the selected custom Local or NFS mount, repeat the following in each container console. Set `root=/storage/local` for custom Local, or `root=/storage/nfs` for NFS. Check mountinfo and permissions; for NFS the filesystem must be nfs/nfs4 and the server/export expected. A temporary private probe tests write, rename, read and removal without touching email data.
+Expect `1.3.3` in both services. Health reports `setup required` until onboarding is complete; the worker waits. In Portainer use the **Console** of each container (shell `/bin/sh`) for commands after `exec ...`. For the selected custom Local or NFS mount, repeat the following in each container console. Set `root=/storage/local` for custom Local, or `root=/storage/nfs` for NFS. Check mountinfo and permissions; for NFS the filesystem must be nfs/nfs4 and the server/export expected. A temporary private probe tests write, rename, read and removal without touching email data.
 
 ```sh
 id
@@ -495,13 +497,13 @@ For an existing deployment do **not** change storage or stack name merely to upg
 ```bash
 docker compose stop app worker
 # Take a consistent state/archive backup now / Crea ora un backup coerente state/archivi
-# Set GB_IMAGE=docker.io/fdm91/gmail-backupper:1.3.2 in .env (or pin its verified digest).
+# Set GB_IMAGE=docker.io/fdm91/gmail-backupper:1.3.3 in .env (or pin its verified digest).
 docker compose config --quiet
 docker compose pull
 docker compose up -d --no-build
 ```
 
-For Portainer, keep the existing stack and volume mappings and set `GB_IMAGE` to `docker.io/fdm91/gmail-backupper:1.3.2` (or its verified digest), then enable re-pull and redeploy. For an existing Git-managed stack, save the original Compose/environment, inspect all actual mounts and preserve any additional Compose overlays before detaching from Git; detach is not directly reversible. Verify both containers really use the pulled version, health, login and archive integrity. Re-enable schedules after checks. Never use `docker compose down -v` on production data. After cleanup protection has been committed, older images are not valid rollbacks; preserve every newly protected EML and the corresponding current database. With MFA enabled, downgrading to a version without MFA removes that protection; do not expose the old application as a normal rollback. Use a private maintenance window, preserve the complete state and security database, and restore the consistent previous backup only if required. Test recovery independently.
+For Portainer, keep the existing stack and volume mappings and set `GB_IMAGE` to `docker.io/fdm91/gmail-backupper:1.3.3` (or its verified digest), then enable re-pull and redeploy. For an existing Git-managed stack, save the original Compose/environment, inspect all actual mounts and preserve any additional Compose overlays before detaching from Git; detach is not directly reversible. Verify both containers really use the pulled version, health, login and archive integrity. Re-enable schedules after checks. Never use `docker compose down -v` on production data. After cleanup protection has been committed, older images are not valid rollbacks; preserve every newly protected EML and the corresponding current database. With MFA enabled, downgrading to a version without MFA removes that protection; do not expose the old application as a normal rollback. Use a private maintenance window, preserve the complete state and security database, and restore the consistent previous backup only if required. Test recovery independently.
 
 **Migrating a populated local volume to a host directory:** this is not automatic. Quiesce both services, back up state and all archives, identify the actual old volume using container inspect, copy the complete archive tree including hidden identity markers, objects and metadata to the dedicated new path (preserving all account-relative paths and ownership), compare file inventories and SHA-256, verify UID/GID access. Apply the matching host-directory Compose B/D and `GB_ARCHIVE_PATH` only after verification; retain the old volume read-only/intact for rollback. Do not edit the archive identity, SQLite paths or account destination to force adoption. Start and audit each account before resuming jobs. If any verification fails, restore the previous mount with the same preserved state. Legacy-format import is a different task and is not included.
 
@@ -561,7 +563,7 @@ GB_DEFAULT_LANGUAGE=en
 | `GB_DEFAULT_LANGUAGE` | `en` | Lingua GUI di fallback (`en`, `es`, `fr`, `it`); prevalgono preferenza browser o selezione esplicita. |
 | `GB_ARCHIVE_PATH` | non impostata | Directory host assoluta esistente, utilizzata nelle varianti B/D. |
 | `GB_NFS_SERVER` / `GB_NFS_EXPORT` | non impostate | Indirizzo NAS ed export, usati nelle varianti C/D. |
-| `GB_IMAGE` | `docker.io/fdm91/gmail-backupper:1.3.2` | Fissa una versione pubblicata o il digest verificato per entrambi i servizi. |
+| `GB_IMAGE` | `docker.io/fdm91/gmail-backupper:1.3.3` | Fissa una versione pubblicata o il digest verificato per entrambi i servizi. |
 
 **Modalità di accesso:**
 
@@ -732,7 +734,7 @@ docker compose exec app python -c "import gmail_archive; print(gmail_archive.__v
 docker compose exec worker python -c "import gmail_archive; print(gmail_archive.__version__)"
 ```
 
-Attendi `1.3.2` in entrambi i servizi. Health restituisce `setup required` finché l’onboarding non è completo; il worker attende. In Portainer usa la **Console** di ciascun container (shell `/bin/sh`) per i comandi dopo `exec ...`. Per il mount custom Locale o NFS selezionato ripeti il seguente test nella console di entrambi i container. Imposta `root=/storage/local` per Locale custom, oppure `root=/storage/nfs` per NFS. Controlla mountinfo e permessi; per NFS il filesystem deve essere nfs/nfs4 e server/export quelli attesi. Un probe temporaneo privato testa scrittura, rinomina, lettura e rimozione senza toccare le email.
+Attendi `1.3.3` in entrambi i servizi. Health restituisce `setup required` finché l’onboarding non è completo; il worker attende. In Portainer usa la **Console** di ciascun container (shell `/bin/sh`) per i comandi dopo `exec ...`. Per il mount custom Locale o NFS selezionato ripeti il seguente test nella console di entrambi i container. Imposta `root=/storage/local` per Locale custom, oppure `root=/storage/nfs` per NFS. Controlla mountinfo e permessi; per NFS il filesystem deve essere nfs/nfs4 e server/export quelli attesi. Un probe temporaneo privato testa scrittura, rinomina, lettura e rimozione senza toccare le email.
 
 ```sh
 id
@@ -808,13 +810,13 @@ Per un'installazione esistente **non** cambiare storage o nome stack solo per ag
 ```bash
 docker compose stop app worker
 # Take a consistent state/archive backup now / Crea ora un backup coerente state/archivi
-# Set GB_IMAGE=docker.io/fdm91/gmail-backupper:1.3.2 in .env (or pin its verified digest).
+# Set GB_IMAGE=docker.io/fdm91/gmail-backupper:1.3.3 in .env (or pin its verified digest).
 docker compose config --quiet
 docker compose pull
 docker compose up -d --no-build
 ```
 
-Per Portainer mantieni stack e mapping volumi esistenti, imposta `GB_IMAGE` a `docker.io/fdm91/gmail-backupper:1.3.2` (o al digest verificato), abilita re-pull e redeploy. Per stack gestito da Git, salva Compose/variabili, verifica i mount effettivi e preserva tutti gli override prima del detach; il detach non è direttamente reversibile. Verifica che entrambi i container usino davvero la versione scaricata, health, login e integrità archivio. Riabilita le pianificazioni dopo i controlli. Non usare mai `docker compose down -v` sui dati di produzione. Dopo la prima protezione permanente, non usare immagini precedenti come rollback: conserva tutti gli EML protetti e il corrispondente database corrente. Con MFA attivo, il downgrade a versione senza MFA rimuove quella protezione; non esporre la vecchia app come normale rollback. Usa finestra di manutenzione privata, conserva state completo e database sicurezza e ripristina il backup precedente coerente solo se necessario. Testa il recupero indipendentemente.
+Per Portainer mantieni stack e mapping volumi esistenti, imposta `GB_IMAGE` a `docker.io/fdm91/gmail-backupper:1.3.3` (o al digest verificato), abilita re-pull e redeploy. Per stack gestito da Git, salva Compose/variabili, verifica i mount effettivi e preserva tutti gli override prima del detach; il detach non è direttamente reversibile. Verifica che entrambi i container usino davvero la versione scaricata, health, login e integrità archivio. Riabilita le pianificazioni dopo i controlli. Non usare mai `docker compose down -v` sui dati di produzione. Dopo la prima protezione permanente, non usare immagini precedenti come rollback: conserva tutti gli EML protetti e il corrispondente database corrente. Con MFA attivo, il downgrade a versione senza MFA rimuove quella protezione; non esporre la vecchia app come normale rollback. Usa finestra di manutenzione privata, conserva state completo e database sicurezza e ripristina il backup precedente coerente solo se necessario. Testa il recupero indipendentemente.
 
 **Migrare volume locale popolato verso directory host:** non è automatico. Arresta entrambi i servizi, fai backup state e tutti gli archivi, identifica il volume vecchio effettivo con inspect container, copia tutto l’albero archivio inclusi marker di identità nascosti, oggetti e metadati nella nuova directory dedicata (conservando tutti i path relativi account e proprietà), confronta inventari file e SHA-256, verifica accesso UID/GID. Applica il Compose host-directory B/D e `GB_ARCHIVE_PATH` solo dopo verifica; conserva volume vecchio intatto/in sola lettura per rollback. Non modificare identità archivio, path SQLite o destinazione account per forzare l’adozione. Avvia e verifica integrità di ogni account prima di riprendere i job. Se una verifica fallisce, ripristina mount precedente con stesso stato conservato. L’import del formato legacy è un’attività diversa e non è incluso.
 
@@ -909,4 +911,4 @@ Managed archive audits and ZIP snapshots stream EMLs in bounded 1 MiB chunks whi
 
 Development changes must follow [LanguagePolicy.md](LanguagePolicy.md) alongside [SECURITY.md](SECURITY.md) and the [release gate](security/RELEASE-GATE.md). A persistent uncatalogued Gmail 404 may be recorded as an acquisition gap only after conservative independent remote-absence reconciliation and confirmation that no archive object exists. Such runs are completed with warnings, never certify a successful complete archive, and block automatic Gmail cleanup while gaps remain. A subsequently acquired verified EML resolves its own gap; existing damaged, ambiguous or orphaned copies retain fail-closed behavior.
 
-The authenticated sidebar offers a manual Docker Hub update check. It compares the installed application version against compatible stable Linux/amd64 tags, uses a bounded cached public HTTPS lookup, and never accesses the Docker socket or updates the installation. Account-level synchronization exclusions support sender, subject and text body with literal starts/ends/contains/equals, wildcard and timeout-isolated regex matching. Any enabled rule can exclude a new acquisition. Rules and exclusion decisions persist in the existing account catalog and are included in portable backup; changes force a full inventory reassessment. Existing EML and protections remain intact. Body rules may require fetching RAW before deciding not to persist it. Incomplete evaluation archives normally and skips matching-uncertain Gmail cleanup. The rule preview tests a manually entered sample without changes.
+The authenticated sidebar offers a manual Docker Hub update check. It compares the installed application version against compatible stable Linux/amd64 tags, uses a bounded cached public HTTPS lookup, and never accesses the Docker socket or updates the installation. Account-level synchronization exclusions support sender, subject and text body with literal starts/ends/contains/equals, wildcard and timeout-isolated regex matching. Any enabled rule can exclude a new acquisition. Rules and exclusion decisions persist in the existing account catalog and are included in portable backup; changes force a full inventory reassessment. Existing EML and protections remain intact. Body rules may require fetching RAW before deciding not to persist it. Incomplete evaluation archives normally and skips matching-uncertain Gmail cleanup. The rule preview tests a manually entered sample without changes, preserves the draft and reports match, no match or an evaluation error in a dialog.

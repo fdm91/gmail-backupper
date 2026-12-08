@@ -103,3 +103,19 @@ def test_body_rule_and_cleanup_protection(tmp_path,monkeypatch):
     second.changes=lambda cursor:({second.id},set(),'1300')
     assert core.do_sync(cfg,api_override=second)==0
     assert second.reads_raw==1 and row_for(cfg,second.id) is None
+
+
+def test_rule_count_boundary():
+    rows=[rule(pattern=f'pattern-{i}') for i in range(128)]
+    assert x.MAX_RULES==128 and x.validate_rules(rows)==rows
+    with pytest.raises(ValueError):
+        x.validate_rules(rows+[rule()])
+
+
+def test_many_regex_rules_preserve_aggregate_bound(monkeypatch):
+    # Fail closed before launching a subprocess with an oversized aggregate.
+    def unexpected(*args,**kwargs):pytest.fail('oversized regex input launched')
+    monkeypatch.setattr(x.subprocess,'run',unexpected)
+    rows=x.validate_rules([rule(operator='regex',pattern=f'pattern-{i}') for i in range(128)])
+    with pytest.raises(x.Incomplete):
+        x.matching_rules(rows,{'subject':'a'*32768})

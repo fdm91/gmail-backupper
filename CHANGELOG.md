@@ -1,12 +1,20 @@
 # Changelog
 
-## 1.3.2 — development candidate, not released
+## 1.3.3 — development candidate, not released
+
+- Compact scrollable exclusion-rule list with distinct enabled/disabled states, responsive action hierarchy, aligned checkboxes, shared edit dialog and explicit removal confirmation (#46).
+- Preview without saving preserves the entire draft, reports match/no-match/error in a native dialog, and has a server-rendered fallback. Account-scoped CSRF and stale-revision protections remain.
+- Complete field/operator dropdown localization in EN/IT/ES/FR, explicit storage and scheduling option keys and rendered multilingual regressions.
+- Raise the exclusion limit from 32 to 128 per account, including indexes 100–127; keep existing regex timeout, aggregate input and body limits. Verify backup/restore of all 128 rules; no in-place downgrade.
+- Preserve schema-1 snapshot compatibility with 1.3.0/1.3.1/1.3.2; fresh exact-image Trivy and distribution approval required.
+
+## 1.3.2 — published release
 
 - Recover from persistent uncatalogued Gmail history references only after conservative remote reconciliation and confirmation that no archive object exists. Preserve a durable acquisition warning; keep automatic Gmail cleanup blocked while gaps remain (#43).
 - Manual stable compatible Docker Hub version check below Security, with bounded cached public HTTPS lookup; no automatic upgrade (#41).
 - Account-specific sender, subject and body exclusion rules with literal, wildcard and timeout-isolated regex matching, sample preview, full reassessment after changes, and unchanged existing archives (#42).
 - Mandatory LanguagePolicy.md, explicit four-language catalog entries, localization of historical run diagnostics and additional language regressions.
-- Retain schema-1 compatibility with 1.3.0/1.3.1. The release requires a fresh exact-image Trivy and distribution approval.
+- Retains schema-1 compatibility with 1.3.0/1.3.1. See the published v1.3.2 release and its artifact-specific security/distribution decisions.
 
 ## 1.3.1 — published release (historical development notes)
 

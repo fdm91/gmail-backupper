@@ -1,19 +1,20 @@
-# Gmail Backupper 1.3.2 — draft
+# Gmail Backupper 1.3.3 — draft
 
-Not published. The stable release is v1.3.1.
+Not published. The stable release is v1.3.2.
 
-## Changes
+## Changes (#46)
 
-- #43: conservatively reconcile persistent uncatalogued Gmail message-read 404 references. Only record an acquisition gap if independent remote absence checks succeed and neither local archive object exists. Continue synchronization with warnings, retain the gap in the catalog, and block automatic Gmail cleanup while gaps remain. Preserve existing fail-closed handling for damaged/ambiguous expected copies.
-- #41: manual update check in the sidebar under Security; numeric stable compatible Docker Hub versions, cached bounded HTTPS requests, no automatic pulls or restarts.
-- #42: per-account acquisition exclusions on sender, subject and textual body, starts/ends/contains/equals/wildcard/regex, case sensitivity, editable rules and sample preview. Rules are OR-combined, state-backed and backed up. Rule changes require FULL reassessment; existing EML and protections are preserved. Body checks may retrieve RAW without persisting it. Incomplete evaluation never silently excludes mail.
-- Mandatory LanguagePolicy.md and explicit translations in English, Italian, Spanish and French; historical run detail localization and CI catalog/key checks.
-- Snapshot schema remains unchanged; versions 1.3.0 and 1.3.1 remain supported. Runtime wheel versions and hash lock are unchanged.
+- Compact, scrollable exclusion-rule summaries with prominent enabled/disabled status, field/operator/pattern and case sensitivity.
+- Consistent checkbox layout, primary edit/save, secondary toggle/cancel, destructive remove with confirmation; shared keyboard-accessible native dialogs.
+- Test without saving retains the complete draft and sample and reports match, no-match or error in a dialog. The server-rendered fallback also retains valid submitted inputs. No rule or sync-state changes during preview.
+- All field and operator option labels and feedback in English, Italian, Spanish and French. Storage, authentication and schedule dropdown keys are covered by explicit translation checks and rendered tests.
+- Increase the per-account limit from 32 to 128, including editing/toggling/removing indexes 100–127. Retain the existing regex timeout, aggregate-input and request bounds. Existing acquisition and cleanup semantics and archived EML are unchanged.
+- Snapshot schema remains 1, with compatibility for 1.3.0, 1.3.1 and 1.3.2. Verify backup/restore of 128 rules. Previous versions do not support the higher rule count; no in-place downgrade.
 
 ## Upgrade
 
-After publication, use the verified 1.3.2 tag or digest for both app and worker. Finish active jobs, pause schedules, take a coherent independent state/archive backup, preserve mounts and settings, and verify health, login and an incremental synchronization. Keep Gmail cleanup disabled until the archive and recovery plan are verified. No in-place downgrade of protected state.
+After publication, pin the verified 1.3.3 tag or digest for both app and worker. Finish active jobs, pause schedules, take a coherent independent state/archive backup, preserve mounts and settings, and verify health, login, rules and synchronization. Keep Gmail cleanup disabled until the archive and recovery plan are verified. Preserve the verified pre-upgrade snapshot for recovery in an isolated fresh instance.
 
 ## Release boundary
 
-This draft does not certify the image or any risk exceptions. Required: ordinary CI, exact isolated build, fresh Trivy/SBOM, corresponding source/notice and native inventory review, explicit candidate-specific approval, protected merge, v1.3.2 application and distribution releases, updated Docker Hub Overview and verified immutable registry push. Do not inherit previous approval.
+This draft does not certify the image or any risk exceptions. Required: ordinary CI, exact isolated build, fresh Trivy/SBOM, corresponding source/notice and native inventory review, explicit candidate-specific approval, protected merge, v1.3.3 application and distribution releases, updated Docker Hub Overview and verified immutable registry push. Do not inherit previous approval.

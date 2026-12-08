@@ -42,7 +42,7 @@ from .storage import (FilesystemBackend, MAX_EML, MAX_META, MARKER, backend, mar
 SCHEMA = 1
 # Schema 1 uses the same catalog and portable configuration in these releases.
 # Future schema changes require an explicit compatibility/migration path.
-SNAPSHOT_VERSIONS = frozenset(('1.3.0', '1.3.1', '1.3.2'))
+SNAPSHOT_VERSIONS = frozenset(('1.3.0', '1.3.1', '1.3.2', '1.3.3'))
 MAX_ACCOUNTS = 64
 MAX_PARTS = 10000
 PART_BYTES = 128 * 1024**2

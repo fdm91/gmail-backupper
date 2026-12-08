@@ -1,35 +1,85 @@
 {% extends "base.html" %}
+{% set field_labels = {'sender':tr('Mittente'), 'subject':tr('Oggetto'), 'body':tr('Corpo')} %}
+{% set operator_labels = {'starts':tr('Inizia con'), 'ends':tr('Finisce con'), 'contains':tr('Contiene'), 'equals':tr('È uguale a'), 'wildcard':tr('Pattern wildcard'), 'regex':tr('Espressione regolare')} %}
 {% macro fields(rule={}) %}
-<label>{{tr("Campo")}}<select name="field" required>{% for value,label in [('sender','Mittente'),('subject','Oggetto'),('body','Corpo')] %}<option value="{{value}}" {% if rule.field==value %}selected{% endif %}>{{tr(label)}}</option>{% endfor %}</select></label>
-<label>{{tr("Operatore")}}<select name="operator" required>{% for value,label in [('starts','Inizia con'),('ends','Finisce con'),('contains','Contiene'),('equals','È uguale a'),('wildcard','Pattern wildcard'),('regex','Espressione regolare')] %}<option value="{{value}}" {% if rule.operator==value %}selected{% endif %}>{{tr(label)}}</option>{% endfor %}</select></label>
+<label>{{tr("Campo")}}<select name="field" required>{% for value,label in field_labels.items() %}<option value="{{value}}" {% if rule.field==value %}selected{% endif %}>{{label}}</option>{% endfor %}</select></label>
+<label>{{tr("Operatore")}}<select name="operator" required>{% for value,label in operator_labels.items() %}<option value="{{value}}" {% if rule.operator==value %}selected{% endif %}>{{label}}</option>{% endfor %}</select></label>
 <label>{{tr("Pattern o testo")}}<input name="pattern" maxlength="512" value="{{rule.pattern|default('')}}" required></label>
-<label><input type="checkbox" name="case_sensitive" value="1" {% if rule.case_sensitive %}checked{% endif %}> {{tr("Distingui maiuscole e minuscole")}}</label>
+<label class="setup-check exclusion-case"><input type="checkbox" name="case_sensitive" value="1" {% if rule.case_sensitive %}checked{% endif %}>{{tr("Distingui maiuscole e minuscole")}}</label>
+{% endmacro %}
+{% macro mutation_fields(index) %}
+<input type="hidden" name="token" value="{{csrf}}">
+<input type="hidden" name="revision" value="{{rules|rule_revision}}">
+<input type="hidden" name="index" value="{{index}}">
 {% endmacro %}
 {% block title %}{{ tr("Esclusioni sincronizzazione") }} · Gmail Backupper{% endblock %}
+{% block scripts %}<script defer src="/static/exclusions.js?v={{app_version}}"></script>{% endblock %}
 {% block content %}
 <div class="headline"><div><h1>{{ tr("Esclusioni sincronizzazione") }}</h1><p>{{tr("Regole di acquisizione per questo account. Basta una regola attiva corrispondente; le copie già archiviate restano intatte.")}}</p></div></div>
 {% if notice %}<div class="alert success">{{tr("Regole salvate. La prossima sincronizzazione rivaluterà l'inventario.")}}</div>{% endif %}
 {% if error %}<div class="alert danger">{{error|tr}}</div>{% endif %}
-{% if preview is not none %}<div class="alert info">{% if preview %}{{tr("La regola corrisponde al testo di prova.")}}{% else %}{{tr("La regola non corrisponde al testo di prova.")}}{% endif %}</div>{% endif %}
-<section class="panel setup-panel"><h2>{{tr("Regole esistenti")}}</h2>
-{% for rule in rules %}
-<form method="post" class="setup-form" action="{{account_prefix}}/exclusions">
-<input type="hidden" name="token" value="{{csrf}}"><input type="hidden" name="revision" value="{{rules|rule_revision}}"><input type="hidden" name="index" value="{{loop.index0}}">
-{{fields(rule)}}
-<p>{% if rule.enabled %}{{tr("Attiva")}}{% else %}{{tr("Disattivata")}}{% endif %}</p>
-<div class="actions"><button class="btn secondary" name="action" value="edit">{{tr("Salva modifica")}}</button><button class="btn secondary" name="action" value="toggle" formnovalidate>{% if rule.enabled %}{{tr("Disabilita")}}{% else %}{{tr("Abilita")}}{% endif %}</button><button class="btn secondary" name="action" value="delete" formnovalidate>{{tr("Rimuovi regola")}}</button></div>
-</form>
-{% else %}<p>{{tr("Nessuna regola configurata.")}}</p>{% endfor %}
+<section class="panel setup-panel">
+  <div class="panel-head"><h2 id="exclusion-list-title">{{tr("Regole esistenti")}}</h2><span class="muted">{{rules|length}} / {{max_rules}}</span></div>
+  {% if rules %}
+  <div class="exclusion-list" role="region" aria-labelledby="exclusion-list-title" tabindex="0">
+    {% for rule in rules %}
+    <article class="exclusion-row {% if not rule.enabled %}exclusion-disabled{% endif %}">
+      <div class="exclusion-copy">
+        <div class="exclusion-summary"><strong>{{field_labels[rule.field]}} · {{operator_labels[rule.operator]}}</strong>
+          <span class="pill {% if rule.enabled %}green{% else %}exclusion-inactive{% endif %}">{% if rule.enabled %}{{tr("Attiva")}}{% else %}{{tr("Disattivata")}}{% endif %}</span>
+        </div>
+        <code class="exclusion-pattern">{{rule.pattern}}</code>
+        <span class="muted">{% if rule.case_sensitive %}{{tr("Distingui maiuscole e minuscole")}}{% else %}{{tr("Ignora maiuscole e minuscole")}}{% endif %}</span>
+      </div>
+      <div class="exclusion-actions">
+        <a class="btn primary" href="{{account_prefix}}/exclusions?edit={{loop.index0}}" data-edit-rule="{{rule|tojson|forceescape}}" data-rule-index="{{loop.index0}}">{{tr("Modifica regola")}}</a>
+        <form method="post" action="{{account_prefix}}/exclusions">{{mutation_fields(loop.index0)}}<button class="btn secondary" name="action" value="toggle">{% if rule.enabled %}{{tr("Disabilita")}}{% else %}{{tr("Abilita")}}{% endif %}</button></form>
+        <a class="btn danger" href="{{account_prefix}}/exclusions?remove={{loop.index0}}" data-remove-rule="{{rule.pattern}}" data-rule-index="{{loop.index0}}">{{tr("Rimuovi regola")}}</a>
+      </div>
+    </article>
+    {% endfor %}
+  </div>
+  {% else %}<p>{{tr("Nessuna regola configurata.")}}</p>{% endif %}
 </section>
-<section class="panel setup-panel"><h2>{{tr("Aggiungi regola")}}</h2>
-<p>{{tr("Le wildcard * e ? corrispondono rispettivamente a più caratteri e a un carattere. Le regex cercano una corrispondenza nel campo. Il mittente include il nome visualizzato e l'indirizzo; il corpo usa il testo semplice o il testo estratto dall'HTML, senza allegati.")}}</p>
-<form class="setup-form" method="post" action="{{account_prefix}}/exclusions">
-<input type="hidden" name="token" value="{{csrf}}"><input type="hidden" name="revision" value="{{rules|rule_revision}}">
-{{fields()}}
-<button class="btn primary" name="action" value="add">{{tr("Aggiungi regola")}}</button>
-<label>{{tr("Testo di prova (facoltativo)")}}<textarea name="sample" rows="4" maxlength="16384"></textarea></label>
-<button class="btn secondary" name="action" value="preview">{{tr("Prova regola senza salvare")}}</button>
-</form>
-<p class="muted">{{tr("Le regole sul corpo possono richiedere il download temporaneo del messaggio. Una valutazione incompleta non esclude la mail.")}}</p>
+<section class="panel setup-panel">
+  <h2>{{tr("Aggiungi regola")}}</h2>
+  <p>{{tr("Le wildcard * e ? corrispondono rispettivamente a più caratteri e a un carattere. Le regex cercano una corrispondenza nel campo. Il mittente include il nome visualizzato e l'indirizzo; il corpo usa il testo semplice o il testo estratto dall'HTML, senza allegati.")}}</p>
+  <form id="exclusion-add-form" class="setup-form" method="post" action="{{account_prefix}}/exclusions">
+    <input type="hidden" name="token" value="{{csrf}}"><input type="hidden" name="revision" value="{{rules|rule_revision}}">
+    {{fields(draft|default({}))}}
+    <label>{{tr("Testo di prova (facoltativo)")}}<textarea name="sample" rows="4" maxlength="16384">{{sample|default('')}}</textarea></label>
+    <div class="exclusion-actions">
+      <button class="btn primary" name="action" value="add" {% if rules|length >= max_rules %}disabled{% endif %}>{{tr("Aggiungi regola")}}</button>
+      <button id="exclusion-preview-button" class="btn secondary" name="action" value="preview">{{tr("Prova regola senza salvare")}}</button>
+    </div>
+    {% if rules|length >= max_rules %}<p class="muted">{{tr("Limite di regole raggiunto. Rimuovi una regola prima di aggiungerne un'altra.")}}</p>{% endif %}
+  </form>
+  <p class="muted">{{tr("Le regole sul corpo possono richiedere il download temporaneo del messaggio. Una valutazione incompleta non esclude la mail.")}}</p>
+  {% set preview_outcome = 'error' if preview_error|default(false) else ('match' if preview else 'no-match') %}
+  <dialog id="exclusion-preview-result" class="panel exclusion-dialog" aria-labelledby="exclusion-preview-title" aria-describedby="exclusion-preview-message"
+    data-match="{{tr('La regola corrisponde al testo di prova.')}}" data-no-match="{{tr('La regola non corrisponde al testo di prova.')}}"
+    data-error="{{tr('Impossibile testare la regola. Controlla il pattern e il testo di prova e riprova.')}}"
+    data-outcome="{{preview_outcome}}" {% if preview is not none or preview_error|default(false) %}open{% endif %}>
+    <h2 id="exclusion-preview-title">{{tr("Esito del test")}}</h2>
+    <p id="exclusion-preview-message">{% if preview_error|default(false) %}{{tr("Impossibile testare la regola. Controlla il pattern e il testo di prova e riprova.")}}{% elif preview %}{{tr("La regola corrisponde al testo di prova.")}}{% else %}{{tr("La regola non corrisponde al testo di prova.")}}{% endif %}</p>
+    <form method="dialog" class="exclusion-actions"><button class="btn primary" autofocus>{{tr("Chiudi")}}</button></form>
+  </dialog>
 </section>
+<dialog id="exclusion-edit-dialog" class="panel exclusion-dialog" aria-labelledby="exclusion-edit-title" {% if edit_index is defined %}open{% endif %}>
+  <h2 id="exclusion-edit-title">{{tr("Modifica regola")}}</h2>
+  <form id="exclusion-edit-form" class="setup-form" method="post" action="{{account_prefix}}/exclusions">
+    {{mutation_fields(edit_index|default(''))}}
+    {{fields(edit_rule|default({}))}}
+    <div class="exclusion-actions"><button class="btn primary" name="action" value="edit">{{tr("Salva modifica")}}</button><a class="btn secondary" href="{{account_prefix}}/exclusions" data-close-dialog>{{tr("Annulla")}}</a></div>
+  </form>
+</dialog>
+<dialog id="exclusion-remove-dialog" class="panel exclusion-dialog" aria-labelledby="exclusion-remove-title" aria-describedby="exclusion-remove-description" {% if remove_index is defined %}open{% endif %}>
+  <h2 id="exclusion-remove-title">{{tr("Rimuovi regola")}}</h2>
+  <p id="exclusion-remove-description">{{tr("Rimuovere questa regola? Le copie già archiviate restano intatte.")}}</p>
+  <code id="exclusion-remove-pattern" class="exclusion-pattern">{{remove_rule.pattern if remove_rule is defined else ''}}</code>
+  <form class="setup-form" method="post" action="{{account_prefix}}/exclusions">
+    {{mutation_fields(remove_index|default(''))}}
+    <div class="exclusion-actions"><a class="btn secondary" href="{{account_prefix}}/exclusions" data-close-dialog autofocus>{{tr("Annulla")}}</a><button class="btn danger" name="action" value="delete">{{tr("Rimuovi regola")}}</button></div>
+  </form>
+</dialog>
 {% endblock %}
