@@ -362,8 +362,9 @@
   },
   "Attiva": {
     "en": "Enabled",
-    "es": "Activada",
-    "fr": "Activée"
+    "es": "Activa",
+    "fr": "Activée",
+    "it": "Attiva"
   },
   "Attiva autenticazione a due fattori": {
     "en": "Enable two-factor authentication",
@@ -788,7 +789,8 @@
   "Disattivata": {
     "en": "Disabled",
     "es": "Desactivada",
-    "fr": "Désactivée"
+    "fr": "Désactivée",
+    "it": "Disattivata"
   },
   "Disattivata in questa versione.": {
     "en": "Disabled in this version.",
@@ -2637,5 +2639,275 @@
     "es": "La limpieza de Gmail sigue bloqueada. Consulta el historial; se conservan las copias existentes.",
     "fr": "Le nettoyage Gmail reste bloqué. Consultez l’historique ; les copies existantes sont conservées.",
     "it": "La pulizia Gmail resta bloccata. Consulta lo storico; le copie esistenti sono conservate."
+  },
+  "Verifica aggiornamenti": {
+    "en": "Check for updates",
+    "es": "Buscar actualizaciones",
+    "fr": "Vérifier les mises à jour",
+    "it": "Verifica aggiornamenti"
+  },
+  "Controllo manuale delle versioni stabili compatibili su Docker Hub.": {
+    "en": "Manually check compatible stable releases on Docker Hub.",
+    "es": "Comprueba manualmente las versiones estables compatibles en Docker Hub.",
+    "fr": "Vérifiez manuellement les versions stables compatibles sur Docker Hub.",
+    "it": "Controllo manuale delle versioni stabili compatibili su Docker Hub."
+  },
+  "Versione installata": {
+    "en": "Installed version",
+    "es": "Versión instalada",
+    "fr": "Version installée",
+    "it": "Versione installata"
+  },
+  "Ultima versione rilevata": {
+    "en": "Latest version found",
+    "es": "Última versión detectada",
+    "fr": "Dernière version détectée",
+    "it": "Ultima versione rilevata"
+  },
+  "Ultimo controllo riuscito": {
+    "en": "Last successful check",
+    "es": "Última comprobación correcta",
+    "fr": "Dernière vérification réussie",
+    "it": "Ultimo controllo riuscito"
+  },
+  "Aggiornamento disponibile": {
+    "en": "Update available",
+    "es": "Actualización disponible",
+    "fr": "Mise à jour disponible",
+    "it": "Aggiornamento disponibile"
+  },
+  "Apri Docker Hub": {
+    "en": "Open Docker Hub",
+    "es": "Abrir Docker Hub",
+    "fr": "Ouvrir Docker Hub",
+    "it": "Apri Docker Hub"
+  },
+  "Nessuna versione più recente disponibile.": {
+    "en": "No newer version available.",
+    "es": "No hay una versión más reciente disponible.",
+    "fr": "Aucune version plus récente disponible.",
+    "it": "Nessuna versione più recente disponibile."
+  },
+  "Controllo non disponibile. Riprova più tardi.": {
+    "en": "Update check unavailable. Try again later.",
+    "es": "Comprobación no disponible. Inténtalo más tarde.",
+    "fr": "Vérification indisponible. Réessayez plus tard.",
+    "it": "Controllo non disponibile. Riprova più tardi."
+  },
+  "Controllo già in corso. Riprova tra poco.": {
+    "en": "A check is already running. Try again shortly.",
+    "es": "Ya hay una comprobación en curso. Inténtalo en breve.",
+    "fr": "Une vérification est déjà en cours. Réessayez sous peu.",
+    "it": "Controllo già in corso. Riprova tra poco."
+  },
+  "Nessun controllo effettuato.": {
+    "en": "No check performed yet.",
+    "es": "Aún no se ha realizado ninguna comprobación.",
+    "fr": "Aucune vérification effectuée.",
+    "it": "Nessun controllo effettuato."
+  },
+  "Nessun aggiornamento o riavvio automatico viene eseguito.": {
+    "en": "No automatic upgrade or restart is performed.",
+    "es": "No se realiza ninguna actualización ni reinicio automático.",
+    "fr": "Aucune mise à jour ni redémarrage automatique n’est effectué.",
+    "it": "Nessun aggiornamento o riavvio automatico viene eseguito."
+  },
+  "Esclusioni sincronizzazione": {
+    "en": "Synchronization exclusions",
+    "es": "Exclusiones de sincronización",
+    "fr": "Exclusions de synchronisation",
+    "it": "Esclusioni sincronizzazione"
+  },
+  "Campo": {
+    "en": "Field",
+    "es": "Campo",
+    "fr": "Champ",
+    "it": "Campo"
+  },
+  "Operatore": {
+    "en": "Operator",
+    "es": "Operador",
+    "fr": "Opérateur",
+    "it": "Operatore"
+  },
+  "Corpo": {
+    "en": "Body",
+    "es": "Cuerpo",
+    "fr": "Corps",
+    "it": "Corpo"
+  },
+  "Inizia con": {
+    "en": "Starts with",
+    "es": "Empieza por",
+    "fr": "Commence par",
+    "it": "Inizia con"
+  },
+  "Finisce con": {
+    "en": "Ends with",
+    "es": "Termina en",
+    "fr": "Se termine par",
+    "it": "Finisce con"
+  },
+  "Contiene": {
+    "en": "Contains",
+    "es": "Contiene",
+    "fr": "Contient",
+    "it": "Contiene"
+  },
+  "È uguale a": {
+    "en": "Equals",
+    "es": "Es igual a",
+    "fr": "Est égal à",
+    "it": "È uguale a"
+  },
+  "Pattern wildcard": {
+    "en": "Wildcard pattern",
+    "es": "Patrón con comodines",
+    "fr": "Motif générique",
+    "it": "Pattern wildcard"
+  },
+  "Espressione regolare": {
+    "en": "Regular expression",
+    "es": "Expresión regular",
+    "fr": "Expression régulière",
+    "it": "Espressione regolare"
+  },
+  "Pattern o testo": {
+    "en": "Pattern or text",
+    "es": "Patrón o texto",
+    "fr": "Motif ou texte",
+    "it": "Pattern o testo"
+  },
+  "Distingui maiuscole e minuscole": {
+    "en": "Case sensitive",
+    "es": "Distinguir mayúsculas y minúsculas",
+    "fr": "Respecter la casse",
+    "it": "Distingui maiuscole e minuscole"
+  },
+  "Regole di acquisizione per questo account. Basta una regola attiva corrispondente; le copie già archiviate restano intatte.": {
+    "en": "Acquisition rules for this account. Any matching enabled rule excludes acquisition; existing archived copies stay intact.",
+    "es": "Reglas de adquisición para esta cuenta. Basta una regla activa coincidente; las copias archivadas permanecen intactas.",
+    "fr": "Règles d’acquisition pour ce compte. Une seule règle active correspondante suffit ; les copies archivées restent intactes.",
+    "it": "Regole di acquisizione per questo account. Basta una regola attiva corrispondente; le copie già archiviate restano intatte."
+  },
+  "Regole salvate. La prossima sincronizzazione rivaluterà l'inventario.": {
+    "en": "Rules saved. The next synchronization will reassess the inventory.",
+    "es": "Reglas guardadas. La siguiente sincronización volverá a evaluar el inventario.",
+    "fr": "Règles enregistrées. La prochaine synchronisation réévaluera l’inventaire.",
+    "it": "Regole salvate. La prossima sincronizzazione rivaluterà l'inventario."
+  },
+  "La regola corrisponde al testo di prova.": {
+    "en": "The rule matches the sample text.",
+    "es": "La regla coincide con el texto de prueba.",
+    "fr": "La règle correspond au texte d’essai.",
+    "it": "La regola corrisponde al testo di prova."
+  },
+  "La regola non corrisponde al testo di prova.": {
+    "en": "The rule does not match the sample text.",
+    "es": "La regla no coincide con el texto de prueba.",
+    "fr": "La règle ne correspond pas au texte d’essai.",
+    "it": "La regola non corrisponde al testo di prova."
+  },
+  "Regole esistenti": {
+    "en": "Existing rules",
+    "es": "Reglas existentes",
+    "fr": "Règles existantes",
+    "it": "Regole esistenti"
+  },
+  "Salva modifica": {
+    "en": "Save change",
+    "es": "Guardar cambio",
+    "fr": "Enregistrer la modification",
+    "it": "Salva modifica"
+  },
+  "Disabilita": {
+    "en": "Disable",
+    "es": "Desactivar",
+    "fr": "Désactiver",
+    "it": "Disabilita"
+  },
+  "Abilita": {
+    "en": "Enable",
+    "es": "Activar",
+    "fr": "Activer",
+    "it": "Abilita"
+  },
+  "Rimuovi regola": {
+    "en": "Remove rule",
+    "es": "Eliminar regla",
+    "fr": "Supprimer la règle",
+    "it": "Rimuovi regola"
+  },
+  "Nessuna regola configurata.": {
+    "en": "No rules configured.",
+    "es": "No hay reglas configuradas.",
+    "fr": "Aucune règle configurée.",
+    "it": "Nessuna regola configurata."
+  },
+  "Aggiungi regola": {
+    "en": "Add rule",
+    "es": "Añadir regla",
+    "fr": "Ajouter une règle",
+    "it": "Aggiungi regola"
+  },
+  "Le wildcard * e ? corrispondono rispettivamente a più caratteri e a un carattere. Le regex cercano una corrispondenza nel campo. Il mittente include il nome visualizzato e l'indirizzo; il corpo usa il testo semplice o il testo estratto dall'HTML, senza allegati.": {
+    "en": "Wildcards * and ? match any sequence and a single character respectively. Regex searches within the field. Sender includes the display name and address; body uses plain text or text extracted from HTML, without attachments.",
+    "es": "Los comodines * y ? coinciden respectivamente con una secuencia y un carácter. La expresión regular busca dentro del campo. El remitente incluye nombre y dirección; el cuerpo usa texto plano o extraído del HTML, sin adjuntos.",
+    "fr": "Les jokers * et ? correspondent respectivement à une séquence et à un caractère. L’expression régulière recherche dans le champ. L’expéditeur inclut le nom affiché et l’adresse ; le corps utilise le texte brut ou extrait du HTML, sans pièces jointes.",
+    "it": "Le wildcard * e ? corrispondono rispettivamente a più caratteri e a un carattere. Le regex cercano una corrispondenza nel campo. Il mittente include il nome visualizzato e l'indirizzo; il corpo usa il testo semplice o il testo estratto dall'HTML, senza allegati."
+  },
+  "Testo di prova (facoltativo)": {
+    "en": "Sample text (optional)",
+    "es": "Texto de prueba (opcional)",
+    "fr": "Texte d’essai (facultatif)",
+    "it": "Testo di prova (facoltativo)"
+  },
+  "Prova regola senza salvare": {
+    "en": "Test rule without saving",
+    "es": "Probar regla sin guardar",
+    "fr": "Tester la règle sans enregistrer",
+    "it": "Prova regola senza salvare"
+  },
+  "Le regole sul corpo possono richiedere il download temporaneo del messaggio. Una valutazione incompleta non esclude la mail.": {
+    "en": "Body rules may require a temporary message download. An incomplete evaluation does not exclude the email.",
+    "es": "Las reglas del cuerpo pueden requerir una descarga temporal. Una evaluación incompleta no excluye el correo.",
+    "fr": "Les règles sur le corps peuvent nécessiter un téléchargement temporaire. Une évaluation incomplète n’exclut pas le message.",
+    "it": "Le regole sul corpo possono richiedere il download temporaneo del messaggio. Una valutazione incompleta non esclude la mail."
+  },
+  "Exclusion rules not applied. Check the pattern and active jobs; reload and retry.": {
+    "en": "Exclusion rules not applied. Check the pattern and active jobs; reload and retry.",
+    "es": "Reglas no aplicadas. Comprueba el patrón y las tareas activas; recarga e inténtalo de nuevo.",
+    "fr": "Règles non appliquées. Vérifiez le motif et les tâches actives ; rechargez et réessayez.",
+    "it": "Regole non applicate. Controlla il pattern e i job attivi; ricarica e riprova."
+  },
+  "Message excluded from acquisition by account rules": {
+    "en": "Message excluded from acquisition by account rules",
+    "es": "Mensaje excluido de la adquisición por las reglas de la cuenta",
+    "fr": "Message exclu de l’acquisition par les règles du compte",
+    "it": "Messaggio escluso dall'acquisizione dalle regole dell'account"
+  },
+  "Rule evaluation incomplete; message will be archived": {
+    "en": "Rule evaluation incomplete; message will be archived",
+    "es": "Evaluación incompleta; se archivará el mensaje",
+    "fr": "Évaluation incomplète ; le message sera archivé",
+    "it": "Valutazione della regola incompleta; il messaggio verrà archiviato"
+  },
+  "Account exclusion rule prevents Gmail cleanup": {
+    "en": "Account exclusion rule prevents Gmail cleanup",
+    "es": "Una regla de exclusión impide la limpieza de Gmail",
+    "fr": "Une règle d’exclusion empêche le nettoyage Gmail",
+    "it": "Una regola di esclusione impedisce la pulizia Gmail"
+  },
+  "Rule evaluation incomplete; Gmail cleanup skipped": {
+    "en": "Rule evaluation incomplete; Gmail cleanup skipped",
+    "es": "Evaluación incompleta; limpieza de Gmail omitida",
+    "fr": "Évaluation incomplète ; nettoyage Gmail ignoré",
+    "it": "Valutazione incompleta; pulizia Gmail saltata"
+  },
+  "Existing archived copy retained; label filter applies to future downloads": {
+    "en": "Existing archived copy retained; label filter applies to future downloads",
+    "es": "Se conserva la copia archivada; el filtro de etiquetas se aplica a futuras descargas",
+    "fr": "Copie archivée conservée ; le filtre de libellés s’applique aux téléchargements futurs",
+    "it": "Copia archiviata conservata; il filtro per etichetta si applica ai download futuri"
   }
 }

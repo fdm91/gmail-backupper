@@ -66,6 +66,8 @@ BASE = Path(__file__).resolve().parent.parent
 TEMPLATES = Jinja2Templates(directory=str(BASE / 'templates'))
 configure_templates(TEMPLATES)
 TEMPLATES.env.filters['fmtdate'] = lambda n: datetime.fromtimestamp(int(n), ZoneInfo(CFG.timezone)).strftime('%d/%m/%Y %H:%M:%S') if n else '—'
+from .exclusions import rule_revision
+TEMPLATES.env.filters['rule_revision']=rule_revision
 TEMPLATES.env.filters.update(
     mode_label=lambda s: tr({'FULL':'Completo','INCREMENTAL':'Incrementale','AUDIT':'Verifica integrità','RESTORE':'Ripristino'}.get(s,s)),
     state_label=lambda s: tr({'SUCCESS':'Completato','FAILED':'Fallito','RUNNING':'In esecuzione','QUEUED':'In coda','DONE':'Completato','SUCCESS_WARN':'Completato con avvisi','MISSING':'Mai eseguito','IDLE':'Inattivo','UNKNOWN':'Non verificabile'}.get(s,s)),
@@ -285,7 +287,7 @@ async def security_headers(request: Request, call_next):
         with locale_context(request):
             route=request.url.path
             if (INITIAL_CFG.storage is not None and CFG.restore_pending and request.method=='POST'
-                    and (route in ('/sync','/settings','/settings/cleanup','/labels','/messages')
+                    and (route in ('/sync','/settings','/settings/cleanup','/exclusions','/labels','/messages')
                          or route.startswith('/labels/') or route.startswith('/messages/'))):
                 response=HTMLResponse(tr('Riconfigura OAuth prima di modificare gli archivi ripristinati.'),409)
             elif (request.method == 'GET' and
@@ -655,6 +657,85 @@ def security_page(request:Request):
     if not authorized(request):return login_redirect()
     if AUTH is None:return bad_request()
     return security_page_response(request)
+
+
+@app.get('/updates',response_class=HTMLResponse)
+def updates_page(request:Request):
+    if not authorized(request):return login_redirect()
+    from . import __version__
+    from .update_check import CHECK
+    return page(request,'updates.html',result=CHECK.snapshot(__version__))
+
+
+@app.post('/updates',response_class=HTMLResponse)
+def updates_check(request:Request,token:str=Form(...)):
+    if not authorized(request) or not validate_csrf(request,token):return bad_request()
+    from . import __version__
+    from .update_check import CHECK
+    return page(request,'updates.html',result=CHECK.check(__version__))
+
+
+@app.get('/exclusions',response_class=HTMLResponse)
+def exclusions_page(request:Request):
+    if not authorized(request):return login_redirect()
+    if INITIAL_CFG.storage is None:return bad_request()
+    from .exclusions import read_rules
+    with contextlib.closing(connection(CFG)) as db:
+        rules=read_rules(db)
+    return page(request,'exclusions.html',rules=rules,notice=request.query_params.get('saved')=='1',error='',preview=None)
+
+
+@app.post('/exclusions',response_class=HTMLResponse)
+async def exclusions_save(request:Request):
+    if not authorized(request) or INITIAL_CFG.storage is None:return bad_request()
+    form=await request.form()
+    if not validate_csrf(request,str(form.get('token',''))):return bad_request()
+    from . import exclusions
+    from starlette.concurrency import run_in_threadpool
+    from .accounts import account_config
+    key=request.scope.get('gb_account_id','')
+    target=account_config(INITIAL_CFG.config_source,key)
+    with contextlib.closing(connection(target)) as db:
+        rules=exclusions.read_rules(db)
+    try:
+        action=str(form.get('action',''))
+        if action=='preview':
+            candidate=exclusions.validate_rules([{'field':str(form.get('field','')),
+                'operator':str(form.get('operator','')),'pattern':str(form.get('pattern','')),
+                'case_sensitive':form.get('case_sensitive')=='1','enabled':True}])
+            sample=str(form.get('sample',''))
+            hits=await run_in_threadpool(exclusions.matching_rules,candidate,{candidate[0]['field']:sample})
+            return page(request,'exclusions.html',rules=rules,notice=False,error='',preview=bool(hits))
+        # Serialize reading/modifying the entire policy with the writer lock.
+        # Reject a stale form rather than overwrite a concurrently edited list.
+        expected=str(form.get('revision',''))
+        import hashlib
+        def revision(rows):
+            return hashlib.sha256(json.dumps(rows,sort_keys=True,ensure_ascii=False).encode()).hexdigest()
+        if revision(rules)!=expected:
+            raise ValueError('Exclusion rules changed; reload the page')
+        if action=='add':
+            rules=rules+[{'field':str(form.get('field','')),'operator':str(form.get('operator','')),
+                'pattern':str(form.get('pattern','')),'case_sensitive':form.get('case_sensitive')=='1','enabled':True}]
+        elif action in ('toggle','delete','edit'):
+            index=str(form.get('index',''))
+            if not re.fullmatch(r'[0-9]{1,2}',index) or int(index)>=len(rules):
+                raise ValueError('Invalid exclusion rules')
+            i=int(index)
+            if action=='delete':rules.pop(i)
+            elif action=='toggle':rules[i]['enabled']=not rules[i]['enabled']
+            else:
+                rules[i]={**rules[i],'field':str(form.get('field','')),
+                          'operator':str(form.get('operator','')),'pattern':str(form.get('pattern','')),
+                          'case_sensitive':form.get('case_sensitive')=='1'}
+        else:
+            raise ValueError('Invalid exclusion rules')
+        await run_in_threadpool(exclusions.save_rules,target,rules,expected_revision=expected)
+    except (ArchiveError,OSError,ValueError,sqlite3.Error):
+        with contextlib.closing(connection(target)) as db:
+            saved=exclusions.read_rules(db)
+        return page(request,'exclusions.html',rules=saved,notice=False,error='Exclusion rules not applied. Check the pattern and active jobs; reload and retry.',preview=None)
+    return RedirectResponse('/exclusions?saved=1',303)
 
 
 @app.get('/security/qr')

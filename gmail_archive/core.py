@@ -1096,7 +1096,7 @@ def sync_get(api: GmailAPI, msg_id: str, fmt: str) -> dict:
 
 def process_message(db: sqlite3.Connection, cfg: Config, store: Storage, api: GmailAPI,
                     catalog: dict, run_id: int, msg_id: str, previous_catalog: dict | None = None,
-                    disabled_labels: set[str] | None = None) -> None:
+                    disabled_labels: set[str] | None = None, rules=()) -> None:
     from . import archive_journal as journal
     if cfg.storage is not None:journal.require_clear(db)
     old = db.execute('SELECT * FROM messages WHERE gmail_id=?', (msg_id,)).fetchone()
@@ -1148,6 +1148,21 @@ def process_message(db: sqlite3.Connection, cfg: Config, store: Storage, api: Gm
         increment(db, run_id, examined=1)
         return
 
+    # Content exclusions only govern future acquisition. Existing copies and
+    # protection markers remain untouched; an orphan is never silently ignored.
+    from . import exclusions as content_rules
+    filtering=bool(rules and old is None)
+    if filtering:
+        try:
+            if content_rules.matching_rules(rules,content_rules.metadata_fields(doc)):
+                if store.presence(msg_id)==(False,False):
+                    content_rules.record_exclusion(db,msg_id,rules)
+                    increment(db,run_id,examined=1)
+                    event(db,run_id,'INFO','RULE_EXCLUDED','Message excluded from acquisition by account rules',msg_id)
+                    return
+        except content_rules.Incomplete:
+            filtering=False
+            event(db,run_id,'WARNING','RULE_INCOMPLETE','Rule evaluation incomplete; message will be archived',msg_id)
     # I messaggi normali Gmail sono immutabili, ma le bozze possono cambiare contenuto.
     use_raw = old is None or (old and 'DRAFT' in json.loads(old['labels_json']))
     if old and not use_raw:
@@ -1158,6 +1173,15 @@ def process_message(db: sqlite3.Connection, cfg: Config, store: Storage, api: Gm
         if doc.get('id') != msg_id:
             raise ArchiveError('Gmail returned a different RAW message ID')
         raw = extract_raw(doc)
+        if filtering:
+            try:
+                if content_rules.matches_raw(rules,raw) and store.presence(msg_id)==(False,False):
+                    content_rules.record_exclusion(db,msg_id,rules)
+                    increment(db,run_id,examined=1)
+                    event(db,run_id,'INFO','RULE_EXCLUDED','Message excluded from acquisition by account rules',msg_id)
+                    return
+            except content_rules.Incomplete:
+                event(db,run_id,'WARNING','RULE_INCOMPLETE','Rule evaluation incomplete; message will be archived',msg_id)
         sha,size=hashlib.sha256(raw).hexdigest(),len(raw)
         subject,sender=headers_of(raw)
     else:
@@ -1197,6 +1221,7 @@ def process_message(db: sqlite3.Connection, cfg: Config, store: Storage, api: Gm
         increment(db,run_id,verified=1)
     journal.write_catalog(db,intended)
     if cfg.storage is not None:journal.finish(db,msg_id)
+    db.execute('DELETE FROM state WHERE key=?',('rule_excluded:'+msg_id,))
     db.commit()
     increment(db,run_id,examined=1)
 
@@ -1585,6 +1610,8 @@ def prune_old(db: sqlite3.Connection, cfg: Config, store: Storage, api: GmailAPI
         AND NOT EXISTS (SELECT 1 FROM json_each(messages.labels_json) WHERE value IN ({placeholders}))
         AND NOT EXISTS (SELECT 1 FROM gmail_restores r WHERE r.restored_gmail_id=messages.gmail_id)
         ORDER BY internal_ms ASC LIMIT ?''', (cutoff, *exclusions, cfg.max_trash_per_run)).fetchall()
+    from . import exclusions as content_rules
+    rules=content_rules.active(content_rules.read_rules(db))
     for row in candidates:
         msg_id = row['gmail_id']
         current_labels = set(json.loads(row['labels_json']))
@@ -1601,9 +1628,18 @@ def prune_old(db: sqlite3.Connection, cfg: Config, store: Storage, api: GmailAPI
                 int(remote['internalDate']) >= cutoff or remote_labels & set(exclusions)):
             event(db, run_id, 'WARNING', 'RETENTION_SKIP', 'Messaggio o etichette mutate da ultimo sync', msg_id)
             continue
-        remote_hash = hashlib.sha256(extract_raw(remote)).hexdigest()
+        remote_raw=extract_raw(remote)
+        remote_hash = hashlib.sha256(remote_raw).hexdigest()
         if not hmac.compare_digest(remote_hash, row['sha256']):
             raise ArchiveError(f'EML remoto cambiato, retention bloccata: {msg_id}')
+        if rules:
+            try:
+                if content_rules.matches_raw(rules,remote_raw):
+                    event(db,run_id,'INFO','RETENTION_SKIP','Account exclusion rule prevents Gmail cleanup',msg_id)
+                    continue
+            except content_rules.Incomplete:
+                event(db,run_id,'WARNING','RETENTION_SKIP','Rule evaluation incomplete; Gmail cleanup skipped',msg_id)
+                continue
         if not store.verified(row, catalog):
             raise ArchiveError(f'EML locale cambiato, retention bloccata: {msg_id}')
         # Commit irreversible local protection BEFORE any remote mutation.
@@ -1679,6 +1715,8 @@ def do_sync(cfg: Config, *, origin: str = 'manual', api_override=None, force_ful
                         mode = 'FULL'
                         db.execute('UPDATE runs SET mode=? WHERE id=?',(mode,run_id))
                         db.commit()
+                from . import exclusions as content_rules
+                rules=content_rules.active(content_rules.read_rules(db))
                 store = Storage(cfg)
                 jobs.enter_context(store.job_scope())
                 store.check()
@@ -1735,7 +1773,7 @@ def do_sync(cfg: Config, *, origin: str = 'manual', api_override=None, force_ful
                     nonlocal errors
                     if cfg.storage is not None:journal.require_clear(db)
                     try:
-                        process_message(db, cfg, store, api, catalog, run_id, msg_id, prev_catalog, disabled_labels)
+                        process_message(db, cfg, store, api, catalog, run_id, msg_id, prev_catalog, disabled_labels, rules)
                     except SyncReadMissing as exc:
                         if msg_id not in missing:
                             event(db, run_id, 'INFO', 'GMAIL_404_RETRY',

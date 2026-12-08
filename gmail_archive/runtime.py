@@ -88,7 +88,7 @@ def create_app():
             if not match or not path.exists():
                 return await PlainTextResponse('Account non disponibile',404)(scope,receive,send)
             account_id, logical = match.groups()
-            if not (logical == '/' or logical == '/sync' or logical == '/settings' or logical == '/settings/oauth/start' or logical == '/settings/cleanup' or logical == '/notifications/dismiss' or logical == '/messages' or logical.startswith('/messages/') or logical == '/labels' or logical.startswith('/labels/') or logical == '/runs' or logical.startswith('/runs/')):
+            if not (logical == '/' or logical == '/sync' or logical == '/settings' or logical == '/settings/oauth/start' or logical == '/settings/cleanup' or logical == '/exclusions' or logical == '/notifications/dismiss' or logical == '/messages' or logical.startswith('/messages/') or logical == '/labels' or logical.startswith('/labels/') or logical == '/runs' or logical.startswith('/runs/')):
                 return await PlainTextResponse('Pagina non disponibile',404)(scope,receive,send)
             prefix = '/a/' + account_id
             scope = {**scope, 'path': logical, 'raw_path': logical.encode('utf-8'), 'gb_account_id': account_id}

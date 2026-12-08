@@ -599,3 +599,37 @@ def test_streamed_zip_backup_and_failed_verification_never_complete(instance,mon
     assert dr.verify_completed_receipt(path,opts,result['id'])==result
     assert obj.read_bytes()==fake.raw[:-1]+b'y'
 
+
+
+def test_manual_update_check_and_account_exclusions(instance,monkeypatch):
+    from gmail_archive import update_check,exclusions
+    client,path,root,exchanged=instance
+    calls=[]
+    def latest():
+        calls.append(1)
+        return '9.9.9'
+    monkeypatch.setattr(update_check.CHECK,'last_attempt',None)
+    monkeypatch.setattr(update_check.CHECK,'latest',None)
+    monkeypatch.setattr(update_check.CHECK,'failed',False)
+    monkeypatch.setattr(update_check,'latest_stable',latest)
+    page=client.get('/updates?lang=en')
+    assert page.status_code==200 and not calls
+    assert page.text.index('Security')<page.text.index('Check for updates')
+    assert client.post('/updates',data={'token':'bad'}).status_code==403
+    result=client.post('/updates',data={'token':csrf(page)})
+    assert result.status_code==200 and 'https://hub.docker.com/r/fdm91/gmail-backupper/tags' in result.text
+    assert calls==[1]
+    key=add_account(client,path)
+    prefix='/a/'+key
+    primary=client.get('/exclusions?lang=en')
+    secondary=client.get(prefix+'/exclusions')
+    assert primary.status_code==secondary.status_code==200
+    data={'token':csrf(primary),'action':'add','field':'sender','operator':'contains','pattern':'synthetic.test','revision':exclusions.rule_revision([])}
+    assert client.post(prefix+'/exclusions',data=data).status_code==403
+    data['token']=csrf(secondary)
+    result=client.post(prefix+'/exclusions',data=data,follow_redirects=False)
+    assert result.status_code==303 and result.headers['location'].startswith(prefix+'/exclusions')
+    with contextlib.closing(core.connection(account_config(path,key))) as db:
+        assert exclusions.read_rules(db)[0]['pattern']=='synthetic.test'
+    with contextlib.closing(core.connection(account_config(path))) as db:
+        assert exclusions.read_rules(db)==[]
