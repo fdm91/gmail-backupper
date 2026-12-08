@@ -222,16 +222,21 @@ def test_131_rejects_incomplete_or_unapproved_evidence(dr_131_scenario,mode):
     with pytest.raises(ValueError):evaluate(dr_131_scenario)
 
 
-def test_132_requires_fresh_dr_approval(dr_131_scenario):
+@pytest.mark.parametrize('candidate_version',['1.3.2','1.3.3'])
+def test_new_patch_requires_fresh_dr_approval(dr_131_scenario,candidate_version):
     p,r=dr_131_scenario
-    p['version']='1.3.2'
+    p['version']=candidate_version
     with pytest.raises(ValueError):
         evaluate(dr_131_scenario)
-    p['approval']='maintainer-approved-1.3.2'
-    change(dr_131_scenario,'image.json',lambda d:d['Metadata']['ImageConfig']['config']['Labels'].update({'org.opencontainers.image.version':'1.3.2'}))
+    if candidate_version=='1.3.3':
+        p['approval']='maintainer-approved-1.3.2'
+        with pytest.raises(ValueError):
+            evaluate(dr_131_scenario)
+    p['approval']='maintainer-approved-'+candidate_version
+    change(dr_131_scenario,'image.json',lambda d:d['Metadata']['ImageConfig']['config']['Labels'].update({'org.opencontainers.image.version':candidate_version}))
     for name in ('app','worker'):
-        change(dr_131_scenario,name+'-evidence.json',lambda d:d.update(version='1.3.2'))
-    change(dr_131_scenario,'identity.json',lambda d:d.update(version='1.3.2'))
+        change(dr_131_scenario,name+'-evidence.json',lambda d:d.update(version=candidate_version))
+    change(dr_131_scenario,'identity.json',lambda d:d.update(version=candidate_version))
     p['reviewed_findings_sha256']=gate.findings_sha256(gate.read_json(r/'image.json'),gate.read_json(r/'source.json'))
     assert evaluate(dr_131_scenario)['evidence_sha256']['backup-probe.log']==p['backup_probe_sha256']
     (r/'backup-probe.log').unlink()

@@ -33,6 +33,6 @@ jobs:
       - run: bash -n security/audit-release.sh
       - name: Complete offline synthetic regression suite
         run: .venv/bin/python -m pytest -q -p no:cacheprovider
-      - run: node tests/live.test.js
+      - run: node tests/live.test.js && node tests/exclusions.test.js
       - name: Gate boundary
         run: echo 'Policy regression only. The real release-security check requires the exact image audit on the designated build host.'

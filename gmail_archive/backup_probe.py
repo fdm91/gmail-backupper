@@ -12,7 +12,7 @@ from email.message import EmailMessage
 from pathlib import Path
 from unittest.mock import patch
 
-from . import core
+from . import core, exclusions
 from .accounts import account_config
 from .disaster_recovery import backup, restore, ACTIVE
 from .setup import save_json
@@ -21,7 +21,7 @@ from .storage import initialize_archive
 SECOND='b'*32
 
 
-def run_probe(root, *, snapshot_version=None):
+def run_probe(root, *, snapshot_version=None, rule_count=0):
     root=Path(root).resolve()
     local=root/'storage';local.mkdir()
     state=root/'original';state.mkdir()
@@ -65,6 +65,10 @@ def run_probe(root, *, snapshot_version=None):
                 db.execute("UPDATE label_prefs SET enabled=0 WHERE label_id='Label_1'")
                 db.execute("INSERT INTO requests(requested_at,reason,state) VALUES (1700000000,'local-delete:abcd5678','QUEUED')")
                 db.execute("INSERT INTO notification_dismissals(kind,failure_id,dismissed_at) VALUES ('run',?,1700000000)",(rid,))
+                if rule_count:
+                    rules=[dict(field='subject',operator='contains',pattern=f'synthetic exclusion {key} {i}',
+                                case_sensitive=bool(i%2),enabled=bool((i+1)%2)) for i in range(rule_count)]
+                    core.set_state(db,exclusions.KEY,json.dumps(exclusions.validate_rules(rules),ensure_ascii=False))
                 db.commit()
         opts={'kind':'local','path':'repository'}
         # Exercise the historical manifest version with the identical schema.
@@ -99,6 +103,8 @@ def run_probe(root, *, snapshot_version=None):
                     assert [tuple(x) for x in db.execute('SELECT * FROM '+table)]==[tuple(x) for x in orig.execute('SELECT * FROM '+table)],table
                 assert db.execute("SELECT state FROM requests").fetchone()[0]=='FAILED'
                 assert core.get_state(db,'full_verified_cycles')=='0'
+                assert exclusions.read_rules(db)==exclusions.read_rules(orig)
+                assert len(exclusions.read_rules(db))==rule_count
                 for row in db.execute('SELECT * FROM messages WHERE '+ACTIVE):
                     assert core.Storage(cfg).read_verified(row,read_only=True)==originals[key,row['gmail_id']]
                 try:db.execute("DELETE FROM messages WHERE gmail_id='abcd1234'")
@@ -108,7 +114,7 @@ def run_probe(root, *, snapshot_version=None):
 
 
 def main():
-    with tempfile.TemporaryDirectory(prefix='gb-dr-probe-') as tmp:run_probe(tmp)
+    with tempfile.TemporaryDirectory(prefix='gb-dr-probe-') as tmp:run_probe(tmp,rule_count=128)
     print('DR_PROBE_OK accounts=2 messages=4 original_eml=verified protected=verified')
 
 

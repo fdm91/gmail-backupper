@@ -101,8 +101,8 @@ ABSENCE_PAIRS = {('CVE-2026-91094','dpkg'),('CVE-2026-16742','libsystemd0'),
                  ('CVE-2026-40558','perl-base')}
 
 
-EXACT_RELEASE_VERSIONS = frozenset(('1.2.0','1.3.0','1.3.1','1.3.2'))
-DR_RELEASE_VERSIONS = frozenset(('1.3.0','1.3.1','1.3.2'))
+EXACT_RELEASE_VERSIONS = frozenset(('1.2.0','1.3.0','1.3.1','1.3.2','1.3.3'))
+DR_RELEASE_VERSIONS = frozenset(('1.3.0','1.3.1','1.3.2','1.3.3'))
 
 
 def exact_candidate_policy(policy, report, revision, digest, layers):

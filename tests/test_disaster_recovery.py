@@ -52,7 +52,7 @@ def test_lock_contention_and_namespace(tmp_path):
 
 
 
-@pytest.mark.parametrize('previous_version',['1.3.0','1.3.1'])
+@pytest.mark.parametrize('previous_version',['1.3.0','1.3.1','1.3.2'])
 def test_schema_one_previous_version_roundtrip(tmp_path,previous_version):
     # Synthetic historical manifest/catalog compatibility; exact old-image
     # fixture verification is also required for release acceptance.
@@ -129,3 +129,7 @@ except ArchiveError:
             assert attempt(name,'shared')=='BLOCKED'
             assert attempt(name,'exclusive')=='BLOCKED'
         assert attempt(name,'exclusive')=='ACQUIRED'
+
+
+def test_128_exclusion_rules_preserved_in_snapshot(tmp_path):
+    run_probe(tmp_path,rule_count=128)
