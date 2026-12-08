@@ -55,6 +55,12 @@ def create_app():
     os.environ['GMAIL_ARCHIVE_CONFIG']=str(path)
     setup=create_setup_app(path,origin)
     dashboard=None
+    from starlette.responses import PlainTextResponse
+    from starlette.requests import Request
+    from .i18n import locale_context,tr
+    def localized(scope,message,status_code=200,**kwargs):
+        with locale_context(Request(scope)):
+            return PlainTextResponse(tr(message),status_code,**kwargs)
     async def app(scope,receive,send):
         nonlocal dashboard
         if scope['type']=='lifespan':
@@ -64,26 +70,21 @@ def create_app():
                 elif msg['type']=='lifespan.shutdown':
                     await send({'type':'lifespan.shutdown.complete'});return
         if scope['type']!='http':return
-        from starlette.responses import PlainTextResponse,RedirectResponse
-        from starlette.requests import Request
-        from .i18n import locale_context,tr
-        def localized(message,status_code=200,**kwargs):
-            with locale_context(Request(scope)):
-                return PlainTextResponse(tr(message),status_code,**kwargs)
+        from starlette.responses import RedirectResponse
         headers=dict(scope.get('headers',[]))
         hosts=[value.decode('latin1').lower() for key,value in scope.get('headers',[]) if key==b'host']
         if len(hosts)!=1:
-            return await localized('Invalid Host header',400)(scope,receive,send)
+            return await localized(scope,'Invalid Host header',400)(scope,receive,send)
         host=hosts[0]
         canonical=host==canonical_host
         if auto_lan:
             peer=scope.get('client')
             if not peer or not lan_address(peer[0]):
-                return await localized('Access restricted to a trusted local network',403)(scope,receive,send)
+                return await localized(scope,'Access restricted to a trusted local network',403)(scope,receive,send)
             if not lan_host(host,published_port):
-                return await localized('Use localhost or a private LAN IP address',400)(scope,receive,send)
+                return await localized(scope,'Use localhost or a private LAN IP address',400)(scope,receive,send)
         elif not canonical:
-            return await localized('Use the configured instance URL',400)(scope,receive,send)
+            return await localized(scope,'Use the configured instance URL',400)(scope,receive,send)
         # Do not let a LAN-IP request initiate OAuth with a localhost callback.
         # Both the bootstrap and OAuth cookies are host-bound.
         # Account paths carry the account identity, never a mutable session selection.
@@ -91,10 +92,10 @@ def create_app():
         if scope['path'].startswith('/a/'):
             match = re.fullmatch(r'/a/([0-9a-f]{32})(/.*)', scope['path'])
             if not match or not path.exists():
-                return await localized('Account non disponibile',404)(scope,receive,send)
+                return await localized(scope,'Account non disponibile',404)(scope,receive,send)
             account_id, logical = match.groups()
             if not (logical == '/' or logical == '/sync' or logical == '/settings' or logical == '/settings/oauth/start' or logical == '/settings/cleanup' or logical == '/exclusions' or logical == '/notifications/dismiss' or logical == '/messages' or logical.startswith('/messages/') or logical == '/labels' or logical.startswith('/labels/') or logical == '/runs' or logical.startswith('/runs/')):
-                return await localized('Pagina non disponibile',404)(scope,receive,send)
+                return await localized(scope,'Pagina non disponibile',404)(scope,receive,send)
             prefix = '/a/' + account_id
             scope = {**scope, 'path': logical, 'raw_path': logical.encode('utf-8'), 'gb_account_id': account_id}
         if not canonical and (scope['path'] in ('/setup/oauth/callback','/settings/oauth/start','/accounts/add') or
@@ -103,14 +104,14 @@ def create_app():
                 message=tr('Complete Google authorization using the configured OAuth URL: {url}').format(url=origin)
             return await PlainTextResponse(message,403)(scope,receive,send)
         if len(scope.get('query_string',b''))>8192 or len(scope['path'])>4096:
-            return await localized('Request target too large',414)(scope,receive,send)
+            return await localized(scope,'Request target too large',414)(scope,receive,send)
         if scope['method']=='POST':
             lengths=[value for key,value in scope.get('headers',[]) if key==b'content-length']
             if len(lengths)!=1 or not re.fullmatch(rb'[0-9]{1,6}',lengths[0]) or b'transfer-encoding' in headers:
-                return await localized('Invalid or missing request length',413)(scope,receive,send)
+                return await localized(scope,'Invalid or missing request length',413)(scope,receive,send)
             length=int(lengths[0])
             if length>262144:
-                return await localized('Request too large',413)(scope,receive,send)
+                return await localized(scope,'Request too large',413)(scope,receive,send)
             # Do not trust a declared length alone. Read a bounded body once;
             # reject before form parsing or any state mutation on mismatch.
             body=bytearray()
@@ -120,17 +121,17 @@ def create_app():
                     while True:
                         part=await original_receive()
                         if part['type']!='http.request':
-                            return await localized('Incomplete request',400)(scope,receive,send)
+                            return await localized(scope,'Incomplete request',400)(scope,receive,send)
                         chunk=part.get('body',b'')
                         if len(body)+len(chunk)>length:
-                            return await localized('Request length exceeded',413)(scope,receive,send)
+                            return await localized(scope,'Request length exceeded',413)(scope,receive,send)
                         body.extend(chunk)
                         if not part.get('more_body',False):
                             break
             except TimeoutError:
-                return await localized('Request body timed out',408)(scope,receive,send)
+                return await localized(scope,'Request body timed out',408)(scope,receive,send)
             if len(body)!=length:
-                return await localized('Incomplete request',400)(scope,receive,send)
+                return await localized(scope,'Incomplete request',400)(scope,receive,send)
             delivered=False
             async def receive():
                 nonlocal delivered
@@ -153,7 +154,7 @@ def create_app():
                 if cfg.storage is None:raise ArchiveError('Managed configuration required')
                 dashboard=importlib.import_module('gmail_archive.web').app
             except Exception:
-                return await localized('Invalid configuration; restore the state volume',503)(scope,receive,send)
+                return await localized(scope,'Invalid configuration; restore the state volume',503)(scope,receive,send)
         async def account_send(message):
             if prefix and message['type'] == 'http.response.start':
                 updated = []
@@ -176,7 +177,7 @@ def create_app():
                 with contextlib.ExitStack() as stack:
                     try:stack.enter_context(snapshot(path.parent.absolute()))
                     except ArchiveError:
-                        return await localized('Backup/restore in progress; retry later',409,headers={'Retry-After':'30','Cache-Control':'no-store'})(scope,receive,send)
+                        return await localized(scope,'Backup/restore in progress; retry later',409,headers={'Retry-After':'30','Cache-Control':'no-store'})(scope,receive,send)
                     return await app(scope,receive,send)
         return await app(scope,receive,send)
     return guarded

@@ -282,7 +282,8 @@ async def security_headers(request: Request, call_next):
         try:
             config_token = _cfg_context.set(account_config(INITIAL_CFG.config_source, request.scope.get('gb_account_id', '')))
         except (ArchiveError, OSError, ValueError, KeyError):
-            return HTMLResponse(tr('Account non disponibile. Controllare la configurazione.'), status_code=503, headers={'Cache-Control': 'no-store'})
+            with locale_context(request):
+                return HTMLResponse(tr('Account non disponibile. Controllare la configurazione.'), status_code=503, headers={'Cache-Control': 'no-store'})
     try:
         with locale_context(request):
             route=request.url.path

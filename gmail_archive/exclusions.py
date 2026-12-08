@@ -134,7 +134,7 @@ def matching_rules(rules,fields):
     if regex:
         try:
             result=subprocess.run([sys.executable,'-I','-c',_REGEX_PROGRAM],
-                                  input=json.dumps(regex),text=True,capture_output=True,timeout=1,check=True)
+                                  input=json.dumps(regex),text=True,capture_output=True,timeout=1,check=True,env={})
             indices=json.loads(result.stdout)
             allowed={r[0] for r in regex}
             if not isinstance(indices,list) or any(type(i) is not int or i not in allowed for i in indices):
@@ -234,7 +234,7 @@ def raw_fields(raw,*,body):
             if kind not in ('text/plain','text/html'):
                 continue
             value=part.get_content(errors='strict')
-            if not isinstance(value,str):
+            if not isinstance(value,str) or part.defects:
                 raise Incomplete('Exclusion evaluation incomplete')
             total+=len(value)
             if total>MAX_TEXT:

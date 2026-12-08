@@ -616,3 +616,18 @@ def test_uncatalogued_stale_history_reconciliation(tmp_path,monkeypatch,observat
             assert core.get_state(db,'history_id')=='1400'
             assert not core.health_data(db,cfg)['cleanup_ready']
         assert fake.calls_to_trash==0
+
+
+def test_unavailable_warning_clears_only_after_verified_acquisition(tmp_path,monkeypatch):
+    cfg=managed_config(tmp_path,monkeypatch)
+    fake=FakeGmail()
+    assert do_sync(cfg,api_override=fake)==0
+    with contextlib.closing(connection(cfg)) as db:
+        core.set_state(db,'sync_unavailable:'+fake.id,core.now())
+        db.commit()
+    fake.changes=lambda cursor:({fake.id},set(),'1200')
+    assert do_sync(cfg,api_override=fake)==0
+    with contextlib.closing(connection(cfg)) as db:
+        assert core.unavailable_count(db)==0
+        assert db.execute('SELECT state FROM runs ORDER BY id DESC LIMIT 1').fetchone()[0]=='SUCCESS'
+    assert Storage(cfg).verified(row_for(cfg,fake.id))

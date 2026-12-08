@@ -42,6 +42,12 @@ _DETAIL_PATTERNS = [
 ]
 
 
+# Single-value legacy diagnostics are matched only against reviewed catalog
+# templates. Never format message bodies or arbitrary untrusted strings.
+_VALUE_KEYS = tuple(k for k in CATALOG if k.count('{value}')==1 and '{' not in k.replace('{value}',''))
+_VALUE_PATTERNS = [(re.compile(re.escape(k).replace(r'\{value\}',r'(.{1,240})')),k) for k in _VALUE_KEYS]
+
+
 def tr_detail(text):
     if not isinstance(text,str) or not text:
         return text
@@ -55,6 +61,10 @@ def tr_detail(text):
                 if name in values:values[name]=tr(values[name])
             if 'mode' in values:values['mode']=tr({'FULL':'Completo','INCREMENTAL':'Incrementale'}[values['mode']])
             return tr(key).format(**values)
+    for pattern,key in _VALUE_PATTERNS:
+        match=pattern.fullmatch(text)
+        if match:
+            return tr(key).format(value=match[1])
     error=re.fullmatch(r'([A-Za-z][A-Za-z0-9_]*(?:Error|Exception|Missing)): (.+)',text,re.S)
     if error:
         return error[1]+': '+tr_detail(error[2])

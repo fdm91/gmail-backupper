@@ -5314,5 +5314,149 @@
     "it": "Autorizzazione Google non completata.",
     "es": "Autorización de Google no completada.",
     "fr": "Autorisation Google non terminée."
+  },
+  "Percorso non sicuro: {value}": {
+    "en": "Unsafe path: {value}",
+    "es": "Ruta insegura: {value}",
+    "fr": "Chemin non sûr : {value}",
+    "it": "Percorso non sicuro: {value}"
+  },
+  "Volume archivio non montato: {value}": {
+    "en": "Archive volume not mounted: {value}",
+    "es": "Volumen de archivo no montado: {value}",
+    "fr": "Volume d’archive non monté : {value}",
+    "it": "Volume archivio non montato: {value}"
+  },
+  "Etichetta Gmail non censita: {value}": {
+    "en": "Gmail label not catalogued: {value}",
+    "es": "Etiqueta Gmail no catalogada: {value}",
+    "fr": "Libellé Gmail non catalogué : {value}",
+    "it": "Etichetta Gmail non censita: {value}"
+  },
+  "Etichetta sconosciuta: {value}": {
+    "en": "Unknown label: {value}",
+    "es": "Etiqueta desconocida: {value}",
+    "fr": "Libellé inconnu : {value}",
+    "it": "Etichetta sconosciuta: {value}"
+  },
+  "Hardlink residui fuori dalle viste gestite: {value}": {
+    "en": "Remaining hard links outside managed views: {value}",
+    "es": "Enlaces físicos restantes fuera de vistas gestionadas: {value}",
+    "fr": "Liens physiques restants hors des vues gérées : {value}",
+    "it": "Hardlink residui fuori dalle viste gestite: {value}"
+  },
+  "Autenticazione OAuth non valida: {value}": {
+    "en": "Invalid OAuth authentication: {value}",
+    "es": "Autenticación OAuth no válida: {value}",
+    "fr": "Authentification OAuth invalide : {value}",
+    "it": "Autenticazione OAuth non valida: {value}"
+  },
+  "Errore trasporto Gmail: {value}": {
+    "en": "Gmail transport error: {value}",
+    "es": "Error de transporte Gmail: {value}",
+    "fr": "Erreur de transport Gmail : {value}",
+    "it": "Errore trasporto Gmail: {value}"
+  },
+  "Gmail INSERT returned HTTP {value}; no automatic retry": {
+    "en": "Gmail INSERT returned HTTP {value}; no automatic retry",
+    "es": "Gmail INSERT devolvió HTTP {value}; sin reintento automático",
+    "fr": "Gmail INSERT a renvoyé HTTP {value} ; aucune nouvelle tentative automatique",
+    "it": "Gmail INSERT ha restituito HTTP {value}; nessun tentativo automatico"
+  },
+  "Integrità locale non verificata: {value}": {
+    "en": "Local integrity not verified: {value}",
+    "es": "Integridad local no verificada: {value}",
+    "fr": "Intégrité locale non vérifiée : {value}",
+    "it": "Integrità locale non verificata: {value}"
+  },
+  "Symlink inatteso nel cleanup: {value}": {
+    "en": "Unexpected symbolic link during cleanup: {value}",
+    "es": "Enlace simbólico inesperado durante limpieza: {value}",
+    "fr": "Lien symbolique inattendu pendant le nettoyage : {value}",
+    "it": "Symlink inatteso nel cleanup: {value}"
+  },
+  "Oggetto EML assente ma metadata presente: {value}": {
+    "en": "EML object missing but metadata present: {value}",
+    "es": "Objeto EML ausente pero metadatos presentes: {value}",
+    "fr": "Objet EML absent mais métadonnées présentes : {value}",
+    "it": "Oggetto EML assente ma metadata presente: {value}"
+  },
+  "Integrità locale NON verificata per {value}: retention interrotta": {
+    "en": "Local integrity NOT verified for {value}: cleanup stopped",
+    "es": "Integridad local NO verificada para {value}: limpieza interrumpida",
+    "fr": "Intégrité locale NON vérifiée pour {value} : nettoyage interrompu",
+    "it": "Integrità locale NON verificata per {value}: retention interrotta"
+  },
+  "EML remoto cambiato, retention bloccata: {value}": {
+    "en": "Remote EML changed; cleanup blocked: {value}",
+    "es": "EML remoto cambió; limpieza bloqueada: {value}",
+    "fr": "EML distant modifié ; nettoyage bloqué : {value}",
+    "it": "EML remoto cambiato, retention bloccata: {value}"
+  },
+  "EML locale cambiato, retention bloccata: {value}": {
+    "en": "Local EML changed; cleanup blocked: {value}",
+    "es": "EML local cambió; limpieza bloqueada: {value}",
+    "fr": "EML local modifié ; nettoyage bloqué : {value}",
+    "it": "EML locale cambiato, retention bloccata: {value}"
+  },
+  "Gmail non conferma TRASH per {value}": {
+    "en": "Gmail does not confirm TRASH for {value}",
+    "es": "Gmail no confirma TRASH para {value}",
+    "fr": "Gmail ne confirme pas TRASH pour {value}",
+    "it": "Gmail non conferma TRASH per {value}"
+  },
+  "Audit concluso con {value} EML non validi": {
+    "en": "Audit completed with {value} invalid EML files",
+    "es": "Auditoría completada con {value} EML no válidos",
+    "fr": "Audit terminé avec {value} EML invalides",
+    "it": "Audit concluso con {value} EML non validi"
+  },
+  "Interrupted backup; completion not attested. Preserve the receipt and repository.": {
+    "en": "Interrupted backup; completion not attested. Preserve the receipt and repository.",
+    "es": "Copia interrumpida; finalización no acreditada. Conserva el recibo y repositorio.",
+    "fr": "Sauvegarde interrompue ; achèvement non attesté. Conservez le reçu et le dépôt.",
+    "it": "Backup interrotto; completamento non attestato. Conserva ricevuta e repository."
+  },
+  "Unsupported backup version or identity": {
+    "en": "Unsupported backup version or identity",
+    "es": "Versión o identidad de copia no admitida",
+    "fr": "Version ou identité de sauvegarde non prise en charge",
+    "it": "Versione o identità del backup non supportata"
+  },
+  "Gmail API non raggiungibile": {
+    "en": "Gmail API unreachable",
+    "es": "API de Gmail inaccesible",
+    "fr": "API Gmail inaccessible",
+    "it": "Gmail API non raggiungibile"
+  },
+  "Gmail HTTP {value}": {
+    "en": "Gmail HTTP {value}",
+    "es": "Gmail HTTP {value}",
+    "fr": "Gmail HTTP {value}",
+    "it": "Gmail HTTP {value}"
+  },
+  "Invalid exclusion rules": {
+    "en": "Invalid exclusion rules",
+    "es": "Reglas de exclusión no válidas",
+    "fr": "Règles d’exclusion invalides",
+    "it": "Regole di esclusione non valide"
+  },
+  "Invalid exclusion regular expression": {
+    "en": "Invalid exclusion regular expression",
+    "es": "Expresión regular de exclusión no válida",
+    "fr": "Expression régulière d’exclusion invalide",
+    "it": "Espressione regolare di esclusione non valida"
+  },
+  "Exclusion rules changed; reload the page": {
+    "en": "Exclusion rules changed; reload the page",
+    "es": "Las reglas cambiaron; recarga la página",
+    "fr": "Les règles ont changé ; rechargez la page",
+    "it": "Regole di esclusione cambiate; ricarica la pagina"
+  },
+  "Exclusion evaluation incomplete": {
+    "en": "Exclusion evaluation incomplete",
+    "es": "Evaluación de exclusión incompleta",
+    "fr": "Évaluation d’exclusion incomplète",
+    "it": "Valutazione esclusione incompleta"
   }
 }

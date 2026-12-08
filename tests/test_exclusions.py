@@ -85,3 +85,21 @@ def test_rule_edit_revision_rejects_stale(tmp_path,monkeypatch):
     x.save_rules(cfg,[rule()],expected_revision=old)
     with pytest.raises(ValueError):
         x.save_rules(cfg,[],expected_revision=old)
+
+
+def test_body_rule_and_cleanup_protection(tmp_path,monkeypatch):
+    import dataclasses
+    cfg=managed_config(tmp_path,monkeypatch)
+    first=FakeGmail(payload=b'From: sender@example.test\r\nSubject: sample\r\n\r\nAutomatic notification')
+    assert core.do_sync(cfg,api_override=first)==0
+    original=core.Storage(cfg).read_verified(row_for(cfg,first.id))
+    x.save_rules(cfg,[rule(field='body',pattern='automatic notification')])
+    armed=dataclasses.replace(cfg,cleanup_days=365)
+    assert core.do_sync(armed,api_override=first)==0
+    assert core.do_sync(armed,api_override=first)==0
+    assert first.calls_to_trash==0
+    assert core.Storage(cfg).read_verified(row_for(cfg,first.id))==original
+    second=FakeGmail(gmail_id='second9876',payload=first.raw)
+    second.changes=lambda cursor:({second.id},set(),'1300')
+    assert core.do_sync(cfg,api_override=second)==0
+    assert second.reads_raw==1 and row_for(cfg,second.id) is None
