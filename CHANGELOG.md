@@ -1,6 +1,14 @@
 # Changelog
 
-## 1.3.1 — development candidate, not released
+## 1.3.2 — development candidate, not released
+
+- Recover from persistent uncatalogued Gmail history references only after conservative remote reconciliation and confirmation that no archive object exists. Preserve a durable acquisition warning; keep automatic Gmail cleanup blocked while gaps remain (#43).
+- Manual stable compatible Docker Hub version check below Security, with bounded cached public HTTPS lookup; no automatic upgrade (#41).
+- Account-specific sender, subject and body exclusion rules with literal, wildcard and timeout-isolated regex matching, sample preview, full reassessment after changes, and unchanged existing archives (#42).
+- Mandatory LanguagePolicy.md, explicit four-language catalog entries, localization of historical run diagnostics and additional language regressions.
+- Retain schema-1 compatibility with 1.3.0/1.3.1. The release requires a fresh exact-image Trivy and distribution approval.
+
+## 1.3.1 — published release (historical development notes)
 
 - Explicitly accept compatible schema-1 snapshots from 1.3.0 and 1.3.1; reject unknown versions and schemas (#31). Real old-image fixture acceptance remains required.
 - Apply mandatory exact-image DR evidence and schema-2 review to 1.3.1; reject historical schema-1 policies for new releases (#38).

@@ -1,24 +1,19 @@
-# Gmail Backupper 1.3.1
+# Gmail Backupper 1.3.2 — draft
 
-> Development candidate — not approved for publication. Previous version-specific risk approvals do not authorize this release.
+Not published. The stable release is v1.3.1.
 
-## Changes in progress
+## Changes
 
-- Explicit schema-1 snapshot compatibility with 1.3.0; unknown formats and incompatible catalogs remain fail-closed (#31). Actual old-image recovery acceptance remains mandatory.
-- Extend the exact-candidate gate and required DR evidence to 1.3.1; no automatic transfer of risk exceptions (#38).
-- Canonical managed runtime lock namespace and read-only label view (#32, partial; crash-consistency work pending).
-- Explicit shared account defaults without inherited DR state (#34, partial).
-- Remove obsolete PST entry points and correct UI/documentation version wording (#39, partial).
-- Conservative Gmail presence attestation and positive-only uncertain INSERT reconciliation (#33, pending validation).
-- Backup destination write/readback probe and trusted receipt reconciliation without remote overwrite (#35, pending validation).
-- Durable archive mutation intents and conservative crash recovery (#32, pending validation).
-- Further corrections are tracked in #32–#39; this draft does not claim their completion.
+- #43: conservatively reconcile persistent uncatalogued Gmail message-read 404 references. Only record an acquisition gap if independent remote absence checks succeed and neither local archive object exists. Continue synchronization with warnings, retain the gap in the catalog, and block automatic Gmail cleanup while gaps remain. Preserve existing fail-closed handling for damaged/ambiguous expected copies.
+- #41: manual update check in the sidebar under Security; numeric stable compatible Docker Hub versions, cached bounded HTTPS requests, no automatic pulls or restarts.
+- #42: per-account acquisition exclusions on sender, subject and textual body, starts/ends/contains/equals/wildcard/regex, case sensitivity, editable rules and sample preview. Rules are OR-combined, state-backed and backed up. Rule changes require FULL reassessment; existing EML and protections are preserved. Body checks may retrieve RAW without persisting it. Incomplete evaluation never silently excludes mail.
+- Mandatory LanguagePolicy.md and explicit translations in English, Italian, Spanish and French; historical run detail localization and CI catalog/key checks.
+- Snapshot schema remains unchanged; versions 1.3.0 and 1.3.1 remain supported. Runtime wheel versions and hash lock are unchanged.
 
-## Upgrade and rollback
+## Upgrade
 
-Use the verified immutable image `docker.io/fdm91/gmail-backupper:1.3.1` for both services only after publication. Complete jobs, pause schedules, take consistent independent backups of state and every archive, and preserve stack, mounts and environment. Verify health, login/MFA, archived-message downloads, integrity, incremental synchronization, instance backup and independent disaster recovery before enabling schedules or cleanup. Keep cleanup disabled until the safety checks and recovery plan are validated. After any permanent cleanup protection exists, older images are not valid rollbacks. Preserve all protected EMLs and their matching current state, including any created after an earlier backup; never restore a stale state alone or remove volumes.
+After publication, use the verified 1.3.2 tag or digest for both app and worker. Finish active jobs, pause schedules, take a coherent independent state/archive backup, preserve mounts and settings, and verify health, login and an incremental synchronization. Keep Gmail cleanup disabled until the archive and recovery plan are verified. No in-place downgrade of protected state.
 
+## Release boundary
 
-## Release gate
-
-Require the exact candidate's fresh Trivy, locked dependency/runtime inventory and byte-level provenance review, all applicable corresponding sources and notices, and explicit version-specific approval. After protected merge, publish and verify the GitHub v1.3.1 release as Latest and matching distribution release before Docker Hub Overview or registry push. Verify the pushed exact immutable image and public pull before promoting latest. No production deployment is part of publication.
+This draft does not certify the image or any risk exceptions. Required: ordinary CI, exact isolated build, fresh Trivy/SBOM, corresponding source/notice and native inventory review, explicit candidate-specific approval, protected merge, v1.3.2 application and distribution releases, updated Docker Hub Overview and verified immutable registry push. Do not inherit previous approval.

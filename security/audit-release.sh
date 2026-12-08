@@ -5,7 +5,7 @@ set +x
 umask 077
 revision=${1:?Exact develop commit required}
 version=${2:?Release version required}
-case "$version" in 1.1.2|1.2.0|1.3.0|1.3.1) ;; *) echo 'Unsupported release version' >&2; exit 1 ;; esac
+case "$version" in 1.1.2|1.2.0|1.3.0|1.3.1|1.3.2) ;; *) echo 'Unsupported release version' >&2; exit 1 ;; esac
 mode=${3:-}
 [[ $# -le 3 && ( -z "$mode" || "$mode" == --collect-only ) ]] || { echo 'Usage: audit-release.sh REVISION VERSION [--collect-only]' >&2; exit 1; }
 [[ "$revision" =~ ^[a-f0-9]{40}$ && "$version" =~ ^[0-9]+\.[0-9]+\.[0-9]+$ ]] || { echo "Invalid revision or release version" >&2; exit 1; }
@@ -179,7 +179,7 @@ for service in app worker; do
   docker exec -i "$cid" python - < "$scratch/source/security/runtime_evidence.py" > "$report/$service-evidence.json"
 done
 docker exec "$app" dpkg-query -W -f='${Package} ${Version}\n' > "$report/debian-packages.txt"
-if [[ "$version" == 1.3.0 || "$version" == 1.3.1 ]]; then
+if [[ "$version" == 1.3.0 || "$version" == 1.3.1 || "$version" == 1.3.2 ]]; then
   docker run --rm --network none --read-only --cap-drop=ALL --security-opt=no-new-privileges:true \
     --tmpfs /tmp:mode=1777,size=512m --entrypoint python "$image" \
     -c 'import importlib.util,pathlib,subprocess; assert importlib.util.find_spec("pypff") is None; assert not pathlib.Path("/opt/gb-pst").exists(); assert not pathlib.Path("/usr/share/dotnet").exists(); pkgs=subprocess.check_output(["dpkg-query","-W","-f=${Package}\\n"],text=True).splitlines(); assert not any(n.startswith(("libpff","libbfio","libicu","dotnet","aspnetcore","python3-pypff")) for n in pkgs); print("PST_DEPENDENCIES_ABSENT")' | tee "$report/backup-probe.log"
