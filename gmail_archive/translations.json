@@ -3844,5 +3844,1475 @@
     "es": "Una cuenta pendiente reserva este destino",
     "fr": "Un compte en attente réserve cette destination",
     "it": "Un account in attesa riserva questa destinazione"
+  },
+  "Invalid Gmail history ID sets": {
+    "en": "Invalid Gmail history ID sets",
+    "it": "Insiemi di ID della cronologia Gmail non validi",
+    "es": "Conjuntos de ID del historial de Gmail no válidos",
+    "fr": "Ensembles d’ID d’historique Gmail invalides"
+  },
+  "Invalid Gmail cleanup age": {
+    "en": "Invalid Gmail cleanup age",
+    "it": "Età di pulizia Gmail non valida",
+    "es": "Antigüedad de limpieza de Gmail no válida",
+    "fr": "Ancienneté de nettoyage Gmail invalide"
+  },
+  "Restored account must remain paused until OAuth renewal": {
+    "en": "Restored account must remain paused until OAuth renewal",
+    "it": "L'account ripristinato deve restare sospeso fino al rinnovo OAuth",
+    "es": "La cuenta restaurada debe seguir pausada hasta renovar OAuth",
+    "fr": "Le compte restauré doit rester suspendu jusqu’au renouvellement OAuth"
+  },
+  "Invalid archive history retention": {
+    "en": "Invalid archive history retention",
+    "it": "Conservazione dello storico archivio non valida",
+    "es": "Retención del historial del archivo no válida",
+    "fr": "Durée de conservation de l’historique d’archive invalide"
+  },
+  "Invalid managed storage configuration": {
+    "en": "Invalid managed storage configuration",
+    "it": "Configurazione dello storage gestito non valida",
+    "es": "Configuración del almacenamiento gestionado no válida",
+    "fr": "Configuration du stockage géré invalide"
+  },
+  "Invalid archive identity": {
+    "en": "Invalid archive identity",
+    "it": "Identità dell'archivio non valida",
+    "es": "Identidad del archivo no válida",
+    "fr": "Identité d’archive invalide"
+  },
+  "Managed development builds do not permit Gmail retention": {
+    "en": "Managed development builds do not permit Gmail retention",
+    "it": "Le build di sviluppo gestite non consentono la retention Gmail",
+    "es": "Las compilaciones de desarrollo gestionadas no permiten la retención de Gmail",
+    "fr": "Les versions de développement gérées n’autorisent pas la rétention Gmail"
+  },
+  "Managed cleanup requires a managed account": {
+    "en": "Managed cleanup requires a managed account",
+    "it": "La pulizia gestita richiede un account gestito",
+    "es": "La limpieza gestionada requiere una cuenta gestionada",
+    "fr": "Le nettoyage géré nécessite un compte géré"
+  },
+  "Invalid Gmail inventory response": {
+    "en": "Invalid Gmail inventory response",
+    "it": "Risposta dell'inventario Gmail non valida",
+    "es": "Respuesta del inventario de Gmail no válida",
+    "fr": "Réponse d’inventaire Gmail invalide"
+  },
+  "Incomplete Gmail message inventory response": {
+    "en": "Incomplete Gmail message inventory response",
+    "it": "Risposta incompleta dell'inventario dei messaggi Gmail",
+    "es": "Respuesta incompleta del inventario de mensajes de Gmail",
+    "fr": "Réponse incomplète de l’inventaire des messages Gmail"
+  },
+  "Invalid Gmail inventory ID": {
+    "en": "Invalid Gmail inventory ID",
+    "it": "ID dell'inventario Gmail non valido",
+    "es": "ID del inventario de Gmail no válido",
+    "fr": "ID d’inventaire Gmail invalide"
+  },
+  "Invalid Gmail inventory page token": {
+    "en": "Invalid Gmail inventory page token",
+    "it": "Token di pagina dell'inventario Gmail non valido",
+    "es": "Token de página del inventario de Gmail no válido",
+    "fr": "Jeton de page d’inventaire Gmail invalide"
+  },
+  "Gmail repeated a message-list page token": {
+    "en": "Gmail repeated a message-list page token",
+    "it": "Gmail ha ripetuto un token di pagina dell'elenco messaggi",
+    "es": "Gmail repitió un token de página de la lista de mensajes",
+    "fr": "Gmail a répété un jeton de page de la liste de messages"
+  },
+  "Invalid Gmail history response": {
+    "en": "Invalid Gmail history response",
+    "it": "Risposta della cronologia Gmail non valida",
+    "es": "Respuesta del historial de Gmail no válida",
+    "fr": "Réponse d’historique Gmail invalide"
+  },
+  "Invalid Gmail history records": {
+    "en": "Invalid Gmail history records",
+    "it": "Record della cronologia Gmail non validi",
+    "es": "Registros del historial de Gmail no válidos",
+    "fr": "Enregistrements d’historique Gmail invalides"
+  },
+  "Invalid Gmail history record": {
+    "en": "Invalid Gmail history record",
+    "it": "Record della cronologia Gmail non valido",
+    "es": "Registro del historial de Gmail no válido",
+    "fr": "Enregistrement d’historique Gmail invalide"
+  },
+  "Invalid Gmail history entries": {
+    "en": "Invalid Gmail history entries",
+    "it": "Voci della cronologia Gmail non valide",
+    "es": "Entradas del historial de Gmail no válidas",
+    "fr": "Entrées d’historique Gmail invalides"
+  },
+  "Invalid Gmail history message ID": {
+    "en": "Invalid Gmail history message ID",
+    "it": "ID messaggio nella cronologia Gmail non valido",
+    "es": "ID de mensaje del historial de Gmail no válido",
+    "fr": "ID de message d’historique Gmail invalide"
+  },
+  "Invalid Gmail history page token": {
+    "en": "Invalid Gmail history page token",
+    "it": "Token di pagina della cronologia Gmail non valido",
+    "es": "Token de página del historial de Gmail no válido",
+    "fr": "Jeton de page d’historique Gmail invalide"
+  },
+  "Gmail repeated a history page token": {
+    "en": "Gmail repeated a history page token",
+    "it": "Gmail ha ripetuto un token di pagina della cronologia",
+    "es": "Gmail repitió un token de página del historial",
+    "fr": "Gmail a répété un jeton de page de l’historique"
+  },
+  "Gmail INSERT returned no valid ID": {
+    "en": "Gmail INSERT returned no valid ID",
+    "it": "Gmail INSERT non ha restituito un ID valido",
+    "es": "Gmail INSERT no devolvió un ID válido",
+    "fr": "Gmail INSERT n’a pas renvoyé d’ID valide"
+  },
+  "Gmail INSERT outcome unknown; manual reconciliation required": {
+    "en": "Gmail INSERT outcome unknown; manual reconciliation required",
+    "it": "Esito Gmail INSERT sconosciuto; serve riconciliazione manuale",
+    "es": "Resultado de Gmail INSERT desconocido; se requiere reconciliación manual",
+    "fr": "Résultat Gmail INSERT inconnu ; rapprochement manuel requis"
+  },
+  "Invalid Gmail restore identity": {
+    "en": "Invalid Gmail restore identity",
+    "it": "Identità di ripristino Gmail non valida",
+    "es": "Identidad de restauración de Gmail no válida",
+    "fr": "Identité de restauration Gmail invalide"
+  },
+  "Gmail returned a different message ID": {
+    "en": "Gmail returned a different message ID",
+    "it": "Gmail ha restituito un ID messaggio diverso",
+    "es": "Gmail devolvió un ID de mensaje distinto",
+    "fr": "Gmail a renvoyé un ID de message différent"
+  },
+  "Gmail OAuth account mismatch": {
+    "en": "Gmail OAuth account mismatch",
+    "it": "Account OAuth Gmail non corrispondente",
+    "es": "La cuenta OAuth de Gmail no coincide",
+    "fr": "Compte OAuth Gmail non correspondant"
+  },
+  "Gmail presence inventory exceeded its budget": {
+    "en": "Gmail presence inventory exceeded its budget",
+    "it": "L'inventario di presenza Gmail ha superato i limiti",
+    "es": "El inventario de presencia de Gmail superó sus límites",
+    "fr": "L’inventaire de présence Gmail a dépassé ses limites"
+  },
+  "Gmail presence changed during inventory": {
+    "en": "Gmail presence changed during inventory",
+    "it": "La presenza su Gmail è cambiata durante l'inventario",
+    "es": "La presencia en Gmail cambió durante el inventario",
+    "fr": "La présence sur Gmail a changé pendant l’inventaire"
+  },
+  "Gmail returned a different RAW message ID": {
+    "en": "Gmail returned a different RAW message ID",
+    "it": "Gmail ha restituito un ID RAW diverso",
+    "es": "Gmail devolvió un ID RAW distinto",
+    "fr": "Gmail a renvoyé un ID RAW différent"
+  },
+  "Archive save identity changed": {
+    "en": "Archive save identity changed",
+    "it": "Identità di salvataggio archivio cambiata",
+    "es": "Cambió la identidad de guardado del archivo",
+    "fr": "L’identité d’enregistrement de l’archive a changé"
+  },
+  "Previous INSERT outcome unknown; manual reconciliation required": {
+    "en": "Previous INSERT outcome unknown; manual reconciliation required",
+    "it": "Esito del precedente INSERT sconosciuto; serve riconciliazione manuale",
+    "es": "Resultado del INSERT anterior desconocido; se requiere reconciliación manual",
+    "fr": "Résultat de l’INSERT précédent inconnu ; rapprochement manuel requis"
+  },
+  "Gmail absence not established; restore blocked": {
+    "en": "Gmail absence not established; restore blocked",
+    "it": "Assenza su Gmail non accertata; ripristino bloccato",
+    "es": "Ausencia en Gmail no confirmada; restauración bloqueada",
+    "fr": "Absence sur Gmail non établie ; restauration bloquée"
+  },
+  "Gmail INSERT returned an unexpected ID; manual reconciliation required": {
+    "en": "Gmail INSERT returned an unexpected ID; manual reconciliation required",
+    "it": "Gmail INSERT ha restituito un ID inatteso; serve riconciliazione manuale",
+    "es": "Gmail INSERT devolvió un ID inesperado; se requiere reconciliación manual",
+    "fr": "Gmail INSERT a renvoyé un ID inattendu ; rapprochement manuel requis"
+  },
+  "Gmail returned a different restored ID": {
+    "en": "Gmail returned a different restored ID",
+    "it": "Gmail ha restituito un ID di ripristino diverso",
+    "es": "Gmail devolvió un ID restaurado distinto",
+    "fr": "Gmail a renvoyé un ID restauré différent"
+  },
+  "Invalid managed restore reconciliation identity": {
+    "en": "Invalid managed restore reconciliation identity",
+    "it": "Identità di riconciliazione del ripristino gestito non valida",
+    "es": "Identidad de reconciliación de restauración gestionada no válida",
+    "fr": "Identité de rapprochement de restauration gérée invalide"
+  },
+  "No uncertain restore to reconcile": {
+    "en": "No uncertain restore to reconcile",
+    "it": "Nessun ripristino incerto da riconciliare",
+    "es": "No hay restauración incierta que reconciliar",
+    "fr": "Aucune restauration incertaine à rapprocher"
+  },
+  "Verified local source required": {
+    "en": "Verified local source required",
+    "it": "Serve una sorgente locale verificata",
+    "es": "Se requiere una fuente local verificada",
+    "fr": "Une source locale vérifiée est requise"
+  },
+  "Gmail ID already associated with a restore": {
+    "en": "Gmail ID already associated with a restore",
+    "it": "ID Gmail già associato a un ripristino",
+    "es": "ID de Gmail ya asociado a una restauración",
+    "fr": "ID Gmail déjà associé à une restauration"
+  },
+  "Remote EML does not match the verified source": {
+    "en": "Remote EML does not match the verified source",
+    "it": "L'EML remoto non corrisponde alla sorgente verificata",
+    "es": "El EML remoto no coincide con la fuente verificada",
+    "fr": "L’EML distant ne correspond pas à la source vérifiée"
+  },
+  "Legacy retention cannot be enabled on managed accounts": {
+    "en": "Legacy retention cannot be enabled on managed accounts",
+    "it": "La retention legacy non può essere attivata sugli account gestiti",
+    "es": "La retención heredada no se puede activar en cuentas gestionadas",
+    "fr": "La rétention historique ne peut pas être activée sur les comptes gérés"
+  },
+  "GB_PORT must be a port number from 1 to 65535": {
+    "en": "GB_PORT must be a port number from 1 to 65535",
+    "it": "GB_PORT deve essere un numero di porta da 1 a 65535",
+    "es": "GB_PORT debe ser un puerto entre 1 y 65535",
+    "fr": "GB_PORT doit être un numéro de port de 1 à 65535"
+  },
+  "Invalid GB_PUBLIC_URL port": {
+    "en": "Invalid GB_PUBLIC_URL port",
+    "it": "Porta GB_PUBLIC_URL non valida",
+    "es": "Puerto de GB_PUBLIC_URL no válido",
+    "fr": "Port GB_PUBLIC_URL invalide"
+  },
+  "GB_PUBLIC_URL must be an HTTPS origin or HTTP loopback origin": {
+    "en": "GB_PUBLIC_URL must be an HTTPS origin or HTTP loopback origin",
+    "it": "GB_PUBLIC_URL deve essere un'origine HTTPS o HTTP loopback",
+    "es": "GB_PUBLIC_URL debe ser un origen HTTPS o HTTP de bucle local",
+    "fr": "GB_PUBLIC_URL doit être une origine HTTPS ou HTTP de boucle locale"
+  },
+  "Invalid private state file": {
+    "en": "Invalid private state file",
+    "it": "File di stato privato non valido",
+    "es": "Archivo de estado privado no válido",
+    "fr": "Fichier d’état privé invalide"
+  },
+  "Google OAuth token exchange failed": {
+    "en": "Google OAuth token exchange failed",
+    "it": "Scambio token Google OAuth fallito",
+    "es": "Falló el intercambio de token Google OAuth",
+    "fr": "Échec de l’échange de jeton Google OAuth"
+  },
+  "Legacy configuration is not managed by the wizard": {
+    "en": "Legacy configuration is not managed by the wizard",
+    "it": "La configurazione legacy non è gestita dalla procedura guidata",
+    "es": "La configuración heredada no se gestiona mediante el asistente",
+    "fr": "La configuration historique n’est pas gérée par l’assistant"
+  },
+  "State directory is a symlink": {
+    "en": "State directory is a symlink",
+    "it": "La directory di stato è un link simbolico",
+    "es": "El directorio de estado es un enlace simbólico",
+    "fr": "Le répertoire d’état est un lien symbolique"
+  },
+  "Fresh-instance confirmation required": {
+    "en": "Fresh-instance confirmation required",
+    "it": "Serve conferma di nuova istanza",
+    "es": "Se requiere confirmar que la instancia es nueva",
+    "fr": "Confirmation de nouvelle instance requise"
+  },
+  "Password confirmation differs": {
+    "en": "Password confirmation differs",
+    "it": "La conferma della password non coincide",
+    "es": "La confirmación de contraseña no coincide",
+    "fr": "La confirmation du mot de passe ne correspond pas"
+  },
+  "OAuth consent not granted": {
+    "en": "OAuth consent not granted",
+    "it": "Consenso OAuth non concesso",
+    "es": "Consentimiento OAuth no concedido",
+    "fr": "Consentement OAuth non accordé"
+  },
+  "OAuth not complete": {
+    "en": "OAuth not complete",
+    "it": "OAuth non completato",
+    "es": "OAuth no completado",
+    "fr": "OAuth non terminé"
+  },
+  "Invalid accounts directory": {
+    "en": "Invalid accounts directory",
+    "it": "Directory degli account non valida",
+    "es": "Directorio de cuentas no válido",
+    "fr": "Répertoire des comptes invalide"
+  },
+  "Invalid pending account configuration": {
+    "en": "Invalid pending account configuration",
+    "it": "Configurazione account in attesa non valida",
+    "es": "Configuración de cuenta pendiente no válida",
+    "fr": "Configuration de compte en attente invalide"
+  },
+  "Invalid pending archive identity": {
+    "en": "Invalid pending archive identity",
+    "it": "Identità archivio in attesa non valida",
+    "es": "Identidad del archivo pendiente no válida",
+    "fr": "Identité d’archive en attente invalide"
+  },
+  "Pending account identity changed; restart authorization": {
+    "en": "Pending account identity changed; restart authorization",
+    "it": "Identità account in attesa cambiata; riavvia l'autorizzazione",
+    "es": "Cambió la identidad de la cuenta pendiente; reinicia la autorización",
+    "fr": "L’identité du compte en attente a changé ; relancez l’autorisation"
+  },
+  "Invalid private OAuth state": {
+    "en": "Invalid private OAuth state",
+    "it": "Stato OAuth privato non valido",
+    "es": "Estado OAuth privado no válido",
+    "fr": "État OAuth privé invalide"
+  },
+  "Invalid OAuth Web client credentials": {
+    "en": "Invalid OAuth Web client credentials",
+    "it": "Credenziali client OAuth Web non valide",
+    "es": "Credenciales del cliente OAuth web no válidas",
+    "fr": "Identifiants client OAuth Web invalides"
+  },
+  "Invalid managed OAuth state paths": {
+    "en": "Invalid managed OAuth state paths",
+    "it": "Percorsi stato OAuth gestito non validi",
+    "es": "Rutas de estado OAuth gestionado no válidas",
+    "fr": "Chemins d’état OAuth géré invalides"
+  },
+  "Invalid OAuth renewal mode": {
+    "en": "Invalid OAuth renewal mode",
+    "it": "Modalità rinnovo OAuth non valida",
+    "es": "Modo de renovación OAuth no válido",
+    "fr": "Mode de renouvellement OAuth invalide"
+  },
+  "Unexpected OAuth replacement credentials": {
+    "en": "Unexpected OAuth replacement credentials",
+    "it": "Credenziali OAuth sostitutive inattese",
+    "es": "Credenciales OAuth de sustitución inesperadas",
+    "fr": "Identifiants OAuth de remplacement inattendus"
+  },
+  "Google did not return a matching offline credential": {
+    "en": "Google did not return a matching offline credential",
+    "it": "Google non ha restituito credenziali offline corrispondenti",
+    "es": "Google no devolvió credenciales sin conexión coincidentes",
+    "fr": "Google n’a pas renvoyé d’identifiants hors connexion correspondants"
+  },
+  "OAuth generation collision": {
+    "en": "OAuth generation collision",
+    "it": "Collisione della generazione OAuth",
+    "es": "Colisión de generación OAuth",
+    "fr": "Collision de génération OAuth"
+  },
+  "Staged OAuth credential readback failed": {
+    "en": "Staged OAuth credential readback failed",
+    "it": "Rilettura delle credenziali OAuth preparate fallita",
+    "es": "Falló la relectura de credenciales OAuth preparadas",
+    "fr": "Échec de la relecture des identifiants OAuth préparés"
+  },
+  "OAuth configuration readback failed": {
+    "en": "OAuth configuration readback failed",
+    "it": "Rilettura configurazione OAuth fallita",
+    "es": "Falló la relectura de la configuración OAuth",
+    "fr": "Échec de la relecture de configuration OAuth"
+  },
+  "Google authorization was not completed": {
+    "en": "Google authorization was not completed",
+    "it": "Autorizzazione Google non completata",
+    "es": "No se completó la autorización de Google",
+    "fr": "Autorisation Google non terminée"
+  },
+  "Wait for the running operation": {
+    "en": "Wait for the running operation",
+    "it": "Attendi l'operazione in corso",
+    "es": "Espera a que termine la operación en curso",
+    "fr": "Attendez la fin de l’opération en cours"
+  },
+  "Archive object is not a regular file": {
+    "en": "Archive object is not a regular file",
+    "it": "L'oggetto archivio non è un file regolare",
+    "es": "El objeto de archivo no es un archivo regular",
+    "fr": "L’objet d’archive n’est pas un fichier ordinaire"
+  },
+  "Nested SFTP job scope": {
+    "en": "Nested SFTP job scope",
+    "it": "Ambito job SFTP annidato",
+    "es": "Ámbito de tarea SFTP anidado",
+    "fr": "Contexte de tâche SFTP imbriqué"
+  },
+  "SFTP directory or symlink is unsafe": {
+    "en": "SFTP directory or symlink is unsafe",
+    "it": "Directory o link simbolico SFTP non sicuro",
+    "es": "Directorio o enlace simbólico SFTP inseguro",
+    "fr": "Répertoire ou lien symbolique SFTP non sûr"
+  },
+  "SFTP object is not a regular file": {
+    "en": "SFTP object is not a regular file",
+    "it": "L'oggetto SFTP non è un file regolare",
+    "es": "El objeto SFTP no es un archivo regular",
+    "fr": "L’objet SFTP n’est pas un fichier ordinaire"
+  },
+  "S3 operation refused or failed": {
+    "en": "S3 operation refused or failed",
+    "it": "Operazione S3 rifiutata o fallita",
+    "es": "Operación S3 rechazada o fallida",
+    "fr": "Opération S3 refusée ou échouée"
+  },
+  "Invalid Gmail ID": {
+    "en": "Invalid Gmail ID",
+    "it": "ID Gmail non valido",
+    "es": "ID de Gmail no válido",
+    "fr": "ID Gmail invalide"
+  },
+  "Invalid archive metadata": {
+    "en": "Invalid archive metadata",
+    "it": "Metadati archivio non validi",
+    "es": "Metadatos de archivo no válidos",
+    "fr": "Métadonnées d’archive invalides"
+  },
+  "Unknown Gmail label": {
+    "en": "Unknown Gmail label",
+    "it": "Etichetta Gmail sconosciuta",
+    "es": "Etiqueta de Gmail desconocida",
+    "fr": "Libellé Gmail inconnu"
+  },
+  "Invalid EML size": {
+    "en": "Invalid EML size",
+    "it": "Dimensione EML non valida",
+    "es": "Tamaño EML no válido",
+    "fr": "Taille EML invalide"
+  },
+  "Existing EML differs; preserved for manual recovery": {
+    "en": "Existing EML differs; preserved for manual recovery",
+    "it": "EML esistente differente; conservato per recupero manuale",
+    "es": "El EML existente difiere; se conserva para recuperación manual",
+    "fr": "L’EML existant diffère ; conservé pour récupération manuelle"
+  },
+  "Archive EML readback failed": {
+    "en": "Archive EML readback failed",
+    "it": "Rilettura EML archivio fallita",
+    "es": "Falló la relectura del EML archivado",
+    "fr": "Échec de la relecture de l’EML archivé"
+  },
+  "Archive final verification failed": {
+    "en": "Archive final verification failed",
+    "it": "Verifica finale archivio fallita",
+    "es": "Falló la verificación final del archivo",
+    "fr": "Échec de la vérification finale de l’archive"
+  },
+  "Archive deletion incomplete": {
+    "en": "Archive deletion incomplete",
+    "it": "Eliminazione archivio incompleta",
+    "es": "Eliminación del archivo incompleta",
+    "fr": "Suppression de l’archive incomplète"
+  },
+  "Interrupted archive operation requires reconciliation": {
+    "en": "Interrupted archive operation requires reconciliation",
+    "it": "Operazione archivio interrotta: serve riconciliazione",
+    "es": "La operación de archivo interrumpida requiere reconciliación",
+    "fr": "L’opération d’archive interrompue nécessite un rapprochement"
+  },
+  "Invalid archive catalog intent": {
+    "en": "Invalid archive catalog intent",
+    "it": "Intento catalogo archivio non valido",
+    "es": "Intención de catálogo de archivo no válida",
+    "fr": "Intention de catalogue d’archive invalide"
+  },
+  "Archive intent requires a clean SQLite transaction": {
+    "en": "Archive intent requires a clean SQLite transaction",
+    "it": "L'intento archivio richiede una transazione SQLite pulita",
+    "es": "La intención de archivo requiere una transacción SQLite limpia",
+    "fr": "L’intention d’archive nécessite une transaction SQLite propre"
+  },
+  "Invalid archive operation identity": {
+    "en": "Invalid archive operation identity",
+    "it": "Identità operazione archivio non valida",
+    "es": "Identidad de operación de archivo no válida",
+    "fr": "Identité d’opération d’archive invalide"
+  },
+  "Invalid archive catalog patch": {
+    "en": "Invalid archive catalog patch",
+    "it": "Patch catalogo archivio non valida",
+    "es": "Parche del catálogo de archivo no válido",
+    "fr": "Correctif de catalogue d’archive invalide"
+  },
+  "Invalid archive intent mode": {
+    "en": "Invalid archive intent mode",
+    "it": "Modalità intento archivio non valida",
+    "es": "Modo de intención de archivo no válido",
+    "fr": "Mode d’intention d’archive invalide"
+  },
+  "Verified unprotected copy required before deletion": {
+    "en": "Verified unprotected copy required before deletion",
+    "it": "Serve una copia verificata non protetta prima dell'eliminazione",
+    "es": "Se requiere una copia verificada no protegida antes de eliminar",
+    "fr": "Une copie vérifiée non protégée est requise avant suppression"
+  },
+  "Explicit deletion tombstone required": {
+    "en": "Explicit deletion tombstone required",
+    "it": "Serve un marcatore esplicito di eliminazione",
+    "es": "Se requiere un marcador explícito de eliminación",
+    "fr": "Un marqueur explicite de suppression est requis"
+  },
+  "Invalid intended metadata": {
+    "en": "Invalid intended metadata",
+    "it": "Metadati previsti non validi",
+    "es": "Metadatos previstos no válidos",
+    "fr": "Métadonnées prévues invalides"
+  },
+  "Archive intent metadata does not match catalog": {
+    "en": "Archive intent metadata does not match catalog",
+    "it": "I metadati dell'intento archivio non coincidono con il catalogo",
+    "es": "Los metadatos de intención no coinciden con el catálogo",
+    "fr": "Les métadonnées d’intention ne correspondent pas au catalogue"
+  },
+  "Verified EML required for relabel": {
+    "en": "Verified EML required for relabel",
+    "it": "Serve un EML verificato per modificare le etichette",
+    "es": "Se requiere EML verificado para cambiar las etiquetas",
+    "fr": "Un EML vérifié est requis pour modifier les libellés"
+  },
+  "Existing metadata differs; preserved for manual recovery": {
+    "en": "Existing metadata differs; preserved for manual recovery",
+    "it": "Metadati esistenti differenti; conservati per recupero manuale",
+    "es": "Los metadatos existentes difieren; conservados para recuperación manual",
+    "fr": "Les métadonnées existantes diffèrent ; conservées pour récupération manuelle"
+  },
+  "Managed archive mutation requires a durable intent": {
+    "en": "Managed archive mutation requires a durable intent",
+    "it": "Una modifica dell'archivio gestito richiede un intento persistente",
+    "es": "Una mutación del archivo gestionado requiere una intención duradera",
+    "fr": "Une mutation de l’archive gérée nécessite une intention durable"
+  },
+  "Invalid archive intent identity": {
+    "en": "Invalid archive intent identity",
+    "it": "Identità intento archivio non valida",
+    "es": "Identidad de intención de archivo no válida",
+    "fr": "Identité d’intention d’archive invalide"
+  },
+  "Invalid deletion intent": {
+    "en": "Invalid deletion intent",
+    "it": "Intento di eliminazione non valido",
+    "es": "Intención de eliminación no válida",
+    "fr": "Intention de suppression invalide"
+  },
+  "Protected or missing deletion target": {
+    "en": "Protected or missing deletion target",
+    "it": "Destinazione eliminazione protetta o assente",
+    "es": "Destino de eliminación protegido o ausente",
+    "fr": "Cible de suppression protégée ou absente"
+  },
+  "Invalid archive intent patch": {
+    "en": "Invalid archive intent patch",
+    "it": "Patch dell'intento archivio non valida",
+    "es": "Parche de intención de archivo no válido",
+    "fr": "Correctif d’intention d’archive invalide"
+  },
+  "Archive catalog changed since intent; manual recovery required": {
+    "en": "Archive catalog changed since intent; manual recovery required",
+    "it": "Il catalogo è cambiato dopo l'intento; serve recupero manuale",
+    "es": "El catálogo cambió después de la intención; se requiere recuperación manual",
+    "fr": "Le catalogue a changé depuis l’intention ; récupération manuelle requise"
+  },
+  "Partial or ambiguous archive deletion; manual recovery required": {
+    "en": "Partial or ambiguous archive deletion; manual recovery required",
+    "it": "Eliminazione archivio parziale o ambigua; serve recupero manuale",
+    "es": "Eliminación parcial o ambigua; se requiere recuperación manual",
+    "fr": "Suppression partielle ou ambiguë ; récupération manuelle requise"
+  },
+  "Archive intent metadata readback failed": {
+    "en": "Archive intent metadata readback failed",
+    "it": "Rilettura metadati dell'intento archivio fallita",
+    "es": "Falló la relectura de metadatos de intención",
+    "fr": "Échec de la relecture des métadonnées d’intention"
+  },
+  "Archive operation not safely reconcilable; preserve evidence": {
+    "en": "Archive operation not safely reconcilable; preserve evidence",
+    "it": "Operazione archivio non riconciliabile in sicurezza; conserva le evidenze",
+    "es": "Operación de archivo no reconciliable de forma segura; conserva las evidencias",
+    "fr": "Opération d’archive non rapprochable en sécurité ; conservez les preuves"
+  },
+  "Local backup warning not acknowledged": {
+    "en": "Local backup warning not acknowledged",
+    "it": "Avviso sul backup locale non confermato",
+    "es": "Aviso de copia local no confirmado",
+    "fr": "Avertissement de sauvegarde locale non confirmé"
+  },
+  "Invalid backup schedule": {
+    "en": "Invalid backup schedule",
+    "it": "Pianificazione backup non valida",
+    "es": "Programación de copia no válida",
+    "fr": "Planification de sauvegarde invalide"
+  },
+  "Invalid backup repository key": {
+    "en": "Invalid backup repository key",
+    "it": "Chiave repository backup non valida",
+    "es": "Clave del repositorio de copias no válida",
+    "fr": "Clé du dépôt de sauvegarde invalide"
+  },
+  "Backup object exceeds declared size": {
+    "en": "Backup object exceeds declared size",
+    "it": "L'oggetto backup supera la dimensione dichiarata",
+    "es": "El objeto de copia supera el tamaño declarado",
+    "fr": "L’objet de sauvegarde dépasse la taille déclarée"
+  },
+  "Backup object size or SHA-256 mismatch": {
+    "en": "Backup object size or SHA-256 mismatch",
+    "it": "Dimensione o SHA-256 dell'oggetto backup non corrispondente",
+    "es": "El tamaño o SHA-256 del objeto de copia no coincide",
+    "fr": "La taille ou le SHA-256 de l’objet de sauvegarde ne correspond pas"
+  },
+  "Invalid backup file record": {
+    "en": "Invalid backup file record",
+    "it": "Record file backup non valido",
+    "es": "Registro de archivo de copia no válido",
+    "fr": "Enregistrement de fichier de sauvegarde invalide"
+  },
+  "Backup destination write/readback probe failed": {
+    "en": "Backup destination write/readback probe failed",
+    "it": "Prova di scrittura/rilettura della destinazione backup fallita",
+    "es": "Falló la prueba de escritura/relectura del destino de copia",
+    "fr": "Échec du test d’écriture/relecture de la destination de sauvegarde"
+  },
+  "Not a Gmail Backupper backup repository": {
+    "en": "Not a Gmail Backupper backup repository",
+    "it": "Non è un repository di backup Gmail Backupper",
+    "es": "No es un repositorio de copias de Gmail Backupper",
+    "fr": "Ce n’est pas un dépôt de sauvegarde Gmail Backupper"
+  },
+  "Backup metadata readback failed": {
+    "en": "Backup metadata readback failed",
+    "it": "Rilettura metadati backup fallita",
+    "es": "Falló la relectura de metadatos de copia",
+    "fr": "Échec de la relecture des métadonnées de sauvegarde"
+  },
+  "Backup object is not a regular file": {
+    "en": "Backup object is not a regular file",
+    "it": "L'oggetto backup non è un file regolare",
+    "es": "El objeto de copia no es un archivo regular",
+    "fr": "L’objet de sauvegarde n’est pas un fichier ordinaire"
+  },
+  "Unsupported backup transport": {
+    "en": "Unsupported backup transport",
+    "it": "Trasporto backup non supportato",
+    "es": "Transporte de copia no admitido",
+    "fr": "Transport de sauvegarde non pris en charge"
+  },
+  "Insufficient backup/restore staging space": {
+    "en": "Insufficient backup/restore staging space",
+    "it": "Spazio di staging insufficiente per backup/ripristino",
+    "es": "Espacio temporal insuficiente para copia/restauración",
+    "fr": "Espace temporaire insuffisant pour sauvegarde/restauration"
+  },
+  "Invalid backup account identity": {
+    "en": "Invalid backup account identity",
+    "it": "Identità account backup non valida",
+    "es": "Identidad de cuenta de copia no válida",
+    "fr": "Identité de compte de sauvegarde invalide"
+  },
+  "Invalid catalog message ID": {
+    "en": "Invalid catalog message ID",
+    "it": "ID messaggio catalogo non valido",
+    "es": "ID de mensaje del catálogo no válido",
+    "fr": "ID de message du catalogue invalide"
+  },
+  "Catalog database is missing or unsafe": {
+    "en": "Catalog database is missing or unsafe",
+    "it": "Database catalogo assente o non sicuro",
+    "es": "Base de datos del catálogo ausente o insegura",
+    "fr": "Base du catalogue absente ou non sûre"
+  },
+  "SQLite integrity check failed": {
+    "en": "SQLite integrity check failed",
+    "it": "Verifica integrità SQLite fallita",
+    "es": "Falló la comprobación de integridad SQLite",
+    "fr": "Échec du contrôle d’intégrité SQLite"
+  },
+  "Backup and archive destinations must be separate, non-overlapping prefixes": {
+    "en": "Backup and archive destinations must be separate, non-overlapping prefixes",
+    "it": "Destinazioni backup e archivio devono essere separate e non sovrapposte",
+    "es": "Los destinos de copia y archivo deben ser prefijos separados sin solapamiento",
+    "fr": "Les destinations de sauvegarde et d’archive doivent être distinctes et sans chevauchement"
+  },
+  "Local backup and archive paths overlap": {
+    "en": "Local backup and archive paths overlap",
+    "it": "I percorsi locali di backup e archivio si sovrappongono",
+    "es": "Las rutas locales de copia y archivo se solapan",
+    "fr": "Les chemins locaux de sauvegarde et d’archive se chevauchent"
+  },
+  "Backup and archive mount aliases overlap": {
+    "en": "Backup and archive mount aliases overlap",
+    "it": "Gli alias dei mount backup e archivio si sovrappongono",
+    "es": "Los alias de montaje de copia y archivo se solapan",
+    "fr": "Les alias de montage de sauvegarde et d’archive se chevauchent"
+  },
+  "Only managed accounts support portable instance backup": {
+    "en": "Only managed accounts support portable instance backup",
+    "it": "Solo gli account gestiti supportano il backup portabile dell'istanza",
+    "es": "Solo las cuentas gestionadas admiten copia portable de instancia",
+    "fr": "Seuls les comptes gérés prennent en charge la sauvegarde portable d’instance"
+  },
+  "Managed database must be in its own instance directory": {
+    "en": "Managed database must be in its own instance directory",
+    "it": "Il database gestito deve trovarsi nella propria directory istanza",
+    "es": "La base gestionada debe estar en su propio directorio de instancia",
+    "fr": "La base gérée doit se trouver dans son propre répertoire d’instance"
+  },
+  "Unsupported account count": {
+    "en": "Unsupported account count",
+    "it": "Numero di account non supportato",
+    "es": "Número de cuentas no admitido",
+    "fr": "Nombre de comptes non pris en charge"
+  },
+  "Duplicate account/archive identity": {
+    "en": "Duplicate account/archive identity",
+    "it": "Identità account/archivio duplicata",
+    "es": "Identidad de cuenta/archivo duplicada",
+    "fr": "Identité de compte/archive dupliquée"
+  },
+  "Invalid EML or metadata size": {
+    "en": "Invalid EML or metadata size",
+    "it": "Dimensione EML o metadati non valida",
+    "es": "Tamaño de EML o metadatos no válido",
+    "fr": "Taille EML ou métadonnées invalide"
+  },
+  "Invalid backup ID": {
+    "en": "Invalid backup ID",
+    "it": "ID backup non valido",
+    "es": "ID de copia no válido",
+    "fr": "ID de sauvegarde invalide"
+  },
+  "Backup ID already has a local receipt": {
+    "en": "Backup ID already has a local receipt",
+    "it": "L'ID backup ha già una ricevuta locale",
+    "es": "El ID de copia ya tiene un recibo local",
+    "fr": "L’ID de sauvegarde a déjà un reçu local"
+  },
+  "Invalid ZIP part limit": {
+    "en": "Invalid ZIP part limit",
+    "it": "Limite parte ZIP non valido",
+    "es": "Límite de parte ZIP no válido",
+    "fr": "Limite de partie ZIP invalide"
+  },
+  "Account configuration is too large": {
+    "en": "Account configuration is too large",
+    "it": "Configurazione account troppo grande",
+    "es": "Configuración de cuenta demasiado grande",
+    "fr": "Configuration du compte trop volumineuse"
+  },
+  "Combined catalog exceeds the current 4 GiB instance ZIP limit": {
+    "en": "Combined catalog exceeds the current 4 GiB instance ZIP limit",
+    "it": "Il catalogo complessivo supera il limite ZIP istanza di 4 GiB",
+    "es": "El catálogo combinado supera el límite ZIP de instancia de 4 GiB",
+    "fr": "Le catalogue combiné dépasse la limite ZIP d’instance de 4 GiB"
+  },
+  "Catalogued EML exceeds backup limit": {
+    "en": "Catalogued EML exceeds backup limit",
+    "it": "L'EML catalogato supera il limite del backup",
+    "es": "El EML catalogado supera el límite de copia",
+    "fr": "L’EML catalogué dépasse la limite de sauvegarde"
+  },
+  "Backup has too many ZIP parts": {
+    "en": "Backup has too many ZIP parts",
+    "it": "Il backup ha troppe parti ZIP",
+    "es": "La copia tiene demasiadas partes ZIP",
+    "fr": "La sauvegarde contient trop de parties ZIP"
+  },
+  "Backup manifest exceeds limit": {
+    "en": "Backup manifest exceeds limit",
+    "it": "Il manifest backup supera il limite",
+    "es": "El manifiesto de copia supera el límite",
+    "fr": "Le manifeste de sauvegarde dépasse la limite"
+  },
+  "An independently retained manifest SHA-256 is required": {
+    "en": "An independently retained manifest SHA-256 is required",
+    "it": "Serve lo SHA-256 del manifest conservato separatamente",
+    "es": "Se requiere el SHA-256 del manifiesto conservado de forma independiente",
+    "fr": "Le SHA-256 du manifeste conservé séparément est requis"
+  },
+  "Duplicate or missing primary account": {
+    "en": "Duplicate or missing primary account",
+    "it": "Account primario duplicato o assente",
+    "es": "Cuenta primaria duplicada o ausente",
+    "fr": "Compte principal dupliqué ou absent"
+  },
+  "Unexpected backup file order or name": {
+    "en": "Unexpected backup file order or name",
+    "it": "Ordine o nome file backup inatteso",
+    "es": "Orden o nombre de archivo de copia inesperado",
+    "fr": "Ordre ou nom de fichier de sauvegarde inattendu"
+  },
+  "Missing message ZIPs": {
+    "en": "Missing message ZIPs",
+    "it": "ZIP dei messaggi mancanti",
+    "es": "Faltan los ZIP de mensajes",
+    "fr": "ZIP de messages manquants"
+  },
+  "Backup receipt inventory mismatch": {
+    "en": "Backup receipt inventory mismatch",
+    "it": "Inventario della ricevuta backup non corrispondente",
+    "es": "El inventario del recibo de copia no coincide",
+    "fr": "L’inventaire du reçu de sauvegarde ne correspond pas"
+  },
+  "Too many ZIP members": {
+    "en": "Too many ZIP members",
+    "it": "Troppi elementi nello ZIP",
+    "es": "Demasiados elementos en el ZIP",
+    "fr": "Trop d’éléments dans le ZIP"
+  },
+  "Uncompressed ZIP exceeds format limits": {
+    "en": "Uncompressed ZIP exceeds format limits",
+    "it": "Lo ZIP decompresso supera i limiti del formato",
+    "es": "El ZIP descomprimido supera los límites del formato",
+    "fr": "Le ZIP décompressé dépasse les limites du format"
+  },
+  "ZIP member exceeds limit": {
+    "en": "ZIP member exceeds limit",
+    "it": "Un elemento ZIP supera il limite",
+    "es": "Un elemento ZIP supera el límite",
+    "fr": "Un élément ZIP dépasse la limite"
+  },
+  "Incomplete ZIP member": {
+    "en": "Incomplete ZIP member",
+    "it": "Elemento ZIP incompleto",
+    "es": "Elemento ZIP incompleto",
+    "fr": "Élément ZIP incomplet"
+  },
+  "Invalid SQLite member size": {
+    "en": "Invalid SQLite member size",
+    "it": "Dimensione elemento SQLite non valida",
+    "es": "Tamaño del elemento SQLite no válido",
+    "fr": "Taille de l’élément SQLite invalide"
+  },
+  "Incomplete SQLite member": {
+    "en": "Incomplete SQLite member",
+    "it": "Elemento SQLite incompleto",
+    "es": "Elemento SQLite incompleto",
+    "fr": "Élément SQLite incomplet"
+  },
+  "Unexpected SQLite view/virtual table": {
+    "en": "Unexpected SQLite view/virtual table",
+    "it": "Vista o tabella virtuale SQLite inattesa",
+    "es": "Vista o tabla virtual SQLite inesperada",
+    "fr": "Vue ou table virtuelle SQLite inattendue"
+  },
+  "Backup catalog schema does not match this release": {
+    "en": "Backup catalog schema does not match this release",
+    "it": "Lo schema catalogo backup non corrisponde a questa release",
+    "es": "El esquema del catálogo de copia no coincide con esta versión",
+    "fr": "Le schéma du catalogue de sauvegarde ne correspond pas à cette version"
+  },
+  "Unexpected catalog table name": {
+    "en": "Unexpected catalog table name",
+    "it": "Nome tabella catalogo inatteso",
+    "es": "Nombre de tabla de catálogo inesperado",
+    "fr": "Nom de table de catalogue inattendu"
+  },
+  "Unexpected catalog columns": {
+    "en": "Unexpected catalog columns",
+    "it": "Colonne catalogo inattese",
+    "es": "Columnas de catálogo inesperadas",
+    "fr": "Colonnes de catalogue inattendues"
+  },
+  "Invalid catalog column": {
+    "en": "Invalid catalog column",
+    "it": "Colonna catalogo non valida",
+    "es": "Columna del catálogo no válida",
+    "fr": "Colonne du catalogue invalide"
+  },
+  "Invalid catalog sequence": {
+    "en": "Invalid catalog sequence",
+    "it": "Sequenza catalogo non valida",
+    "es": "Secuencia del catálogo no válida",
+    "fr": "Séquence du catalogue invalide"
+  },
+  "Invalid portable configuration fields": {
+    "en": "Invalid portable configuration fields",
+    "it": "Campi configurazione portabile non validi",
+    "es": "Campos de configuración portable no válidos",
+    "fr": "Champs de configuration portable invalides"
+  },
+  "Unexpected ZIP member path": {
+    "en": "Unexpected ZIP member path",
+    "it": "Percorso elemento ZIP inatteso",
+    "es": "Ruta de elemento ZIP inesperada",
+    "fr": "Chemin d’élément ZIP inattendu"
+  },
+  "Invalid message member": {
+    "en": "Invalid message member",
+    "it": "Elemento messaggio non valido",
+    "es": "Elemento de mensaje no válido",
+    "fr": "Élément de message invalide"
+  },
+  "Duplicate message member": {
+    "en": "Duplicate message member",
+    "it": "Elemento messaggio duplicato",
+    "es": "Elemento de mensaje duplicado",
+    "fr": "Élément de message dupliqué"
+  },
+  "Empty message ZIP": {
+    "en": "Empty message ZIP",
+    "it": "ZIP messaggi vuoto",
+    "es": "ZIP de mensajes vacío",
+    "fr": "ZIP de messages vide"
+  },
+  "Missing EML or metadata member": {
+    "en": "Missing EML or metadata member",
+    "it": "Elemento EML o metadati mancante",
+    "es": "Falta elemento EML o metadatos",
+    "fr": "Élément EML ou métadonnées manquant"
+  },
+  "Unexpected or deleted message in ZIP": {
+    "en": "Unexpected or deleted message in ZIP",
+    "it": "Messaggio inatteso o eliminato nello ZIP",
+    "es": "Mensaje inesperado o eliminado en el ZIP",
+    "fr": "Message inattendu ou supprimé dans le ZIP"
+  },
+  "Duplicate message across ZIP parts": {
+    "en": "Duplicate message across ZIP parts",
+    "it": "Messaggio duplicato tra parti ZIP",
+    "es": "Mensaje duplicado entre partes ZIP",
+    "fr": "Message dupliqué entre parties ZIP"
+  },
+  "Backup message inventory is incomplete": {
+    "en": "Backup message inventory is incomplete",
+    "it": "Inventario messaggi backup incompleto",
+    "es": "Inventario de mensajes de copia incompleto",
+    "fr": "Inventaire des messages de sauvegarde incomplet"
+  },
+  "Use a fresh managed state volume": {
+    "en": "Use a fresh managed state volume",
+    "it": "Usa un nuovo volume di stato gestito",
+    "es": "Usa un volumen de estado gestionado nuevo",
+    "fr": "Utilisez un nouveau volume d’état géré"
+  },
+  "Restore requires a fresh empty instance; never overwrite existing state": {
+    "en": "Restore requires a fresh empty instance; never overwrite existing state",
+    "it": "Il ripristino richiede un'istanza nuova e vuota; non sovrascrivere lo stato esistente",
+    "es": "La restauración requiere una instancia nueva vacía; no sobrescribas el estado existente",
+    "fr": "La restauration nécessite une nouvelle instance vide ; n’écrasez pas l’état existant"
+  },
+  "Choose a fresh destination for every account": {
+    "en": "Choose a fresh destination for every account",
+    "it": "Scegli una nuova destinazione per ogni account",
+    "es": "Elige un destino nuevo para cada cuenta",
+    "fr": "Choisissez une nouvelle destination pour chaque compte"
+  },
+  "Unexpected instance ZIP inventory": {
+    "en": "Unexpected instance ZIP inventory",
+    "it": "Inventario ZIP istanza inatteso",
+    "es": "Inventario ZIP de instancia inesperado",
+    "fr": "Inventaire ZIP d’instance inattendu"
+  },
+  "Duplicate archive or email identity": {
+    "en": "Duplicate archive or email identity",
+    "it": "Identità archivio o email duplicata",
+    "es": "Identidad de archivo o correo duplicada",
+    "fr": "Identité d’archive ou de courriel dupliquée"
+  },
+  "Restore storage must be empty; choose a fresh path/prefix": {
+    "en": "Restore storage must be empty; choose a fresh path/prefix",
+    "it": "Lo storage di ripristino deve essere vuoto; scegli un nuovo percorso/prefisso",
+    "es": "El almacenamiento de restauración debe estar vacío; elige una ruta/prefijo nuevo",
+    "fr": "Le stockage de restauration doit être vide ; choisissez un nouveau chemin/préfixe"
+  },
+  "Archive marker readback failed": {
+    "en": "Archive marker readback failed",
+    "it": "Rilettura marker archivio fallita",
+    "es": "Falló la relectura del marcador de archivo",
+    "fr": "Échec de la relecture du marqueur d’archive"
+  },
+  "Restore coverage mismatch": {
+    "en": "Restore coverage mismatch",
+    "it": "Copertura del ripristino non corrispondente",
+    "es": "La cobertura de restauración no coincide",
+    "fr": "La couverture de restauration ne correspond pas"
+  },
+  "Restored archive identity changed": {
+    "en": "Restored archive identity changed",
+    "it": "Identità archivio ripristinato cambiata",
+    "es": "Cambió la identidad del archivo restaurado",
+    "fr": "L’identité d’archive restaurée a changé"
+  },
+  "State publication conflict": {
+    "en": "State publication conflict",
+    "it": "Conflitto nella pubblicazione dello stato",
+    "es": "Conflicto de publicación del estado",
+    "fr": "Conflit de publication de l’état"
+  },
+  "Primary configuration already exists": {
+    "en": "Primary configuration already exists",
+    "it": "Configurazione primaria già esistente",
+    "es": "La configuración primaria ya existe",
+    "fr": "La configuration principale existe déjà"
+  },
+  "Use a private 0600 JSON file": {
+    "en": "Use a private 0600 JSON file",
+    "it": "Usa un file JSON privato con permessi 0600",
+    "es": "Usa un archivo JSON privado con permisos 0600",
+    "fr": "Utilisez un fichier JSON privé avec permissions 0600"
+  },
+  "Configuration file too large": {
+    "en": "Configuration file too large",
+    "it": "File configurazione troppo grande",
+    "es": "Archivo de configuración demasiado grande",
+    "fr": "Fichier de configuration trop volumineux"
+  },
+  "Managed archive required": {
+    "en": "Managed archive required",
+    "it": "Serve un archivio gestito",
+    "es": "Se requiere un archivo gestionado",
+    "fr": "Une archive gérée est requise"
+  },
+  "Another operation is queued or running": {
+    "en": "Another operation is queued or running",
+    "it": "Un'altra operazione è in coda o in corso",
+    "es": "Otra operación está en cola o en curso",
+    "fr": "Une autre opération est en attente ou en cours"
+  },
+  "Archive integrity check failed before label deletion": {
+    "en": "Archive integrity check failed before label deletion",
+    "it": "Verifica integrità archivio fallita prima dell'eliminazione etichetta",
+    "es": "Falló la comprobación de integridad antes de eliminar la etiqueta",
+    "fr": "Échec du contrôle d’intégrité avant suppression du libellé"
+  },
+  "Invalid managed cleanup configuration": {
+    "en": "Invalid managed cleanup configuration",
+    "it": "Configurazione pulizia gestita non valida",
+    "es": "Configuración de limpieza gestionada no válida",
+    "fr": "Configuration de nettoyage géré invalide"
+  },
+  "Explicit cleanup consent and valid limits required": {
+    "en": "Explicit cleanup consent and valid limits required",
+    "it": "Servono consenso esplicito alla pulizia e limiti validi",
+    "es": "Se requieren consentimiento explícito de limpieza y límites válidos",
+    "fr": "Consentement explicite au nettoyage et limites valides requis"
+  },
+  "Reauthorize restored Google account first": {
+    "en": "Reauthorize restored Google account first",
+    "it": "Autorizza nuovamente prima l'account Google ripristinato",
+    "es": "Vuelve a autorizar primero la cuenta Google restaurada",
+    "fr": "Réautorisez d’abord le compte Google restauré"
+  },
+  "Account changed": {
+    "en": "Account changed",
+    "it": "Account cambiato",
+    "es": "La cuenta ha cambiado",
+    "fr": "Le compte a changé"
+  },
+  "Indirizzo account non valido": {
+    "en": "Invalid account address",
+    "it": "Indirizzo account non valido",
+    "es": "Dirección de cuenta no válida",
+    "fr": "Adresse de compte invalide"
+  },
+  "Retenzione ammessa: 2 anni; max_trash_per_run 1..2000": {
+    "en": "Allowed retention: two years; max_trash_per_run 1..2000",
+    "it": "Retenzione ammessa: 2 anni; max_trash_per_run 1..2000",
+    "es": "Retención permitida: dos años; max_trash_per_run 1..2000",
+    "fr": "Rétention autorisée : deux ans ; max_trash_per_run 1..2000"
+  },
+  "run_at deve essere HH:MM": {
+    "en": "run_at must be HH:MM",
+    "it": "run_at deve essere HH:MM",
+    "es": "run_at debe ser HH:MM",
+    "fr": "run_at doit être HH:MM"
+  },
+  "La GUI deve ascoltare soltanto su loopback (proxy HTTPS o tunnel SSH)": {
+    "en": "The GUI must listen only on loopback (HTTPS proxy or SSH tunnel)",
+    "it": "La GUI deve ascoltare soltanto su loopback (proxy HTTPS o tunnel SSH)",
+    "es": "La GUI debe escuchar solo en bucle local (proxy HTTPS o túnel SSH)",
+    "fr": "L’interface doit écouter uniquement en boucle locale (proxy HTTPS ou tunnel SSH)"
+  },
+  "SQLite deve essere su disco locale, non su storage remoto": {
+    "en": "SQLite must be on local disk, not remote storage",
+    "it": "SQLite deve essere su disco locale, non su storage remoto",
+    "es": "SQLite debe estar en disco local, no en almacenamiento remoto",
+    "fr": "SQLite doit être sur disque local, pas sur stockage distant"
+  },
+  "Tentativo di scrittura fuori dall archivio": {
+    "en": "Attempt to write outside the archive",
+    "it": "Tentativo di scrittura fuori dall archivio",
+    "es": "Intento de escritura fuera del archivo",
+    "fr": "Tentative d’écriture hors de l’archive"
+  },
+  "Archivio assente o symlink": {
+    "en": "Archive missing or symbolic link",
+    "it": "Archivio assente o symlink",
+    "es": "Archivo ausente o enlace simbólico",
+    "fr": "Archive absente ou lien symbolique"
+  },
+  "Symlink non ammesso nel percorso archivio": {
+    "en": "Symbolic link not allowed in archive path",
+    "it": "Symlink non ammesso nel percorso archivio",
+    "es": "Enlace simbólico no permitido en la ruta de archivo",
+    "fr": "Lien symbolique interdit dans le chemin d’archive"
+  },
+  "Componente archivio non directory": {
+    "en": "Archive path component is not a directory",
+    "it": "Componente archivio non directory",
+    "es": "Componente de ruta de archivo no es un directorio",
+    "fr": "Un composant du chemin d’archive n’est pas un répertoire"
+  },
+  "Il contenuto archiviato non è un file regolare": {
+    "en": "Archived content is not a regular file",
+    "it": "Il contenuto archiviato non è un file regolare",
+    "es": "El contenido archivado no es un archivo regular",
+    "fr": "Le contenu archivé n’est pas un fichier ordinaire"
+  },
+  "Copia protetta dalla pulizia Gmail: modifica o eliminazione vietata": {
+    "en": "Gmail cleanup-protected copy: modification or deletion prohibited",
+    "it": "Copia protetta dalla pulizia Gmail: modifica o eliminazione vietata",
+    "es": "Copia protegida por limpieza Gmail: modificación o eliminación prohibida",
+    "fr": "Copie protégée par le nettoyage Gmail : modification ou suppression interdite"
+  },
+  "Sentinel del volume archivio assente o diversa": {
+    "en": "Archive volume sentinel missing or different",
+    "it": "Sentinel del volume archivio assente o diversa",
+    "es": "Marcador del volumen de archivo ausente o distinto",
+    "fr": "Marqueur du volume d’archive absent ou différent"
+  },
+  "Archivio non leggibile": {
+    "en": "Archive unreadable",
+    "it": "Archivio non leggibile",
+    "es": "Archivo no legible",
+    "fr": "Archive illisible"
+  },
+  "Archivio non scrivibile": {
+    "en": "Archive not writable",
+    "it": "Archivio non scrivibile",
+    "es": "Archivo no escribible",
+    "fr": "Archive non accessible en écriture"
+  },
+  "Gmail ID non valido": {
+    "en": "Invalid Gmail ID",
+    "it": "Gmail ID non valido",
+    "es": "ID de Gmail no válido",
+    "fr": "ID Gmail invalide"
+  },
+  "Symlink inatteso nell archivio": {
+    "en": "Unexpected symbolic link in archive",
+    "it": "Symlink inatteso nell archivio",
+    "es": "Enlace simbólico inesperado en el archivo",
+    "fr": "Lien symbolique inattendu dans l’archive"
+  },
+  "EML cambiato durante la lettura": {
+    "en": "EML changed during read",
+    "it": "EML cambiato durante la lettura",
+    "es": "El EML cambió durante la lectura",
+    "fr": "L’EML a changé pendant la lecture"
+  },
+  "Checksum SHA-256 differente dopo lettura di ritorno dal NAS": {
+    "en": "SHA-256 checksum differs after NAS readback",
+    "it": "Checksum SHA-256 differente dopo lettura di ritorno dal NAS",
+    "es": "El SHA-256 difiere tras la relectura del NAS",
+    "fr": "Le SHA-256 diffère après relecture du NAS"
+  },
+  "Symlink non ammesso nelle viste etichetta": {
+    "en": "Symbolic link not allowed in label views",
+    "it": "Symlink non ammesso nelle viste etichetta",
+    "es": "Enlace simbólico no permitido en vistas de etiquetas",
+    "fr": "Lien symbolique interdit dans les vues de libellés"
+  },
+  "Link temporaneo preesistente": {
+    "en": "Pre-existing temporary link",
+    "it": "Link temporaneo preesistente",
+    "es": "Enlace temporal preexistente",
+    "fr": "Lien temporaire préexistant"
+  },
+  "All-mail è un symlink: stop": {
+    "en": "All-mail is a symbolic link: stopping",
+    "it": "All-mail è un symlink: stop",
+    "es": "All-mail es un enlace simbólico: parada",
+    "fr": "All-mail est un lien symbolique : arrêt"
+  },
+  "Verifica finale oggetto/metadati/hardlink fallita": {
+    "en": "Final object/metadata/hard-link verification failed",
+    "it": "Verifica finale oggetto/metadati/hardlink fallita",
+    "es": "Falló la verificación final de objeto/metadatos/enlaces físicos",
+    "fr": "Échec du contrôle final objet/métadonnées/liens physiques"
+  },
+  "Copia locale corrotta: serve un nuovo fetch RAW": {
+    "en": "Local copy corrupted: a new RAW fetch is required",
+    "it": "Copia locale corrotta: serve un nuovo fetch RAW",
+    "es": "Copia local corrupta: se requiere una nueva descarga RAW",
+    "fr": "Copie locale corrompue : une nouvelle récupération RAW est requise"
+  },
+  "Symlink nelle etichette": {
+    "en": "Symbolic link in labels",
+    "it": "Symlink nelle etichette",
+    "es": "Enlace simbólico en etiquetas",
+    "fr": "Lien symbolique dans les libellés"
+  },
+  "Collisione vista etichetta": {
+    "en": "Label view collision",
+    "it": "Collisione vista etichetta",
+    "es": "Colisión de vista de etiqueta",
+    "fr": "Collision de vue de libellé"
+  },
+  "Integrità locale non verificata: cancellazione bloccata": {
+    "en": "Local integrity not verified: deletion blocked",
+    "it": "Integrità locale non verificata: cancellazione bloccata",
+    "es": "Integridad local no verificada: eliminación bloqueada",
+    "fr": "Intégrité locale non vérifiée : suppression bloquée"
+  },
+  "Oggetto EML non regolare": {
+    "en": "EML object is not a regular file",
+    "it": "Oggetto EML non regolare",
+    "es": "El objeto EML no es un archivo regular",
+    "fr": "L’objet EML n’est pas un fichier ordinaire"
+  },
+  "Vista archivio non valida o symlink": {
+    "en": "Invalid archive view or symbolic link",
+    "it": "Vista archivio non valida o symlink",
+    "es": "Vista de archivo no válida o enlace simbólico",
+    "fr": "Vue d’archive invalide ou lien symbolique"
+  },
+  "Hardlink non gestiti: cancellazione bloccata": {
+    "en": "Unmanaged hard links: deletion blocked",
+    "it": "Hardlink non gestiti: cancellazione bloccata",
+    "es": "Enlaces físicos no gestionados: eliminación bloqueada",
+    "fr": "Liens physiques non gérés : suppression bloquée"
+  },
+  "Radice viste etichetta non valida": {
+    "en": "Invalid label view root",
+    "it": "Radice viste etichetta non valida",
+    "es": "Raíz de vistas de etiquetas no válida",
+    "fr": "Racine des vues de libellés invalide"
+  },
+  "Librerie Google OAuth non installate": {
+    "en": "Google OAuth libraries not installed",
+    "it": "Librerie Google OAuth non installate",
+    "es": "Bibliotecas Google OAuth no instaladas",
+    "fr": "Bibliothèques Google OAuth non installées"
+  },
+  "Token OAuth assente": {
+    "en": "OAuth token missing",
+    "it": "Token OAuth assente",
+    "es": "Falta el token OAuth",
+    "fr": "Jeton OAuth manquant"
+  },
+  "ID Gmail non valido": {
+    "en": "Invalid Gmail ID",
+    "it": "ID Gmail non valido",
+    "es": "ID de Gmail no válido",
+    "fr": "ID Gmail invalide"
+  },
+  "EML locale non valido o superiore a 150 MB": {
+    "en": "Local EML invalid or larger than 150 MB",
+    "it": "EML locale non valido o superiore a 150 MB",
+    "es": "EML local no válido o mayor de 150 MB",
+    "fr": "EML local invalide ou supérieur à 150 MB"
+  },
+  "Payload RAW Gmail assente": {
+    "en": "Gmail RAW payload missing",
+    "it": "Payload RAW Gmail assente",
+    "es": "Falta el contenido RAW de Gmail",
+    "fr": "Contenu RAW Gmail manquant"
+  },
+  "EML base64url non valido": {
+    "en": "Invalid base64url EML",
+    "it": "EML base64url non valido",
+    "es": "EML base64url no válido",
+    "fr": "EML base64url invalide"
+  },
+  "internalDate Gmail non valida": {
+    "en": "Invalid Gmail internalDate",
+    "it": "internalDate Gmail non valida",
+    "es": "internalDate de Gmail no válida",
+    "fr": "internalDate Gmail invalide"
+  },
+  "Sync o audit in corso: modifica etichette bloccata": {
+    "en": "Sync or audit running: label change blocked",
+    "it": "Sync o audit in corso: modifica etichette bloccata",
+    "es": "Sincronización o auditoría en curso: cambio de etiquetas bloqueado",
+    "fr": "Synchronisation ou audit en cours : modification des libellés bloquée"
+  },
+  "Etichetta Gmail non presente nel catalogo": {
+    "en": "Gmail label missing from catalog",
+    "it": "Etichetta Gmail non presente nel catalogo",
+    "es": "Etiqueta de Gmail ausente del catálogo",
+    "fr": "Libellé Gmail absent du catalogue"
+  },
+  "Sync o audit in corso: cancellazione locale bloccata": {
+    "en": "Sync or audit running: local deletion blocked",
+    "it": "Sync o audit in corso: cancellazione locale bloccata",
+    "es": "Sincronización o auditoría en curso: eliminación local bloqueada",
+    "fr": "Synchronisation ou audit en cours : suppression locale bloquée"
+  },
+  "Messaggio non presente nel catalogo locale": {
+    "en": "Message not in the local catalog",
+    "it": "Messaggio non presente nel catalogo locale",
+    "es": "Mensaje ausente del catálogo local",
+    "fr": "Message absent du catalogue local"
+  },
+  "Batch locale non valido: selezionare da 1 a 100 messaggi": {
+    "en": "Invalid local batch: select 1 to 100 messages",
+    "it": "Batch locale non valido: selezionare da 1 a 100 messaggi",
+    "es": "Lote local no válido: selecciona de 1 a 100 mensajes",
+    "fr": "Lot local invalide : sélectionnez de 1 à 100 messages"
+  },
+  "Sync o audit in corso: cancellazione batch bloccata": {
+    "en": "Sync or audit running: batch deletion blocked",
+    "it": "Sync o audit in corso: cancellazione batch bloccata",
+    "es": "Sincronización o auditoría en curso: eliminación por lotes bloqueada",
+    "fr": "Synchronisation ou audit en cours : suppression par lot bloquée"
+  },
+  "Uno o più messaggi non sono presenti nel catalogo locale": {
+    "en": "One or more messages are missing from the local catalog",
+    "it": "Uno o più messaggi non sono presenti nel catalogo locale",
+    "es": "Uno o más mensajes faltan en el catálogo local",
+    "fr": "Un ou plusieurs messages sont absents du catalogue local"
+  },
+  "Il batch contiene messaggi non archiviati localmente": {
+    "en": "The batch contains messages not archived locally",
+    "it": "Il batch contiene messaggi non archiviati localmente",
+    "es": "El lote contiene mensajes no archivados localmente",
+    "fr": "Le lot contient des messages non archivés localement"
+  },
+  "Il batch contiene copie protette dalla pulizia Gmail": {
+    "en": "The batch contains Gmail cleanup-protected copies",
+    "it": "Il batch contiene copie protette dalla pulizia Gmail",
+    "es": "El lote contiene copias protegidas por limpieza Gmail",
+    "fr": "Le lot contient des copies protégées par le nettoyage Gmail"
+  },
+  "ID etichetta non valido": {
+    "en": "Invalid label ID",
+    "it": "ID etichetta non valido",
+    "es": "ID de etiqueta no válido",
+    "fr": "ID de libellé invalide"
+  },
+  "Sync o audit in corso: cleanup etichetta bloccato": {
+    "en": "Sync or audit running: label cleanup blocked",
+    "it": "Sync o audit in corso: cleanup etichetta bloccato",
+    "es": "Sincronización o auditoría en curso: limpieza de etiqueta bloqueada",
+    "fr": "Synchronisation ou audit en cours : nettoyage du libellé bloqué"
+  },
+  "Sync o audit in corso: ripristino locale bloccato": {
+    "en": "Sync or audit running: local restore blocked",
+    "it": "Sync o audit in corso: ripristino locale bloccato",
+    "es": "Sincronización o auditoría en curso: restauración local bloqueada",
+    "fr": "Synchronisation ou audit en cours : restauration locale bloquée"
+  },
+  "Sync o audit in corso: ripristino Gmail bloccato": {
+    "en": "Sync or audit running: Gmail restore blocked",
+    "it": "Sync o audit in corso: ripristino Gmail bloccato",
+    "es": "Sincronización o auditoría en curso: restauración Gmail bloqueada",
+    "fr": "Synchronisation ou audit en cours : restauration Gmail bloquée"
+  },
+  "Copia EML locale non disponibile per il ripristino": {
+    "en": "Local EML copy unavailable for restoration",
+    "it": "Copia EML locale non disponibile per il ripristino",
+    "es": "Copia EML local no disponible para restaurar",
+    "fr": "Copie EML locale indisponible pour restauration"
+  },
+  "L'account OAuth non corrisponde all'account configurato": {
+    "en": "The OAuth account does not match the configured account",
+    "it": "L'account OAuth non corrisponde all'account configurato",
+    "es": "La cuenta OAuth no coincide con la configurada",
+    "fr": "Le compte OAuth ne correspond pas au compte configuré"
+  },
+  "Ripristino non consentito: il messaggio è ancora presente su Gmail": {
+    "en": "Restore not allowed: the message is still in Gmail",
+    "it": "Ripristino non consentito: il messaggio è ancora presente su Gmail",
+    "es": "Restauración no permitida: el mensaje sigue en Gmail",
+    "fr": "Restauration interdite : le message est encore sur Gmail"
+  },
+  "Retention configurata ma gate fisico non autorizzato": {
+    "en": "Retention configured but physical gate not authorized",
+    "it": "Retention configurata ma gate fisico non autorizzato",
+    "es": "Retención configurada pero autorización física ausente",
+    "fr": "Rétention configurée mais autorisation physique absente"
+  },
+  "Ultimo inventario completo oltre 8 giorni: retention bloccata": {
+    "en": "Last full inventory older than eight days: cleanup blocked",
+    "it": "Ultimo inventario completo oltre 8 giorni: retention bloccata",
+    "es": "Último inventario completo de hace más de ocho días: limpieza bloqueada",
+    "fr": "Dernier inventaire complet datant de plus de huit jours : nettoyage bloqué"
+  },
+  "Un altro job Gmail è già in esecuzione": {
+    "en": "Another Gmail job is already running",
+    "it": "Un altro job Gmail è già in esecuzione",
+    "es": "Ya hay otra tarea de Gmail en curso",
+    "fr": "Une autre tâche Gmail est déjà en cours"
+  },
+  "L'account OAuth NON corrisponde all'account configurato": {
+    "en": "The OAuth account does NOT match the configured account",
+    "it": "L'account OAuth NON corrisponde all'account configurato",
+    "es": "La cuenta OAuth NO coincide con la configurada",
+    "fr": "Le compte OAuth ne correspond PAS au compte configuré"
+  },
+  "Raggiunto il limite di 30 errori o recuperi pendenti per run": {
+    "en": "Limit of 30 errors or pending recoveries per run reached",
+    "it": "Raggiunto il limite di 30 errori o recuperi pendenti per run",
+    "es": "Alcanzado el límite de 30 errores o recuperaciones pendientes por ejecución",
+    "fr": "Limite de 30 erreurs ou récupérations en attente par exécution atteinte"
+  },
+  "Archivio vuoto: impossibile attestare l'integrità": {
+    "en": "Empty archive: integrity cannot be established",
+    "it": "Archivio vuoto: impossibile attestare l'integrità",
+    "es": "Archivo vacío: no se puede acreditar la integridad",
+    "fr": "Archive vide : intégrité non attestable"
+  },
+  "Account non valido": {
+    "en": "Invalid account",
+    "it": "Account non valido",
+    "es": "Cuenta no válida",
+    "fr": "Compte invalide"
+  },
+  "Directory account non valida": {
+    "en": "Invalid account directory",
+    "it": "Directory account non valida",
+    "es": "Directorio de cuenta no válido",
+    "fr": "Répertoire de compte invalide"
+  },
+  "Configurazione account non valida": {
+    "en": "Invalid account configuration",
+    "it": "Configurazione account non valida",
+    "es": "Configuración de cuenta no válida",
+    "fr": "Configuration de compte invalide"
+  },
+  "Usare una destinazione separata dagli archivi degli altri account.": {
+    "en": "Use a destination separate from the archives of other accounts.",
+    "it": "Usare una destinazione separata dagli archivi degli altri account.",
+    "es": "Usa un destino separado de los archivos de otras cuentas.",
+    "fr": "Utilisez une destination distincte des archives des autres comptes."
+  },
+  "Indirizzo Gmail non valido.": {
+    "en": "Invalid Gmail address.",
+    "it": "Indirizzo Gmail non valido.",
+    "es": "Dirección Gmail no válida.",
+    "fr": "Adresse Gmail invalide."
+  },
+  "Account già collegato.": {
+    "en": "Account already linked.",
+    "it": "Account già collegato.",
+    "es": "Cuenta ya vinculada.",
+    "fr": "Compte déjà lié."
+  },
+  "Inserire entrambe le credenziali OAuth oppure lasciare entrambi i campi vuoti.": {
+    "en": "Enter both OAuth credentials or leave both fields blank.",
+    "it": "Inserire entrambe le credenziali OAuth oppure lasciare entrambi i campi vuoti.",
+    "es": "Introduce ambas credenciales OAuth o deja ambos campos vacíos.",
+    "fr": "Saisissez les deux identifiants OAuth ou laissez les deux champs vides."
+  },
+  "Sessione OAuth non valida o scaduta.": {
+    "en": "Invalid or expired OAuth session.",
+    "it": "Sessione OAuth non valida o scaduta.",
+    "es": "Sesión OAuth no válida o caducada.",
+    "fr": "Session OAuth invalide ou expirée."
+  },
+  "Autorizzazione Google non completata.": {
+    "en": "Google authorization not completed.",
+    "it": "Autorizzazione Google non completata.",
+    "es": "Autorización de Google no completada.",
+    "fr": "Autorisation Google non terminée."
   }
 }
