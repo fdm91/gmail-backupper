@@ -16,7 +16,7 @@ from html.parser import HTMLParser
 from .core import ArchiveError, connection, get_state, set_state, load_config
 
 KEY='sync_exclusion_rules'
-MAX_RULES=32
+MAX_RULES=128
 MAX_PATTERN=512
 MAX_RAW=48*1024*1024
 MAX_TEXT=256*1024

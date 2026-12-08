@@ -23,7 +23,7 @@ from urllib.parse import quote, urlsplit
 from zoneinfo import ZoneInfo
 
 from fastapi import FastAPI, Form, Request
-from fastapi.responses import FileResponse, HTMLResponse, RedirectResponse, Response
+from fastapi.responses import FileResponse, HTMLResponse, JSONResponse, RedirectResponse, Response
 from fastapi.staticfiles import StaticFiles
 from fastapi.templating import Jinja2Templates
 from starlette.middleware.sessions import SessionMiddleware
@@ -323,6 +323,8 @@ async def security_headers(request: Request, call_next):
         # Chromium checks the form destination through the OAuth 303 redirect.
         form_action = "'self' https://accounts.google.com" if request.url.path in ('/settings', '/settings/oauth/start', '/accounts', '/accounts/add') else "'self'"
         live = "script-src 'self'; connect-src 'self'; " if request.url.path == '/' or request.url.path == '/runs' or request.url.path.startswith('/runs/') else ''
+        if request.url.path == '/exclusions':
+            live = "script-src 'self'; connect-src 'self'; "
         response.headers['Content-Security-Policy'] = f"{live}default-src 'none'; style-src 'self'; img-src 'self'; frame-src 'self'; form-action {form_action}; base-uri 'none'; frame-ancestors 'none'"
     return response
 
@@ -680,10 +682,19 @@ def updates_check(request:Request,token:str=Form(...)):
 def exclusions_page(request:Request):
     if not authorized(request):return login_redirect()
     if INITIAL_CFG.storage is None:return bad_request()
-    from .exclusions import read_rules
+    from .exclusions import MAX_RULES, read_rules
     with contextlib.closing(connection(CFG)) as db:
         rules=read_rules(db)
-    return page(request,'exclusions.html',rules=rules,notice=request.query_params.get('saved')=='1',error='',preview=None)
+    # GET only selects an editor/confirmation; it never changes policy.
+    selected={}
+    for action in ('edit','remove'):
+        value=request.query_params.get(action,'')
+        if re.fullmatch(r'0|[1-9][0-9]{0,2}',value) and int(value)<len(rules):
+            selected[action+'_index']=int(value)
+            selected[action+'_rule']=rules[int(value)]
+            break
+    return page(request,'exclusions.html',rules=rules,max_rules=MAX_RULES,
+                notice=request.query_params.get('saved')=='1',error='',preview=None,**selected)
 
 
 @app.post('/exclusions',response_class=HTMLResponse)
@@ -698,15 +709,31 @@ async def exclusions_save(request:Request):
     target=account_config(INITIAL_CFG.config_source,key)
     with contextlib.closing(connection(target)) as db:
         rules=exclusions.read_rules(db)
-    try:
-        action=str(form.get('action',''))
-        if action=='preview':
-            candidate=exclusions.validate_rules([{'field':str(form.get('field','')),
-                'operator':str(form.get('operator','')),'pattern':str(form.get('pattern','')),
-                'case_sensitive':form.get('case_sensitive')=='1','enabled':True}])
-            sample=str(form.get('sample',''))
+    action=str(form.get('action',''))
+    if action=='preview':
+        # No writes to policy, history or jobs, including on invalid input.
+        draft={'field':str(form.get('field','')), 'operator':str(form.get('operator','')),
+               'pattern':str(form.get('pattern','')), 'case_sensitive':form.get('case_sensitive')=='1',
+               'enabled':True}
+        sample=str(form.get('sample',''))
+        preview=None
+        preview_error=False
+        try:
+            if len(sample)>16384:
+                raise ValueError('Sample exceeds preview limit')
+            candidate=exclusions.validate_rules([draft])
             hits=await run_in_threadpool(exclusions.matching_rules,candidate,{candidate[0]['field']:sample})
-            return page(request,'exclusions.html',rules=rules,notice=False,error='',preview=bool(hits))
+            preview=bool(hits)
+        except (ArchiveError,OSError,ValueError,sqlite3.Error):
+            preview_error=True
+        if request.headers.get('accept')=='application/json':
+            return JSONResponse({'outcome':'error' if preview_error else ('match' if preview else 'no-match')})
+        # Native POST fallback preserves legitimate submitted values.
+        draft['pattern']=draft['pattern'][:512]
+        return page(request,'exclusions.html',rules=rules,max_rules=exclusions.MAX_RULES,
+                    notice=False,error='',preview=preview,preview_error=preview_error,
+                    draft=draft,sample=sample[:16384])
+    try:
         # Serialize reading/modifying the entire policy with the writer lock.
         # Reject a stale form rather than overwrite a concurrently edited list.
         expected=str(form.get('revision',''))
@@ -720,7 +747,7 @@ async def exclusions_save(request:Request):
                 'pattern':str(form.get('pattern','')),'case_sensitive':form.get('case_sensitive')=='1','enabled':True}]
         elif action in ('toggle','delete','edit'):
             index=str(form.get('index',''))
-            if not re.fullmatch(r'[0-9]{1,2}',index) or int(index)>=len(rules):
+            if not re.fullmatch(r'0|[1-9][0-9]{0,2}',index) or int(index)>=len(rules):
                 raise ValueError('Invalid exclusion rules')
             i=int(index)
             if action=='delete':rules.pop(i)
@@ -735,7 +762,7 @@ async def exclusions_save(request:Request):
     except (ArchiveError,OSError,ValueError,sqlite3.Error):
         with contextlib.closing(connection(target)) as db:
             saved=exclusions.read_rules(db)
-        return page(request,'exclusions.html',rules=saved,notice=False,error='Exclusion rules not applied. Check the pattern and active jobs; reload and retry.',preview=None)
+        return page(request,'exclusions.html',rules=saved,max_rules=exclusions.MAX_RULES,notice=False,error='Exclusion rules not applied. Check the pattern and active jobs; reload and retry.',preview=None)
     return RedirectResponse('/exclusions?saved=1',303)
 
 

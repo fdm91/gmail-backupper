@@ -5458,5 +5458,59 @@
     "es": "Evaluación de exclusión incompleta",
     "fr": "Évaluation d’exclusion incomplète",
     "it": "Valutazione esclusione incompleta"
+  },
+  "Mittente": {
+    "en": "Sender",
+    "es": "Remitente",
+    "fr": "Expéditeur",
+    "it": "Mittente"
+  },
+  "Oggetto": {
+    "en": "Subject",
+    "es": "Asunto",
+    "fr": "Objet",
+    "it": "Oggetto"
+  },
+  "Chiudi": {
+    "en": "Close",
+    "es": "Cerrar",
+    "fr": "Fermer",
+    "it": "Chiudi"
+  },
+  "Esito del test": {
+    "en": "Test result",
+    "es": "Resultado de la prueba",
+    "fr": "Résultat du test",
+    "it": "Esito del test"
+  },
+  "Modifica regola": {
+    "en": "Edit rule",
+    "es": "Editar regla",
+    "fr": "Modifier la règle",
+    "it": "Modifica regola"
+  },
+  "Ignora maiuscole e minuscole": {
+    "en": "Case insensitive",
+    "es": "Sin distinguir mayúsculas y minúsculas",
+    "fr": "Ignorer la casse",
+    "it": "Ignora maiuscole e minuscole"
+  },
+  "Impossibile testare la regola. Controlla il pattern e il testo di prova e riprova.": {
+    "en": "Unable to test the rule. Check the pattern and sample text and try again.",
+    "es": "No se puede probar la regla. Comprueba el patrón y el texto de prueba y vuelve a intentarlo.",
+    "fr": "Impossible de tester la règle. Vérifiez le motif et le texte d’essai, puis réessayez.",
+    "it": "Impossibile testare la regola. Controlla il pattern e il testo di prova e riprova."
+  },
+  "Rimuovere questa regola? Le copie già archiviate restano intatte.": {
+    "en": "Remove this rule? Existing archived copies remain intact.",
+    "es": "¿Eliminar esta regla? Las copias ya archivadas permanecen intactas.",
+    "fr": "Supprimer cette règle ? Les copies déjà archivées restent intactes.",
+    "it": "Rimuovere questa regola? Le copie già archiviate restano intatte."
+  },
+  "Limite di regole raggiunto. Rimuovi una regola prima di aggiungerne un'altra.": {
+    "en": "Rule limit reached. Remove a rule before adding another.",
+    "es": "Se ha alcanzado el límite de reglas. Elimina una regla antes de añadir otra.",
+    "fr": "Limite de règles atteinte. Supprimez une règle avant d’en ajouter une autre.",
+    "it": "Limite di regole raggiunto. Rimuovi una regola prima di aggiungerne un'altra."
   }
 }
