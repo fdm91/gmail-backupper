@@ -614,7 +614,9 @@ def test_manual_update_check_and_account_exclusions(instance,monkeypatch):
     monkeypatch.setattr(update_check,'latest_stable',latest)
     page=client.get('/updates?lang=en')
     assert page.status_code==200 and not calls
-    assert page.text.index('Security')<page.text.index('Check for updates')
+    sidebar=page.text.split('<aside class="sidebar">',1)[1].split('</aside>',1)[0]
+    assert sidebar.index('href="/security"')<sidebar.index('href="/updates"')
+    assert 'Check for updates' in sidebar
     assert client.post('/updates',data={'token':'bad'}).status_code==403
     result=client.post('/updates',data={'token':csrf(page)})
     assert result.status_code==200 and 'https://hub.docker.com/r/fdm91/gmail-backupper/tags' in result.text

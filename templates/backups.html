@@ -18,11 +18,11 @@
   </form>
 </section>
 <section class="panel setup-panel"><h2>{{ tr('Stato del backup') }}</h2>
-  <p><strong>{{backup_status.state|state_label}}</strong> {{backup_status.detail|default('')}}</p>
+  <p><strong>{{backup_status.state|state_label}}</strong> {{backup_status.detail|default('')|tr_detail}}</p>
   {% if backup_status.attempt_id %}<p>{{ tr('ID backup') }}: <code>{{backup_status.attempt_id}}</code></p>{% endif %}
   {% if backup_policy %}<form method="post" action="/backups/run"><input type="hidden" name="token" value="{{csrf}}"><button class="btn primary" {% if backup_status.state in ['QUEUED','RUNNING'] %}disabled{% endif %}>{{ tr('Avvia backup completo') }}</button></form>{% endif %}
   <p class="muted">{{ tr('Durante il backup la consultazione resta disponibile; sincronizzazioni e modifiche sono temporaneamente sospese. Ricarica la pagina per aggiornare lo stato.') }}</p>
-  {% for item in backup_status.completed %}<article><p><strong>{{item.completed_at}}</strong> · {{item.accounts}} {{tr('Account Gmail')}} · {{item.messages}} {{tr('Messaggi')}}</p><p><code>{{item.id}}</code></p><p>SHA-256 manifest: <code>{{item.manifest_sha256}}</code></p></article>{% endfor %}
+  {% for item in backup_status.completed %}<article><p><strong>{{item.completed_at}}</strong> · {{item.accounts}} {{tr('Account Gmail')}} · {{item.messages}} {{tr('Messaggi')}}</p><p><code>{{item.id}}</code></p><p>{{ tr('SHA-256 manifest:') }} <code>{{item.manifest_sha256}}</code></p></article>{% endfor %}
 </section>
 <section class="panel setup-panel"><h2>{{ tr('Ripristino di emergenza') }}</h2><p>{{ tr('Conserva ID e SHA-256 del manifest separatamente. Per ripristinare usa una nuova istanza con volumi e destinazioni vuoti e scegli Ripristino di emergenza nella prima configurazione. È disponibile anche la procedura amministrativa da CLI nel README. Non sovrascrivere una istanza esistente.') }}</p><p>{{ tr('Le email sono consultabili senza OAuth dopo il ripristino. Riconfigura l’autorizzazione Google, i segreti dello storage e la sicurezza amministrativa prima di riattivare la sincronizzazione e la pulizia.') }}</p></section>
 {% endblock %}

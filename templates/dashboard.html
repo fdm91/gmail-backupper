@@ -30,7 +30,7 @@
   </section>
   <section class="panel"><div class="panel-head"><h2>{{ tr("Ultime anomalie") }}</h2><a href="{{ account_prefix|default('') }}/runs">{{ tr("Vedi storico ↗") }}</a></div>
     <div data-live="errors">{% if errors %}{% for e in errors %}
-      <div class="error-line"><span class="error-dot"></span><div><strong>{{ e.action }}</strong><small>{{ e.detail|tr }}</small></div><time>{{ e.timestamp | fmtdate }}</time></div>
+      <div class="error-line"><span class="error-dot"></span><div><strong>{{ e.action }}</strong><small>{{ e.detail|tr_detail }}</small></div><time>{{ e.timestamp | fmtdate }}</time></div>
     {% endfor %}{% else %}<div class="empty">{{ tr("Nessuna anomalia registrata nello storico disponibile.") }}</div>{% endif %}</div>
   </section>
 </div>
