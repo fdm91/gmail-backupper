@@ -326,6 +326,10 @@ def set_state(db: sqlite3.Connection, key: str, value: str | int) -> None:
     db.execute('INSERT INTO state(key,value) VALUES(?,?) ON CONFLICT(key) DO UPDATE SET value=excluded.value', (key, str(value)))
 
 
+def unavailable_count(db):
+    return int(db.execute("SELECT COUNT(*) FROM state WHERE key GLOB 'sync_unavailable:*'").fetchone()[0])
+
+
 def refresh_label_preferences(db: sqlite3.Connection, catalog: dict) -> None:
     """Aggiorno il catalogo etichette conservando la scelta enable/disable esistente."""
     stamp = now()
@@ -424,7 +428,8 @@ def health_data(db: sqlite3.Connection, cfg: Config) -> dict:
         except (ArchiveError,OSError,ValueError,TypeError,KeyError):
             backup_state='UNKNOWN'
     full_cycles=int(get_state(db,'full_verified_cycles','0'))
-    cleanup_ready=bool(configured and full_cycles>=2 and not journal_pending and
+    unavailable=unavailable_count(db)
+    cleanup_ready=bool(configured and full_cycles>=2 and not journal_pending and not unavailable and
                        (cfg.storage is None or get_state(db,'cleanup_verification_days')==str(cfg.cleanup_days))
                        and 0<int(get_state(db,'last_full','0'))>=now()-8*86400)
     state = 'FAILED' if journal_pending else health_run['state'] if health_run else 'MISSING'
@@ -445,6 +450,7 @@ def health_data(db: sqlite3.Connection, cfg: Config) -> dict:
         'restore_state': latest_restore['state'] if latest_restore else 'MISSING',
         'backup_state':backup_state,
         'cleanup_ready':cleanup_ready,
+        'unavailable_messages':unavailable,
         'cleanup_full_cycles':full_cycles if configured else 0,
         'archive_intent_pending': journal_pending,
         'detail': ('Archive recovery required' if journal_pending else
@@ -1557,6 +1563,9 @@ def prune_old(db: sqlite3.Connection, cfg: Config, store: Storage, api: GmailAPI
     if not (cfg.cleanup_days if managed else cfg.enable_retention):
         event(db, run_id, 'INFO', 'RETENTION_OFF', 'Pulizia Gmail disattivata: nessuna modifica remota')
         return
+    if unavailable_count(db):
+        event(db, run_id, 'WARNING', 'RETENTION_WAIT', 'Cleanup blocked by unarchived unavailable Gmail messages')
+        return
     if not managed and not retention_armed(cfg):
         raise ArchiveError('Retention configurata ma gate fisico non autorizzato')
     last_full = int(get_state(db, 'last_full', '0'))
@@ -1740,6 +1749,14 @@ def do_sync(cfg: Config, *, origin: str = 'manual', api_override=None, force_ful
                         increment(db, run_id, errors=1)
                         event(db, run_id, 'ERROR', 'SYNC_ERROR', f'{type(exc).__name__}: {str(exc)[:180]}', msg_id)
                     else:
+                        # Only an actual verified archive closes an acquisition gap.
+                        key='sync_unavailable:'+msg_id
+                        if get_state(db,key):
+                            recovered=db.execute('SELECT * FROM messages WHERE gmail_id=?',(msg_id,)).fetchone()
+                            if recovered and not recovered['local_deleted'] and not recovered['sync_excluded'] and store.verified(recovered):
+                                db.execute('DELETE FROM state WHERE key=?',(key,))
+                                db.commit()
+                                event(db,run_id,'INFO','GMAIL_UNAVAILABLE_RECOVERED','Previously unavailable message archived and verified',msg_id)
                         if missing.pop(msg_id, None) is not None:
                             event(db, run_id, 'INFO', 'GMAIL_404_RECOVERED',
                                   'Recupero riuscito dopo HTTP 404; messaggio sincronizzato', msg_id)
@@ -1775,13 +1792,34 @@ def do_sync(cfg: Config, *, origin: str = 'manual', api_override=None, force_ful
                     except (ArchiveError,OSError,ValueError,TypeError,KeyError):
                         event(db, run_id, 'WARNING', 'GMAIL_HISTORY_UNAVAILABLE',
                               'Cronologia non disponibile per confermare gli HTTP 404; nessuna rimozione dedotta')
+                    # Only uncatalogued IDs with neither archive object can
+                    # become a durable acquisition warning instead of wedging
+                    # every future incremental. Reuse the conservative read-only
+                    # presence proof; a lone 404 or incomplete list is insufficient.
+                    absent_uncatalogued=set()
+                    if cfg.storage is not None:
+                        candidates=[]
+                        for candidate in missing:
+                            row=db.execute('SELECT 1 FROM messages WHERE gmail_id=?',(candidate,)).fetchone()
+                            if row is None and store.presence(candidate)==(False,False):
+                                candidates.append(candidate)
+                        if candidates:
+                            evidence=gmail_restore_presence(api,cfg.account,candidates,history_cursor=next_history)
+                            if evidence['state']=='missing':
+                                absent_uncatalogued=set(candidates)
                     for msg_id, fmt in missing.items():
                         row = db.execute('SELECT * FROM messages WHERE gmail_id=?', (msg_id,)).fetchone()
                         verified = (row is not None and int(row['local_deleted']) == 0
                                     and int(row['sync_excluded']) == 0
                                     and 'DRAFT' not in json.loads(row['labels_json'])
                                     and store.verified(row))
-                        if msg_id in confirmed_deleted and verified:
+                        if row is None and msg_id in absent_uncatalogued and store.presence(msg_id)==(False,False):
+                            key='sync_unavailable:'+msg_id
+                            if not get_state(db,key):
+                                set_state(db,key,now())
+                            db.commit()
+                            event(db,run_id,'WARNING','GMAIL_UNAVAILABLE','Gmail message unavailable; no archived copy. Acquisition gap recorded; cleanup blocked.',msg_id)
+                        elif msg_id in confirmed_deleted and verified:
                             db.execute('UPDATE messages SET remote_present=0 WHERE gmail_id=?', (msg_id,))
                             db.commit()
                             increment(db, run_id, examined=1, verified=1)
@@ -1815,10 +1853,14 @@ def do_sync(cfg: Config, *, origin: str = 'manual', api_override=None, force_ful
                 db.commit()
                 # Retention entra solo dopo una sincronizzazione SENZA errori.
                 prune_old(db, cfg, store, api, catalog, run_id)
-                set_state(db, 'last_success', now())
-                db.commit()
-                finish_run(db, run_id, 'SUCCESS', 'Sincronizzazione e controlli completati')
-                event(db, run_id, 'INFO', 'END', 'SUCCESS')
+                if unavailable_count(db):
+                    finish_run(db, run_id, 'SUCCESS_WARN', 'Synchronization completed with recorded acquisition gaps; cleanup blocked')
+                    event(db,run_id,'WARNING','END','Synchronization completed with recorded acquisition gaps; cleanup blocked')
+                else:
+                    set_state(db, 'last_success', now())
+                    db.commit()
+                    finish_run(db, run_id, 'SUCCESS', 'Sincronizzazione e controlli completati')
+                    event(db, run_id, 'INFO', 'END', 'SUCCESS')
             except Exception as e:
                 msg = f'{type(e).__name__}: {str(e)[:240]}'
                 event(db, run_id, 'ERROR', 'RUN_FAILED', msg)
@@ -1828,7 +1870,7 @@ def do_sync(cfg: Config, *, origin: str = 'manual', api_override=None, force_ful
                 prune_logs(db, cfg.archive_history_days)
                 publish_health(db, cfg)
             status = db.execute('SELECT state FROM runs WHERE id=?', (run_id,)).fetchone()['state']
-            return 0 if status == 'SUCCESS' else 1
+            return 0 if status in ('SUCCESS','SUCCESS_WARN') else 1
 
 
 

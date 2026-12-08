@@ -2552,14 +2552,90 @@
     "es": "← HISTORIAL",
     "fr": "← HISTORIQUE"
   },
-  "Configurazioni account interrotte": {"en":"Interrupted account setups","es":"Configuraciones de cuentas interrumpidas","fr":"Configurations de compte interrompues"},
-  "Per riprendere la configurazione, inserisci lo stesso indirizzo Gmail e la stessa destinazione nel modulo seguente, quindi autorizza nuovamente Google. Nessun archivio parziale viene eliminato automaticamente.": {"en":"To resume setup, enter the same Gmail address and destination below, then authorize Google again. No partial archive is automatically deleted.","es":"Para reanudar la configuración, introduce la misma dirección de Gmail y el mismo destino abajo y vuelve a autorizar Google. No se elimina automáticamente ningún archivo parcial.","fr":"Pour reprendre la configuration, saisissez la même adresse Gmail et la même destination ci-dessous, puis autorisez de nouveau Google. Aucune archive partielle n’est supprimée automatiquement."},
-  "Mai eseguito": {"en":"Never run","es":"Nunca ejecutado","fr":"Jamais exécuté"},
-  "Inattivo": {"en":"Idle","es":"Inactivo","fr":"Inactif"},
-  "Non verificabile": {"en":"Unverifiable","es":"No verificable","fr":"Non vérifiable"},
-  "Sincronizzazione Gmail": {"en":"Gmail synchronization","es":"Sincronización de Gmail","fr":"Synchronisation Gmail"},
-  "Backup dell’istanza": {"en":"Instance backup","es":"Copia de la instancia","fr":"Sauvegarde de l’instance"},
-  "Candidati alla pulizia": {"en":"Cleanup candidates","es":"Candidatos a limpieza","fr":"Candidats au nettoyage"},
-  "Pulizia in attesa delle verifiche richieste.": {"en":"Cleanup is waiting for the required verification.","es":"La limpieza espera las verificaciones requeridas.","fr":"Le nettoyage attend les vérifications requises."},
-  "La pulizia Gmail è facoltativa e disattivata per impostazione predefinita. Quando attiva, richiede due scansioni complete con la stessa politica, verifica EML e protegge la copia prima di spostare il messaggio nel Cestino.": {"en":"Gmail cleanup is optional and disabled by default. When enabled, it requires two full scans under the same policy, verifies the EML and protects the copy before moving the message to Trash.","es":"La limpieza de Gmail es opcional y está desactivada de forma predeterminada. Cuando se activa, requiere dos análisis completos con la misma política, verifica el EML y protege la copia antes de mover el mensaje a la papelera.","fr":"Le nettoyage Gmail est facultatif et désactivé par défaut. Lorsqu’il est activé, il exige deux analyses complètes selon la même politique, vérifie l’EML et protège la copie avant de déplacer le message dans la corbeille."}
+  "Configurazioni account interrotte": {
+    "en": "Interrupted account setups",
+    "es": "Configuraciones de cuentas interrumpidas",
+    "fr": "Configurations de compte interrompues"
+  },
+  "Per riprendere la configurazione, inserisci lo stesso indirizzo Gmail e la stessa destinazione nel modulo seguente, quindi autorizza nuovamente Google. Nessun archivio parziale viene eliminato automaticamente.": {
+    "en": "To resume setup, enter the same Gmail address and destination below, then authorize Google again. No partial archive is automatically deleted.",
+    "es": "Para reanudar la configuración, introduce la misma dirección de Gmail y el mismo destino abajo y vuelve a autorizar Google. No se elimina automáticamente ningún archivo parcial.",
+    "fr": "Pour reprendre la configuration, saisissez la même adresse Gmail et la même destination ci-dessous, puis autorisez de nouveau Google. Aucune archive partielle n’est supprimée automatiquement."
+  },
+  "Mai eseguito": {
+    "en": "Never run",
+    "es": "Nunca ejecutado",
+    "fr": "Jamais exécuté"
+  },
+  "Inattivo": {
+    "en": "Idle",
+    "es": "Inactivo",
+    "fr": "Inactif"
+  },
+  "Non verificabile": {
+    "en": "Unverifiable",
+    "es": "No verificable",
+    "fr": "Non vérifiable"
+  },
+  "Sincronizzazione Gmail": {
+    "en": "Gmail synchronization",
+    "es": "Sincronización de Gmail",
+    "fr": "Synchronisation Gmail"
+  },
+  "Backup dell’istanza": {
+    "en": "Instance backup",
+    "es": "Copia de la instancia",
+    "fr": "Sauvegarde de l’instance"
+  },
+  "Candidati alla pulizia": {
+    "en": "Cleanup candidates",
+    "es": "Candidatos a limpieza",
+    "fr": "Candidats au nettoyage"
+  },
+  "Pulizia in attesa delle verifiche richieste.": {
+    "en": "Cleanup is waiting for the required verification.",
+    "es": "La limpieza espera las verificaciones requeridas.",
+    "fr": "Le nettoyage attend les vérifications requises."
+  },
+  "La pulizia Gmail è facoltativa e disattivata per impostazione predefinita. Quando attiva, richiede due scansioni complete con la stessa politica, verifica EML e protegge la copia prima di spostare il messaggio nel Cestino.": {
+    "en": "Gmail cleanup is optional and disabled by default. When enabled, it requires two full scans under the same policy, verifies the EML and protects the copy before moving the message to Trash.",
+    "es": "La limpieza de Gmail es opcional y está desactivada de forma predeterminada. Cuando se activa, requiere dos análisis completos con la misma política, verifica el EML y protege la copia antes de mover el mensaje a la papelera.",
+    "fr": "Le nettoyage Gmail est facultatif et désactivé par défaut. Lorsqu’il est activé, il exige deux analyses complètes selon la même politique, vérifie l’EML et protège la copie avant de déplacer le message dans la corbeille."
+  },
+  "Cleanup blocked by unarchived unavailable Gmail messages": {
+    "en": "Cleanup blocked by unarchived unavailable Gmail messages",
+    "es": "Limpieza bloqueada por mensajes de Gmail no archivados y no disponibles",
+    "fr": "Nettoyage bloqué par des messages Gmail non archivés et indisponibles",
+    "it": "Pulizia bloccata da messaggi Gmail non archiviati e non disponibili"
+  },
+  "Previously unavailable message archived and verified": {
+    "en": "Previously unavailable message archived and verified",
+    "es": "Mensaje antes no disponible archivado y verificado",
+    "fr": "Message auparavant indisponible archivé et vérifié",
+    "it": "Messaggio precedentemente non disponibile archiviato e verificato"
+  },
+  "Gmail message unavailable; no archived copy. Acquisition gap recorded; cleanup blocked.": {
+    "en": "Gmail message unavailable; no archived copy. Acquisition gap recorded; cleanup blocked.",
+    "es": "Mensaje de Gmail no disponible; no hay copia archivada. Falta registrada; limpieza bloqueada.",
+    "fr": "Message Gmail indisponible ; aucune copie archivée. Lacune enregistrée ; nettoyage bloqué.",
+    "it": "Messaggio Gmail non disponibile; nessuna copia archiviata. Mancata acquisizione registrata; pulizia bloccata."
+  },
+  "Synchronization completed with recorded acquisition gaps; cleanup blocked": {
+    "en": "Synchronization completed with recorded acquisition gaps; cleanup blocked",
+    "es": "Sincronización completada con faltas de adquisición registradas; limpieza bloqueada",
+    "fr": "Synchronisation terminée avec des lacunes d’acquisition enregistrées ; nettoyage bloqué",
+    "it": "Sincronizzazione completata con mancate acquisizioni registrate; pulizia bloccata"
+  },
+  "Messaggi non acquisiti e non più recuperabili da Gmail:": {
+    "en": "Messages not acquired and no longer retrievable from Gmail:",
+    "es": "Mensajes no adquiridos y ya no recuperables de Gmail:",
+    "fr": "Messages non acquis et devenus irrécupérables depuis Gmail :",
+    "it": "Messaggi non acquisiti e non più recuperabili da Gmail:"
+  },
+  "La pulizia Gmail resta bloccata. Consulta lo storico; le copie esistenti sono conservate.": {
+    "en": "Gmail cleanup remains blocked. Review the history; existing copies are preserved.",
+    "es": "La limpieza de Gmail sigue bloqueada. Consulta el historial; se conservan las copias existentes.",
+    "fr": "Le nettoyage Gmail reste bloqué. Consultez l’historique ; les copies existantes sont conservées.",
+    "it": "La pulizia Gmail resta bloccata. Consulta lo storico; le copie esistenti sono conservate."
+  }
 }
