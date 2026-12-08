@@ -237,12 +237,17 @@ def test_cleanup_policy_requires_consent_and_is_account_scoped(instance):
 
 
 def test_backup_ui_and_fresh_restore(instance,monkeypatch,tmp_path):
-    from gmail_archive import backup_policy
+    from gmail_archive import backup_policy,exclusions
     from gmail_archive.runtime import create_app
     client,path,root,exchanged=instance
     cfg=account_config(path)
     fake=FakeGmail()
     assert core.do_sync(cfg,api_override=fake,force_full=True)==0
+    rules=[dict(field='subject',operator='contains',pattern='synthetic rule',case_sensitive=False,enabled=True)]
+    exclusions.save_rules(cfg,rules)
+    with contextlib.closing(core.connection(cfg)) as db:
+        core.set_state(db,'sync_unavailable:synthetic9876',core.now())
+        db.commit()
     page=client.get('/backups')
     assert page.status_code==200 and 'backup locale non protegge' in page.text
     form={'token':csrf(page),'storage_kind':'local','storage_path':'instance-backups',
@@ -281,6 +286,9 @@ def test_backup_ui_and_fresh_restore(instance,monkeypatch,tmp_path):
         assert exchanged==before
         restored=account_config(new)
         assert restored.restore_pending and not restored.oauth_token.exists() and not restored.schedule_enabled
+        with contextlib.closing(core.connection(restored)) as db:
+            assert exclusions.read_rules(db)==rules
+            assert core.unavailable_count(db)==1
         login=recovered.get('/login')
         result=recovered.post('/login',data={'username':'admin','password':'new-test-administrator','token':csrf(login)})
         assert result.status_code==200
@@ -599,3 +607,54 @@ def test_streamed_zip_backup_and_failed_verification_never_complete(instance,mon
     assert dr.verify_completed_receipt(path,opts,result['id'])==result
     assert obj.read_bytes()==fake.raw[:-1]+b'y'
 
+
+
+def test_manual_update_check_and_account_exclusions(instance,monkeypatch):
+    from gmail_archive import update_check,exclusions
+    client,path,root,exchanged=instance
+    calls=[]
+    def latest():
+        calls.append(1)
+        return '9.9.9'
+    monkeypatch.setattr(update_check.CHECK,'last_attempt',None)
+    monkeypatch.setattr(update_check.CHECK,'latest',None)
+    monkeypatch.setattr(update_check.CHECK,'failed',False)
+    monkeypatch.setattr(update_check,'latest_stable',latest)
+    page=client.get('/updates?lang=en')
+    assert page.status_code==200 and not calls
+    sidebar=page.text.split('<aside class="sidebar">',1)[1].split('</aside>',1)[0]
+    assert sidebar.index('href="/security"')<sidebar.index('href="/updates"')
+    assert 'Check for updates' in sidebar
+    assert client.post('/updates',data={'token':'bad'}).status_code==403
+    result=client.post('/updates',data={'token':csrf(page)})
+    assert result.status_code==200 and 'https://hub.docker.com/r/fdm91/gmail-backupper/tags' in result.text
+    assert calls==[1]
+    key=add_account(client,path)
+    prefix='/a/'+key
+    primary=client.get('/exclusions?lang=en')
+    secondary=client.get(prefix+'/exclusions')
+    assert primary.status_code==secondary.status_code==200
+    data={'token':csrf(primary),'action':'add','field':'sender','operator':'contains','pattern':'synthetic.test','revision':exclusions.rule_revision([])}
+    assert client.post(prefix+'/exclusions',data=data).status_code==403
+    # Logout uses root CSRF even on the secondary account. Select the actual
+    # account-scoped form token, not the first input in the document.
+    form=secondary.text.split('action="'+prefix+'/exclusions"',1)[1]
+    data['token']=re.search(r'name="token" value="([^"]+)"',form).group(1)
+    assert data['token']!=csrf(primary)
+    result=client.post(prefix+'/exclusions',data=data,follow_redirects=False)
+    assert result.status_code==303 and result.headers['location'].startswith(prefix+'/exclusions')
+    with contextlib.closing(core.connection(account_config(path,key))) as db:
+        assert exclusions.read_rules(db)[0]['pattern']=='synthetic.test'
+    with contextlib.closing(core.connection(account_config(path))) as db:
+        assert exclusions.read_rules(db)==[]
+
+
+def test_backup_barrier_returns_localized_response(instance):
+    from gmail_archive.backup_lock import snapshot
+    client,path,root,exchanged=instance
+    page=client.get('/?lang=it')
+    token=csrf(page)
+    with snapshot(path.parent,exclusive=True):
+        response=client.post('/sync',data={'token':token},follow_redirects=False)
+        assert response.status_code==409
+        assert 'Backup o ripristino in corso' in response.text

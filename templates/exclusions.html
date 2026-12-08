@@ -1,0 +1,35 @@
+{% extends "base.html" %}
+{% macro fields(rule={}) %}
+<label>{{tr("Campo")}}<select name="field" required>{% for value,label in [('sender','Mittente'),('subject','Oggetto'),('body','Corpo')] %}<option value="{{value}}" {% if rule.field==value %}selected{% endif %}>{{tr(label)}}</option>{% endfor %}</select></label>
+<label>{{tr("Operatore")}}<select name="operator" required>{% for value,label in [('starts','Inizia con'),('ends','Finisce con'),('contains','Contiene'),('equals','È uguale a'),('wildcard','Pattern wildcard'),('regex','Espressione regolare')] %}<option value="{{value}}" {% if rule.operator==value %}selected{% endif %}>{{tr(label)}}</option>{% endfor %}</select></label>
+<label>{{tr("Pattern o testo")}}<input name="pattern" maxlength="512" value="{{rule.pattern|default('')}}" required></label>
+<label><input type="checkbox" name="case_sensitive" value="1" {% if rule.case_sensitive %}checked{% endif %}> {{tr("Distingui maiuscole e minuscole")}}</label>
+{% endmacro %}
+{% block title %}{{ tr("Esclusioni sincronizzazione") }} · Gmail Backupper{% endblock %}
+{% block content %}
+<div class="headline"><div><h1>{{ tr("Esclusioni sincronizzazione") }}</h1><p>{{tr("Regole di acquisizione per questo account. Basta una regola attiva corrispondente; le copie già archiviate restano intatte.")}}</p></div></div>
+{% if notice %}<div class="alert success">{{tr("Regole salvate. La prossima sincronizzazione rivaluterà l'inventario.")}}</div>{% endif %}
+{% if error %}<div class="alert danger">{{error|tr}}</div>{% endif %}
+{% if preview is not none %}<div class="alert info">{% if preview %}{{tr("La regola corrisponde al testo di prova.")}}{% else %}{{tr("La regola non corrisponde al testo di prova.")}}{% endif %}</div>{% endif %}
+<section class="panel setup-panel"><h2>{{tr("Regole esistenti")}}</h2>
+{% for rule in rules %}
+<form method="post" class="setup-form" action="{{account_prefix}}/exclusions">
+<input type="hidden" name="token" value="{{csrf}}"><input type="hidden" name="revision" value="{{rules|rule_revision}}"><input type="hidden" name="index" value="{{loop.index0}}">
+{{fields(rule)}}
+<p>{% if rule.enabled %}{{tr("Attiva")}}{% else %}{{tr("Disattivata")}}{% endif %}</p>
+<div class="actions"><button class="btn secondary" name="action" value="edit">{{tr("Salva modifica")}}</button><button class="btn secondary" name="action" value="toggle" formnovalidate>{% if rule.enabled %}{{tr("Disabilita")}}{% else %}{{tr("Abilita")}}{% endif %}</button><button class="btn secondary" name="action" value="delete" formnovalidate>{{tr("Rimuovi regola")}}</button></div>
+</form>
+{% else %}<p>{{tr("Nessuna regola configurata.")}}</p>{% endfor %}
+</section>
+<section class="panel setup-panel"><h2>{{tr("Aggiungi regola")}}</h2>
+<p>{{tr("Le wildcard * e ? corrispondono rispettivamente a più caratteri e a un carattere. Le regex cercano una corrispondenza nel campo. Il mittente include il nome visualizzato e l'indirizzo; il corpo usa il testo semplice o il testo estratto dall'HTML, senza allegati.")}}</p>
+<form class="setup-form" method="post" action="{{account_prefix}}/exclusions">
+<input type="hidden" name="token" value="{{csrf}}"><input type="hidden" name="revision" value="{{rules|rule_revision}}">
+{{fields()}}
+<button class="btn primary" name="action" value="add">{{tr("Aggiungi regola")}}</button>
+<label>{{tr("Testo di prova (facoltativo)")}}<textarea name="sample" rows="4" maxlength="16384"></textarea></label>
+<button class="btn secondary" name="action" value="preview">{{tr("Prova regola senza salvare")}}</button>
+</form>
+<p class="muted">{{tr("Le regole sul corpo possono richiedere il download temporaneo del messaggio. Una valutazione incompleta non esclude la mail.")}}</p>
+</section>
+{% endblock %}

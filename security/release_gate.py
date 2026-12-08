@@ -14,7 +14,7 @@ REPO = 'https://github.com/fdm91github/gmail-backupper'
 SEVERITIES = {'UNKNOWN','LOW','MEDIUM','HIGH','CRITICAL'}
 BLOCKING = {'UNKNOWN','HIGH','CRITICAL'}
 PREFIXES = ('gmail_archive/', 'templates/', 'static/', 'tests/', 'security/')
-SCOPE_FILES = {'.dockerignore','Dockerfile','requirements.txt','requirements-dev.txt','requirements-runtime.lock','requirements-runtime-linux-amd64.lock',
+SCOPE_FILES = {'.dockerignore','Dockerfile','requirements.txt','LanguagePolicy.md','requirements-dev.txt','requirements-runtime.lock','requirements-runtime-linux-amd64.lock',
                'compose.yaml','compose.portainer.yaml','compose.local.yaml','compose.nfs.yaml',
                'compose.dockerhub.yaml','compose.dockerhub.local.yaml','compose.dockerhub.nfs.yaml','compose.dockerhub.local-nfs.yaml'}
 # Policy includes runtime, test and audit sources, excluding the policy itself.
@@ -101,8 +101,8 @@ ABSENCE_PAIRS = {('CVE-2026-91094','dpkg'),('CVE-2026-16742','libsystemd0'),
                  ('CVE-2026-40558','perl-base')}
 
 
-EXACT_RELEASE_VERSIONS = frozenset(('1.2.0','1.3.0','1.3.1'))
-DR_RELEASE_VERSIONS = frozenset(('1.3.0','1.3.1'))
+EXACT_RELEASE_VERSIONS = frozenset(('1.2.0','1.3.0','1.3.1','1.3.2'))
+DR_RELEASE_VERSIONS = frozenset(('1.3.0','1.3.1','1.3.2'))
 
 
 def exact_candidate_policy(policy, report, revision, digest, layers):

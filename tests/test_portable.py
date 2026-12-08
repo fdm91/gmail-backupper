@@ -571,3 +571,63 @@ def test_streaming_digest_rejects_excess_and_short_reads():
         assert out.getvalue()==payload
     with pytest.raises(ArchiveError):
         storage.digest_stream(ShortRead(payload),99)
+
+
+@pytest.mark.parametrize('observation', ['absent','listed','incomplete','changed','orphan'])
+def test_uncatalogued_stale_history_reconciliation(tmp_path,monkeypatch,observation):
+    cfg=managed_config(tmp_path,monkeypatch)
+    monkeypatch.setattr(core,'SYNC_404_RETRY_DELAYS',(0,0))
+    fake=FakeGmail()
+    assert do_sync(cfg,api_override=fake,force_full=True)==0
+    before=Storage(cfg).read_verified(row_for(cfg,fake.id))
+    missing='uncatalogued9876'
+    fake.profile=lambda:{'emailAddress':cfg.account,'historyId':'1200'}
+    fake.changes=lambda cursor: ({missing},set(),'1200') if cursor=='1000' else (({missing} if observation=='changed' else set()),set(),'1300')
+    def inventory():
+        yield fake.id
+        if observation=='listed':
+            yield missing
+        if observation=='incomplete':
+            raise ArchiveError('synthetic incomplete inventory')
+    fake.list_ids=inventory
+    if observation=='orphan':
+        root=tmp_path/'local'/'mail'/'objects'/missing[:2]
+        root.mkdir(parents=True,exist_ok=True)
+        (root/(missing+'.eml')).write_bytes(b'orphan')
+    cfg=dataclasses.replace(cfg,cleanup_days=365)
+    # Keep this an incremental scan, with an already verified cleanup epoch.
+    with contextlib.closing(connection(cfg)) as db:
+        core.set_state(db,'cleanup_verification_days',365)
+        core.set_state(db,'full_verified_cycles',2)
+        db.commit()
+    assert do_sync(cfg,api_override=fake)==(0 if observation=='absent' else 1)
+    with contextlib.closing(connection(cfg)) as db:
+        assert core.unavailable_count(db)==(1 if observation=='absent' else 0)
+        assert core.get_state(db,'history_id')==('1200' if observation=='absent' else '1000')
+        assert db.execute('SELECT state FROM runs ORDER BY id DESC LIMIT 1').fetchone()[0]==('SUCCESS_WARN' if observation=='absent' else 'FAILED')
+    assert fake.calls_to_trash==0
+    assert Storage(cfg).read_verified(row_for(cfg,fake.id))==before
+    if observation=='absent':
+        # The next incremental completes without revisiting the stale reference.
+        fake.changes=lambda cursor:(set(),set(),'1400')
+        assert do_sync(cfg,api_override=fake)==0
+        with contextlib.closing(connection(cfg)) as db:
+            assert core.unavailable_count(db)==1
+            assert core.get_state(db,'history_id')=='1400'
+            assert not core.health_data(db,cfg)['cleanup_ready']
+        assert fake.calls_to_trash==0
+
+
+def test_unavailable_warning_clears_only_after_verified_acquisition(tmp_path,monkeypatch):
+    cfg=managed_config(tmp_path,monkeypatch)
+    fake=FakeGmail()
+    assert do_sync(cfg,api_override=fake)==0
+    with contextlib.closing(connection(cfg)) as db:
+        core.set_state(db,'sync_unavailable:'+fake.id,core.now())
+        db.commit()
+    fake.changes=lambda cursor:({fake.id},set(),'1200')
+    assert do_sync(cfg,api_override=fake)==0
+    with contextlib.closing(connection(cfg)) as db:
+        assert core.unavailable_count(db)==0
+        assert db.execute('SELECT state FROM runs ORDER BY id DESC LIMIT 1').fetchone()[0]=='SUCCESS'
+    assert Storage(cfg).verified(row_for(cfg,fake.id))

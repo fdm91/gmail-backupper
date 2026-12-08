@@ -217,6 +217,23 @@ def test_131_rejects_incomplete_or_unapproved_evidence(dr_131_scenario,mode):
     elif mode=='review':p.pop('backup_review')
     elif mode=='distribution':p.pop('distribution_review')
     elif mode=='old_approval':p['approval']='maintainer-approved-1.3.0'
-    elif mode=='unknown':p.update(version='1.3.2',approval='maintainer-approved-1.3.2')
+    elif mode=='unknown':p.update(version='1.4.0',approval='maintainer-approved-1.4.0')
     else:p.update(schema=1,exceptions=[],approval='no-exceptions')
     with pytest.raises(ValueError):evaluate(dr_131_scenario)
+
+
+def test_132_requires_fresh_dr_approval(dr_131_scenario):
+    p,r=dr_131_scenario
+    p['version']='1.3.2'
+    with pytest.raises(ValueError):
+        evaluate(dr_131_scenario)
+    p['approval']='maintainer-approved-1.3.2'
+    change(dr_131_scenario,'image.json',lambda d:d['Metadata']['ImageConfig']['config']['Labels'].update({'org.opencontainers.image.version':'1.3.2'}))
+    for name in ('app','worker'):
+        change(dr_131_scenario,name+'-evidence.json',lambda d:d.update(version='1.3.2'))
+    change(dr_131_scenario,'identity.json',lambda d:d.update(version='1.3.2'))
+    p['reviewed_findings_sha256']=gate.findings_sha256(gate.read_json(r/'image.json'),gate.read_json(r/'source.json'))
+    assert evaluate(dr_131_scenario)['evidence_sha256']['backup-probe.log']==p['backup_probe_sha256']
+    (r/'backup-probe.log').unlink()
+    with pytest.raises(ValueError):
+        evaluate(dr_131_scenario)

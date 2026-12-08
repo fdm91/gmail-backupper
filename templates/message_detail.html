@@ -28,7 +28,7 @@
     <div class="policy-line"><span>{{ tr("Impronta di integrità (SHA-256)") }}</span><b class="mono break">{{ message.sha }}</b></div>
     <div class="policy-line"><span>Gmail</span><b>{% if message.trashed %}{{ tr("Cestino") }}{% elif message.present %}{{ tr("Presente") }}{% else %}{{ tr("Non presente") }}{% endif %}</b></div>
     <div class="policy-line"><span>{{ tr("Regole di backup") }}</span><b>{% if message.excluded %}{{ tr("Esclusa per etichetta") }}{% else %}{{ tr("Abilitata") }}{% endif %}</b></div>
-    <div class="label-chips">{% for label in message.labels %}<span class="tag">{{label|tr}}</span>{% else %}<span class="muted">{{ tr("Nessuna etichetta") }}</span>{% endfor %}</div>
+    <div class="label-chips">{% for label in message.labels %}<span class="tag">{{label}}</span>{% else %}<span class="muted">{{ tr("Nessuna etichetta") }}</span>{% endfor %}</div>
   </section>
 
   <section class="panel">
@@ -51,7 +51,7 @@
   {% if message.remote.state == 'missing' %}
     <p class="muted restore-copy">{{ tr("Il messaggio risulta presente solo nell'archivio locale. Puoi reinserire l'EML verificato nel tuo account Gmail senza inviarlo ai destinatari. Prima del ripristino il servizio ripeterà il controllo remoto: se nel frattempo il messaggio ricompare su Gmail, il ripristino verrà bloccato.") }}</p>
     {% if message.restored %}
-    <div class="policy-mark">↺ <div><strong>{{ tr("Ultimo ripristino:") }} {{ message.restored.method }}</strong><p>{{ message.restored.detail }} · {{ message.restored.restored_at|fmtdate }}</p></div></div>
+    <div class="policy-mark">↺ <div><strong>{{ tr("Ultimo ripristino:") }} {{ message.restored.method }}</strong><p>{{ message.restored.detail|tr_detail }} · {{ message.restored.restored_at|fmtdate }}</p></div></div>
     {% endif %}
     <form class="restore-form" method="post" action="{{ account_prefix|default('') }}/messages/{{message.id}}/restore-gmail">
       <input type="hidden" name="token" value="{{ csrf }}">
@@ -61,7 +61,7 @@
   {% elif message.remote.state == 'present' %}
     <div class="policy-mark">✓ <div><strong>{{ tr("Messaggio presente su Gmail") }}</strong><p>{{ tr("Il ripristino non è disponibile perché il messaggio esiste ancora sul server, anche se si trova nel Cestino.") }}</p></div></div>
   {% else %}
-    <div class="alert danger">{{ tr("Stato Gmail non verificabile in questo momento. Il ripristino resta disabilitato per sicurezza.") }}{% if message.remote.detail %}<p>{{message.remote.detail}}</p>{% endif %}</div>
+    <div class="alert danger">{{ tr("Stato Gmail non verificabile in questo momento. Il ripristino resta disabilitato per sicurezza.") }}{% if message.remote.detail %}<p>{{message.remote.detail|tr_detail}}</p>{% endif %}</div>
   {% endif %}
 </section>
 

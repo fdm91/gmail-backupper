@@ -1,0 +1,11 @@
+# Language Policy
+
+Mandatory for every change, including the smallest bug fix, feature, configuration or release change. Read this policy together with SECURITY.md and security/RELEASE-GATE.md before editing. A change is not complete until its language coverage has been reviewed and its applicable tests pass.
+
+- All application-owned user-facing text must be available in English (en), Italian (it), Spanish (es) and French (fr). This includes page titles, menu entries, buttons, forms, help, placeholders, tooltips, accessibility labels, notifications, validation and error messages, run outcomes and events, setup, restore, backup, security, and JavaScript/live updates.
+- Use the existing request-local i18n system and translation catalog. Prefer stable literal keys, complete sentences and named placeholders; translate before substituting dynamic values. Do not concatenate translated fragments or translate raw message contents, subject/sender data, credentials, IDs, paths, protocol identifiers or third-party diagnostics. Human-facing diagnostic text must be localized; keep machine-readable codes stable.
+- Every new or changed visible string must have reviewed nonempty entries in all four languages (an Italian source key can be its Italian value). No untranslated fallback for normal application-owned UI text; preserve language preference through links, POST redirects, OAuth and live refresh.
+- Check every affected page and state (including failure, empty, loading and mobile), not merely the normal success path. Test literal translation keys and placeholder consistency in CI, plus targeted rendered-page tests. New translations must not introduce executable markup or expose sensitive data.
+- Existing untranslated strings are defects to correct, not permission to introduce more. Product names, standard protocol abbreviations and deliberately untranslated data are exempt; explanatory text is not.
+- Update README, release notes and Docker Hub Overview for user-visible changes. Keep public issues and examples synthetic; do not expose private infrastructure or mail data.
+- No merge or release without ordinary CI and the exact-candidate release-security gate. Translation fixes follow the same security and release policies as any other change.

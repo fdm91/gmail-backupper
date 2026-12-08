@@ -1,0 +1,17 @@
+{% extends "base.html" %}
+{% block title %}{{ tr("Verifica aggiornamenti") }} · Gmail Backupper{% endblock %}
+{% block content %}
+<div class="headline"><div><h1>{{ tr("Verifica aggiornamenti") }}</h1><p>{{ tr("Controllo manuale delle versioni stabili compatibili su Docker Hub.") }}</p></div></div>
+<section class="panel setup-panel">
+<div class="policy-line"><span>{{ tr("Versione installata") }}</span><b>{{ result.installed }}</b></div>
+<div class="policy-line"><span>{{ tr("Ultima versione rilevata") }}</span><b>{{ result.latest or '—' }}</b></div>
+<div class="policy-line"><span>{{ tr("Ultimo controllo riuscito") }}</span><b>{{ result.checked_at|fmtdate }}</b></div>
+{% if result.status == 'available' %}<div class="alert success">{{ tr("Aggiornamento disponibile") }}</div><p><a href="{{result.url}}" target="_blank" rel="noopener noreferrer">{{ tr("Apri Docker Hub") }} ↗</a></p>
+{% elif result.status == 'current' %}<div class="alert success">{{ tr("Nessuna versione più recente disponibile.") }}</div>
+{% elif result.status == 'unavailable' %}<div class="alert danger">{{ tr("Controllo non disponibile. Riprova più tardi.") }}</div>
+{% elif result.status == 'checking' %}<div class="alert info">{{ tr("Controllo già in corso. Riprova tra poco.") }}</div>
+{% else %}<p>{{ tr("Nessun controllo effettuato.") }}</p>{% endif %}
+<form method="post" action="/updates"><input type="hidden" name="token" value="{{root_csrf}}"><button class="btn primary">{{ tr("Verifica aggiornamenti") }}</button></form>
+<p class="muted">{{ tr("Nessun aggiornamento o riavvio automatico viene eseguito.") }}</p>
+</section>
+{% endblock %}

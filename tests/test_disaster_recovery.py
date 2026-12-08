@@ -52,10 +52,11 @@ def test_lock_contention_and_namespace(tmp_path):
 
 
 
-def test_schema_one_previous_version_roundtrip(tmp_path):
+@pytest.mark.parametrize('previous_version',['1.3.0','1.3.1'])
+def test_schema_one_previous_version_roundtrip(tmp_path,previous_version):
     # Synthetic historical manifest/catalog compatibility; exact old-image
     # fixture verification is also required for release acceptance.
-    run_probe(tmp_path, snapshot_version='1.3.0')
+    run_probe(tmp_path, snapshot_version=previous_version)
 
 
 @pytest.mark.parametrize('schema,version',[(2,'1.3.0'),(1,'1.4.0'),(True,'1.3.0'),(1,[])])
